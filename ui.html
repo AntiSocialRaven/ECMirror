@@ -5255,6 +5255,74 @@
       .reclist b {
         font-variant-numeric: tabular-nums;
       }
+      .rd-h {
+        margin: 18px 0 6px;
+        font-size: 12px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--muted);
+      }
+      .rd-verdict {
+        font-size: 14px;
+        margin-bottom: 4px;
+      }
+      .rd-verdict b {
+        font-variant-numeric: tabular-nums;
+      }
+      .rd-list {
+        display: grid;
+        gap: 8px;
+        margin: 8px 0 0;
+        padding: 0;
+        list-style: none;
+      }
+      .rd-list li {
+        display: grid;
+        grid-template-columns: 22px 1fr auto;
+        gap: 9px;
+        align-items: start;
+        font-size: 13px;
+      }
+      .rd-list li small {
+        display: block;
+        color: var(--muted);
+        line-height: 1.45;
+      }
+      .rd-ic {
+        width: 20px;
+        height: 20px;
+        border-radius: 6px;
+        display: grid;
+        place-items: center;
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--muted);
+        background: var(--well);
+      }
+      .rd-ic.neg {
+        color: var(--bad);
+        background: color-mix(in srgb, var(--bad) 13%, transparent);
+      }
+      .rd-ic.pos {
+        color: var(--ok);
+        background: color-mix(in srgb, var(--ok) 13%, transparent);
+      }
+      .rd-cost {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .rd-advice {
+        border: 1px solid var(--border);
+        border-radius: var(--r);
+        padding: 10px 12px;
+        margin-top: 8px;
+        font-size: 13px;
+        line-height: 1.5;
+      }
       .statusrow {
         display: flex;
         align-items: center;
@@ -8445,7 +8513,7 @@
       "wellness",
     )}
     ${mstat("Form", (d.tsb > 0 ? "+" : "") + d.tsb, esc(d.form.split(" - ")[0].split(" ")[0]), tsbC, "plan")}
-    ${mstat("Fitness", d.ctl, `${d.ramp >= 0 ? "+" : "−"}${Math.abs(d.ramp)}/wk`, "#00a3ff", "plan")}
+    ${d.vo2 ? mstat("VO2max", d.vo2.v, d.vo2.vdot ? `VDOT ${d.vo2.vdot}` : "watch", "#00a3ff", "ranks") : mstat("Fitness", d.ctl, `${d.ramp >= 0 ? "+" : "−"}${Math.abs(d.ramp)}/wk`, "#00a3ff", "plan")}
   </div>
 
   ${
@@ -8823,8 +8891,13 @@
           ? `<div class="v">${nr.days}<small>${nr.days === 1 ? "day" : "days"}</small></div><div class="s">${prio(nr.priority)} ${esc(nr.name)} · ${esc(nr.date)}${d.more_races ? ` · +${d.more_races} more` : ""}</div>`
           : `<div class="v" style="font-size:18px;margin-top:10px">No races yet</div><div class="s">Click to add a goal race</div>`
       }</div>
-    <div class="card kpi"><div class="l">Fitness · CTL</div><div class="v" style="color:#00a3ff">${d.ctl}</div>
-      <div class="s"><span class="${d.ramp_warn ? "trend-bad" : d.ramp >= 0 ? "trend-up" : "trend-down"}">${d.ramp >= 0 ? "+" : "−"}${Math.abs(d.ramp)}/wk</span>${d.ramp_warn ? "ramp too steep" : "42-day load"}</div>${spark(d.spark_ctl, "#00a3ff")}</div>
+    ${
+      d.vo2
+        ? `<div class="card kpi" onclick="go('ranks')" style="cursor:pointer" title="Watch VO2max is your engine; race VDOT is what you race at. The gap is your mental factor."><div class="l">VO2max</div><div class="v" style="color:#00a3ff">${d.vo2.v}</div>
+      <div class="s">${d.vo2.delta != null ? `<span class="${d.vo2.delta >= 0 ? "trend-up" : "trend-down"}">${d.vo2.delta >= 0 ? "+" : "−"}${Math.abs(d.vo2.delta)}</span>` : ""}${d.vo2.vdot ? `race VDOT ${d.vo2.vdot}` : "28 days"}</div>${spark(d.vo2.spark, "#00a3ff")}</div>`
+        : `<div class="card kpi"><div class="l">Fitness · CTL</div><div class="v" style="color:#00a3ff">${d.ctl}</div>
+      <div class="s"><span class="${d.ramp_warn ? "trend-bad" : d.ramp >= 0 ? "trend-up" : "trend-down"}">${d.ramp >= 0 ? "+" : "−"}${Math.abs(d.ramp)}/wk</span>${d.ramp_warn ? "ramp too steep" : "42-day load"}</div>${spark(d.spark_ctl, "#00a3ff")}</div>`
+    }
     <div class="card kpi"><div class="l">Fatigue · ATL</div><div class="v" style="color:#f0387c">${d.atl}</div><div class="s">7-day load</div>${spark(d.spark_atl, "#f0387c")}</div>
     <div class="card kpi"><div class="l">Form · TSB</div><div class="v" style="color:${d.tsb > 5 ? "var(--ok)" : d.tsb > -10 ? "var(--brand)" : d.tsb > -30 ? "var(--warn)" : "var(--bad)"}">${d.tsb > 0 ? "+" : ""}${d.tsb}</div>
       <div class="s"><span class="pill ${tsbPill}">${esc(d.form.split(" - ")[0])}</span></div>${spark(d.spark_tsb, "#f5b400")}</div>
@@ -9354,6 +9427,8 @@
               r.dups.join("\n") +
               (r.skipped > r.dups.length ? `\n…and ${r.skipped - r.dups.length} more` : "")
             : "",
+          r.filled ? `Filled in missing data on ${r.filled} workout${r.filled === 1 ? "" : "s"}.` : "",
+          r.days ? `Check-ins updated for ${r.days} day${r.days === 1 ? "" : "s"}${r.vo2 ? `, ${r.vo2} VO2max reading${r.vo2 === 1 ? "" : "s"}` : ""}.` : "",
           r.bad.length ? "Problems:\n" + r.bad.join("\n") : "",
         ]
           .filter(Boolean)
@@ -9535,6 +9610,7 @@
     <div class="modal-b"><div class="milegrid">${stat("Duration", w.dur)}${stat("Distance", w.dist)}${stat("Pace / speed", w.pace)}${stat("Avg HR", w.hr && w.hr + " bpm")}${stat("Power", w.w && w.w + " W")}${stat("Training load", w.tss && w.tss + " TSS")}${stat("Energy", w.kcal && w.kcal + " kcal")}${stat("Effort", w.rpe && w.rpe + " / 10")}${stat("Gear", gear && gear.name)}</div>
       ${(LOG.gear || []).some((g) => g.sports.includes(w.sport)) ? `<label class="field" style="margin-top:12px;max-width:260px"><span>Gear</span><select id="wdGear"><option value="">None</option>${(LOG.gear || []).filter((g) => g.sports.includes(w.sport)).map((g) => `<option value="${g.id}" ${g.id === w.edit.gear_id ? "selected" : ""}>${esc(g.name)}</option>`).join("")}</select></label>` : ""}
       ${w.notes ? `<p class="small" style="margin:12px 0 0;color:var(--text2);line-height:1.55">${esc(w.notes)}</p>` : ""}
+      <div id="wdRace"></div>
       <div id="wdRoute" style="margin-top:14px"></div>
       <div id="wdPace" style="margin-top:14px"></div><div id="wdElev"></div><div id="wdDec"></div>
       ${
@@ -9559,6 +9635,7 @@
             toast("Gear changed", "Mileage moves with it.", "ok", { label: "Undo", run: () => call("undo", r.undo).then(() => refreshAll()) });
             refreshAll();
           };
+        call("race_debrief", w.id).then((r) => r && $("#wdRace") && ($("#wdRace").innerHTML = raceDebriefBlock(r)));
         if (!w.has_track) return;
         const d = await call("workout_profile", w.id);
         if (!d || !$("#wdPace")) return;
@@ -9571,7 +9648,7 @@
           onMove: dot,
           xfmt: (v) => `${v} ${d.dist_unit}`,
           yfmt: (v) => (w.sport === "Bike" ? v.toFixed(0) : fmtPace(v)),
-          tipfmt: (v) => (w.sport === "Bike" ? `${v.toFixed(1)} ${d.pace_unit}` : `${fmtPace(v)}${d.pace_unit}`),
+          tipfmt: (v) => (w.sport === "Bike" ? `${v.toFixed(1)} ${d.pace_unit}` : `${d.pace_cap && v >= d.pace_cap ? ">" : ""}${fmtPace(v)}${d.pace_unit}`),
         });
         if (d.elev)
           lineChart($("#wdElev"), {
@@ -9600,10 +9677,13 @@
         );
         const [pa, pb] = await Promise.all([a, b].map((w) => (w.has_track ? call("workout_profile", w.id) : null)));
         if (!pa || !pb || a.sport !== b.sport || !$("#cmpChart")) return;
+        // both runs pinned at the same slow-pace ceiling, so ">cap" means the same thing on either line
         const N = 80,
+          cap = Math.min(pa.pace_cap ?? Infinity, pb.pace_cap ?? Infinity),
           at = (p, i) => {
-            const j = Math.round((i / (N - 1)) * (p.pace.length - 1));
-            return p.pace[j] ?? p.pace[j + 1] ?? null;
+            const j = Math.round((i / (N - 1)) * (p.pace.length - 1)),
+              v = p.pace[j] ?? p.pace[j + 1] ?? null;
+            return v == null ? null : Math.min(v, cap);
           };
         lineChart($("#cmpChart"), {
           labels: Array.from({ length: N }, (_, i) => `${Math.round((i / (N - 1)) * 100)}%`),
@@ -9614,7 +9694,7 @@
           height: 190,
           xfmt: (v) => v,
           yfmt: (v) => (a.sport === "Bike" ? v.toFixed(0) : fmtPace(v)),
-          tipfmt: (v) => (a.sport === "Bike" ? v.toFixed(1) : fmtPace(v)),
+          tipfmt: (v) => (a.sport === "Bike" ? v.toFixed(1) : `${v >= cap ? ">" : ""}${fmtPace(v)}`),
         });
       }
 
@@ -9636,7 +9716,7 @@
           height: 180,
           xfmt: (v) => `${v} ${d.dist_unit}`,
           yfmt: (v) => (w.sport === "Bike" ? v.toFixed(0) : fmtPace(v)),
-          tipfmt: (v) => (w.sport === "Bike" ? `${v.toFixed(1)} ${d.pace_unit}` : `${fmtPace(v)}${d.pace_unit}`),
+          tipfmt: (v) => (w.sport === "Bike" ? `${v.toFixed(1)} ${d.pace_unit}` : `${d.pace_cap && v >= d.pace_cap ? ">" : ""}${fmtPace(v)}${d.pace_unit}`),
         });
         if (d.elev)
           lineChart($("#profElev"), {
@@ -9665,6 +9745,28 @@
             : "Notable drift — heart rate rose faster than output held up"
         }</span>
       </div>`;
+      }
+
+      // why a race went the way it did, against the athlete's own best comparable effort, and what to try next
+      function raceDebriefBlock(d) {
+        const b = d.best,
+          vs = d.is_best
+            ? d.compared
+              ? `your best of ${d.compared + 1} comparable efforts`
+              : "your first effort at this distance"
+            : b.slower
+              ? `${b.slower} slower than ${shortDate(b.date)}`
+              : b.vdot_gap != null
+                ? `${b.vdot_gap > 0 ? "+" : ""}${b.vdot_gap} VDOT vs your best (${esc(b.name)}, ${shortDate(b.date)})`
+                : "";
+        const li = (x) =>
+          `<li><span class="rd-ic ${x.kind}">${x.kind === "neg" ? "↓" : x.kind === "pos" ? "↑" : "•"}</span><div>${esc(x.title)}<small>${esc(x.detail)}</small></div><span class="rd-cost">${x.cost ? `≈ ${x.cost} s` : ""}</span></li>`;
+        return `<div class="rd-h">Race debrief</div>
+      <div class="rd-verdict"><b>${esc(d.time)}</b> for ${esc(d.dist)}${d.vdot ? ` · VDOT ${d.vdot}` : ""}${vs ? ` · ${vs}` : ""}</div>
+      <ul class="rd-list">${d.items.map(li).join("") || `<li><span class="rd-ic">•</span><div>Nothing stood out<small>This one looks like your other efforts on every check.</small></div><span></span></li>`}</ul>
+      ${d.advice.map((a) => `<div class="rd-advice"><b>${esc(a.title)}.</b> ${esc(a.text)}</div>`).join("")}
+      ${d.patterns.length ? `<div class="rd-h">Across your efforts at this distance</div><ul class="clean small">${d.patterns.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+      <div class="small muted" style="margin-top:8px">Time costs are rough estimates. Max HR ${d.max_hr} bpm from your profile.</div>`;
       }
 
       // ------------------------------------------------------------------ interval timer
@@ -15261,6 +15363,75 @@
       }
       PAGES.live = wrapLive(PAGES.live);
       MPAGES.live = wrapLive(MPAGES.live);
+
+      // ---- the mental factor (M = race VDOT minus watch VO2max) on Ranks, the dashboard, the coach and each run race.
+      // One read (`mental`) feeds every place; each page is wrapped like Live so the card lands after the page draws.
+      function mentalTrend(races) {
+        if (races.length < 2) return "";
+        const W = 260, H = 64, lo = Math.min(-10, ...races.map((r) => r.m)), hi = Math.max(2, ...races.map((r) => r.m)),
+          y = (v) => 6 + ((hi - v) / (hi - lo)) * (H - 12), bw = Math.min(26, (W - 8) / races.length - 4);
+        const bars = races
+          .map((r, i) => {
+            const x = 4 + i * ((W - 8) / races.length), top = Math.min(y(0), y(r.m)), h = Math.max(2, Math.abs(y(r.m) - y(0)));
+            return `<rect x="${x.toFixed(1)}" y="${top.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="3" style="fill:var(--brand)"><title>${esc(r.name)} · ${esc(r.date)} · ${esc(r.time)} · M ${r.m > 0 ? "+" : ""}${r.m}</title></rect>`;
+          })
+          .join("");
+        return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" preserveAspectRatio="xMinYMid meet" role="img" aria-label="Mental factor per race"><line x1="0" x2="${W}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}" style="stroke:var(--border)"/>${bars}</svg>
+          <div class="small muted">Each bar is one race, oldest first. Above the line you raced beyond your watch's VO2max.</div>`;
+      }
+      function mentalBody(d, kind) {
+        const m = d.profile,
+          sg = (v) => `${v > 0 ? "+" : v < 0 ? "−" : "±"}${Math.abs(v).toFixed(1)}`;
+        if (kind === "race")
+          return d.plan
+            ? `${d.engine ? `<div class="rd-verdict">Your engine alone says <b>${esc(d.engine.time)}</b>${d.engine.gap_s > 0 ? ` · your usual racing gap costs about <b>${esc(d.engine.gap)}</b>` : ""}</div>` : ""}
+          <ul class="clean small">${d.plan.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`
+            : "";
+        if (!m)
+          return kind === "ranks"
+            ? `<div class="small muted">Add your watch VO2max in Profile, or import your Apple Health export, and race a standard distance: your mental rank compares what you race with what your engine can do.</div>`
+            : "";
+        const r = m.rank,
+          toNext = r.next ? `${r.next} at M ${sg((r.next_at - 68) / 3.6)}` : "top of the ladder",
+          trend = m.trend == null ? "" : m.trend > 0.3 ? `improving (${sg(m.trend)})` : m.trend < -0.3 ? `slipping (${sg(m.trend)})` : "holding steady",
+          habit = m.habits[0] ? `<div class="rd-advice">${esc(m.habits[0].text)}</div>` : "";
+        const head = `<div class="row" style="gap:12px;align-items:center">${tierBadge(r, kind === "ranks" ? 56 : 44)}<div class="grow">
+          <b>${esc(r.tier)}${r.div ? " " + r.div : ""}</b> <span class="muted">· M ${sg(m.m)}${trend ? ` · ${trend}` : ""}</span>
+          <div class="small muted">Race VDOT vs watch VO2max ${m.engine}, last ${m.n} race${m.n === 1 ? "" : "s"} · ${esc(toNext)}</div></div></div>`;
+        const worth = m.worth_5k > 0 ? `<div class="small" style="margin-top:8px">Racing to your engine is worth <b>${Math.round(m.worth_5k)} s</b> over 5k: ${esc(m.now_5k)} → ${esc(m.can_5k)}.</div>` : "";
+        if (kind === "ranks") return head + worth + `<div style="margin-top:10px">${mentalTrend(m.races)}</div>` + m.habits.map((h) => `<div class="rd-advice">${esc(h.text)}</div>`).join("");
+        if (kind === "coach")
+          return m.limiter === "mind"
+            ? `<div class="small" style="margin-bottom:10px">You race at VDOT ${(m.engine + m.m).toFixed(1)} on an engine of ${m.engine}. More fitness won't show until you race closer to it, so the cheapest seconds are in how you race.</div>${head}${worth}${habit}`
+            : "";
+        return head + worth + habit;
+      }
+      async function mountMental(c, kind, rid) {
+        if (kind === "race" && rid == null) return;
+        const d = await call("mental", kind === "race" ? rid : null).catch(() => null);
+        const page = c.querySelector(".page");
+        if (!d || !page || c.querySelector(".mental-card")) return;
+        const body = mentalBody(d, kind);
+        if (!body) return;
+        const title = { ranks: "Mental", dashboard: "Mental factor", coach: "Your racing is the limiter", race: "Mental race plan" }[kind],
+          sub = { ranks: "How close you race to what your engine can do", dashboard: "Race VDOT vs your watch's VO2max", coach: "From your mental factor", race: "From how your past races went" }[kind];
+        const html = window.EC_MOBILE
+          ? `<div class="msec mental-card"><h3>${esc(title)}</h3><div class="mcard"><div class="p">${body}</div></div></div>`
+          : `<div class="card mt mental-card"><div class="card-h"><div><h3>${esc(title)}</h3><div class="sub">${esc(sub)}</div></div>${kind === "dashboard" || kind === "coach" ? `<button class="btn sm" onclick="go('ranks')">${I("medal")}Ranks</button>` : ""}</div><div class="card-b">${body}</div></div>`;
+        let after = page.querySelector(".rk-hero, .mrk-hero, .card.hero, .mhero") || page.querySelector(".card, .msec");
+        while (after && after.parentElement !== page) after = after.parentElement; // a tile in a grid: go after the grid
+        after ? after.insertAdjacentHTML("afterend", html) : page.insertAdjacentHTML("beforeend", html);
+      }
+      for (const pages of [PAGES, MPAGES])
+        for (const kind of ["ranks", "dashboard", "coach", "races"]) {
+          const draw = pages[kind];
+          if (!draw) continue;
+          pages[kind] = async (c) => {
+            const out = await draw(c);
+            mountMental(c, kind === "races" ? "race" : kind, kind === "races" ? RACEVIEW : undefined);
+            return out;
+          };
+        }
 
       // ---- phone: profile & settings. Each settings group is a fold (first one open) so the page opens as a short
       // list of headings, not 40 fields; the save bar, dirty tracking and sync/data cards behave as on desktop.

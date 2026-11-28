@@ -387,6 +387,7 @@ DEFAULTS = dict(
     lthr=165.0,
     max_hr=188.0,
     rest_hr=55.0,
+    vo2max=0.0,
     hr_model="lthr",
     run_thr_pace=300.0,
     css=115.0,
@@ -1354,6 +1355,7 @@ PROFILE_META = {
     "lthr": ("Lactate threshold HR", "float", "bpm · unknown? ~89% of max HR"),
     "max_hr": ("Max HR", "float", "bpm"),
     "rest_hr": ("Resting HR", "float", "bpm"),
+    "vo2max": ("Watch VO2max", "float", "ml/kg/min · optional; an Apple Health import fills it. Unlocks your mental factor"),
     "hr_model": (
         "Heart-rate zone model",
         (
@@ -1458,7 +1460,8 @@ PROFILE_SECTIONS = [
     ("Athlete", ["name", "units", "sex", "age", "weight_kg", "height_cm", "sports"]),
     (
         "Thresholds & zones",
-        ["ftp", "lthr", "max_hr", "rest_hr", "hr_model", "run_thr_pace", "css", "recent_race_km", "recent_race_s"],
+        ["ftp", "lthr", "max_hr", "rest_hr", "vo2max", "hr_model", "run_thr_pace", "css", "recent_race_km",
+         "recent_race_s"],
     ),
     (
         "Training plan",
@@ -1739,6 +1742,8 @@ def riegel(d1, t1, d2, k=1.06):
 
 _RUN_ANCHORS = []  # (km, secs): the best logged run at each standard distance in the last year
 _ANCHOR_CTL = {}  # (km, secs) -> CTL on the day that effort was run, so it can be rescaled to today's fitness
+_ANCHOR_TSB = {}  # (km, secs) -> form (TSB) on the morning of that effort: a race run tired undersells the athlete
+FORM_GAIN = 0.001  # ponytail: linear, 0.1% per point of form, capped at 30 points (~3%, about what a taper buys)
 _FTP_FLOOR = [0.0]  # best FTP the last 8 weeks of rides prove, or 0: a ride average can only understate FTP
 
 
@@ -1755,8 +1760,8 @@ def best_run_anchors(found):
 
 
 def anchor_ctls(found, rows):
-    """CTL on the day of each run anchor. Efforts in the first six weeks of the log are skipped: the chart is still
-    warming up from zero there and would make the athlete look far fitter now than they were."""
+    """(CTL on the day, TSB that morning) of each run anchor. Efforts in the first six weeks of the log are skipped:
+    the chart is still warming up from zero there and would make the athlete look far fitter now than they were."""
     daily = {}
     for w in rows:
         d = dt.date.fromisoformat(w["date"])
@@ -1765,7 +1770,7 @@ def anchor_ctls(found, rows):
         return {}
     first = min(daily)
     cutoff = (dt.date.today() - dt.timedelta(days=365)).isoformat()
-    series = {d: c for d, c, _, _ in pmc(daily, first, dt.date.today())}
+    series = {d: (c, t) for d, c, _, t in pmc(daily, first, dt.date.today())}
     out = {}
     for sport, key, _, km in RECORD_EVENTS:
         recent = [(secs, date) for secs, date, *_ in found.get((sport, key), []) if date and date >= cutoff]
@@ -1773,7 +1778,7 @@ def anchor_ctls(found, rows):
             secs, date = min(recent)
             day = dt.date.fromisoformat(date)
             if (day - first).days >= 42 and day in series:
-                out[(km, secs)] = series[day]
+                out[(km, secs)] = (series[day][0], series.get(day - ONE, series[day])[1])
     return out
 
 
@@ -1806,9 +1811,10 @@ def run_anchor(p, km=None):
     return 3600 / p["run_thr_pace"], 3600.0  # threshold pace ~ 1 h race pace
 
 
-def predict(p, race, ctl):
+def predict(p, race, ctl, tsb=None):
     """Leg-by-leg prediction for any race. Returns segments (legs + transitions) and a total, or total=None
-    if a leg can't be modelled and the race has no goal time."""
+    if a leg can't be modelled and the race has no goal time. `tsb` is form on the race morning: given, a run is
+    also credited (or charged) for being fresher (or more tired) than when its benchmark effort was run."""
     legs = race["legs"]
     fit = max(-0.04, min(0.03, (ctl - 55) * 0.0012))  # fitter athletes hold a higher IF and fade less
     # ponytail: ~2% slower per 5°C above 15°C (half on the bike); swap for a WBGT model if racing in real heat
@@ -1841,6 +1847,10 @@ def predict(p, race, ctl):
             c0 = None if p.get("_no_anchor") else _ANCHOR_CTL.get((d1, t1))
             if c0 is not None:  # that effort was run at fitness c0: scale it to race-day fitness, either way
                 fresh *= max(0.90, min(1.12, 1 - 0.12 * (ctl - c0) / max(c0, 20)))
+                # fitness alone says a taper makes you slower (CTL dips); freshness is what the taper is for
+                t0 = _ANCHOR_TSB.get((d1, t1))
+                if tsb is not None and t0 is not None:
+                    fresh *= 1 - FORM_GAIN * max(-30, min(30, tsb - t0))
             prior_h = elapsed / 3600
             fade = 1 + (0.03 + 0.018 * prior_h if i else 0) - (fit if i else 0 if c0 is not None else fit / 2)
             secs = fresh * fade * (1 + heat) + elev * 0.6  # ~1 min per 100 m of climbing
@@ -2053,7 +2063,15 @@ def downsample_track(points, target=TRACK_POINTS):
     second or so - fine for live ticking, far more than a post-hoc profile chart needs, and this database
     syncs between devices and exports to a file, so it isn't stored as-is.
     """
-    pts = [p for p in points if p.get("dist_m") is not None]
+    pts = sorted((p for p in points if p.get("t_s") is not None), key=lambda p: p["t_s"])
+    last = {}
+    for p in pts:  # watches log HR every few seconds, not every fix: hold a reading up to 10 s so thinning keeps it
+        for k in ("hr", "w"):
+            if p.get(k) is not None:
+                last[k] = (p["t_s"], p[k])
+            elif k in last and p["t_s"] - last[k][0] <= 10:
+                p[k] = last[k][1]
+    pts = [p for p in pts if p.get("dist_m") is not None]
     if len(pts) <= target:
         return pts
     step = (len(pts) - 1) / (target - 1)
@@ -2154,6 +2172,372 @@ def workout_decoupling(w):
         h1=dict(hr=round(h1[0]), out=round(h1[1], 2)),
         h2=dict(hr=round(h2[0]), out=round(h2[1], 2)),
     )
+
+
+def vdot(dist_m, secs):
+    """Jack Daniels' VDOT for a race: the oxygen cost of the pace over the fraction of VO2max sustainable that long."""
+    if not dist_m or not secs or secs <= 0:
+        return None
+    v, t = dist_m / (secs / 60), secs / 60
+    vo2 = -4.60 + 0.182258 * v + 0.000104 * v * v
+    frac = 0.8 + 0.1894393 * math.exp(-0.012778 * t) + 0.2989558 * math.exp(-0.1932605 * t)
+    return vo2 / frac
+
+
+def vdot_time(dist_m, score):
+    """Inverse of vdot: the finish time a VDOT of `score` predicts at `dist_m` (bisection; vdot falls as time grows)."""
+    lo, hi = dist_m / 10, dist_m / 0.5
+    for _ in range(60):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if vdot(dist_m, mid) > score else (lo, mid)
+    return (lo + hi) / 2
+
+
+RACE_WORDS = re.compile(
+    r"\b(race|inv|invitational|meet|xc|relay|trot|wobble|parkrun|championships?|regionals?|sectionals?|state|"
+    r"time trial|tt|pr attempt|official)\b",
+    re.I,
+)
+MULTI_WORDS = re.compile(r"ironman|70\.3|tri(athlon)?\b|brick|duathlon|aquabike", re.I)
+OFFICIAL_TIME = re.compile(
+    r"(\d{1,2}:\d{2}(?::\d{2})?)\s*(?:official|chip|gun)|(?:official|chip|gun)\D{0,20}(\d{1,2}:\d{2}(?::\d{2})?)", re.I
+)
+DEBRIEF_STD = {1609.34: "mile", 3000: "3k", 5000: "5k", 8000: "8k", 10000: "10k", 15000: "15k", 21097.5: "half marathon",
+               42195: "marathon"}
+
+
+def _clock(s):
+    parts = [int(x) for x in s.split(":")]
+    return parts[0] * 60 + parts[1] if len(parts) == 2 else parts[0] * 3600 + parts[1] * 60 + parts[2]
+
+
+def race_time(w):
+    """The time a race should be judged on: an official time written in the notes, else wall-clock, else moving."""
+    m = OFFICIAL_TIME.search(w["notes"] or "")
+    if m:
+        return float(_clock(m.group(1) or m.group(2)))
+    return w["elapsed_s"] or w["dur_s"]
+
+
+def looks_like_race(w, race_dates=()):
+    """A run that was a race: a race word in its name (not its notes - "XC is mostly mental" on a training run is
+    not a race), or a day the athlete has a run-only race in their calendar (see run_race_dates)."""
+    notes = w["notes"] or ""
+    return w["sport"] == "Run" and not MULTI_WORDS.search(notes) and (
+        bool(RACE_WORDS.search(notes.split(" · ")[0])) or w["date"] in race_dates
+    )
+
+
+def run_race_dates(races):
+    """{date: name} of days with a run-only race: a triathlon's run leg is not a standalone run race."""
+    return {r["date"]: r["name"] for r in races if r["legs"] and all(leg["sport"] == "Run" for leg in r["legs"])}
+
+
+def _at_dist(track, d):
+    """Interpolated elapsed seconds at `d` metres along a track."""
+    for a, b in zip(track, track[1:]):
+        if b["dist_m"] >= d:
+            span = b["dist_m"] - a["dist_m"]
+            return a["t_s"] + (b["t_s"] - a["t_s"]) * ((d - a["dist_m"]) / span if span > 0 else 0)
+    return track[-1]["t_s"]
+
+
+def track_splits(track, every=1000.0):
+    """Per-km (or `every`) splits off a stored track: dist, secs, pace (s/km) and mean HR where the track has it."""
+    total, out, start = track[-1]["dist_m"] - track[0]["dist_m"], [], track[0]["dist_m"]
+    k = 0
+    while start + k * every < track[0]["dist_m"] + total - 1:
+        a, b = start + k * every, min(start + (k + 1) * every, track[-1]["dist_m"])
+        ta, tb = _at_dist(track, a), _at_dist(track, b)
+        hrs = [p["hr"] for p in track if a <= p["dist_m"] <= b and p.get("hr")]
+        if b - a > 0 and tb > ta:
+            out.append(dict(dist=b - a, secs=tb - ta, pace=(tb - ta) / (b - a) * 1000, hr=sum(hrs) / len(hrs) if hrs else None))
+        k += 1
+    return out
+
+
+def hr_dip(track):
+    """The biggest fall in heart rate within 3 minutes, after the opening 20% of the distance: on a race effort HR
+    should only climb, so a fall that comes with slower running is the athlete easing off, not running out of fuel."""
+    pts = [p for p in track if p.get("hr")]
+    if len(pts) < 10:
+        return None
+    d0 = track[0]["dist_m"] + 0.2 * (track[-1]["dist_m"] - track[0]["dist_m"])
+    best = None
+    for j, q in enumerate(pts):
+        if q["dist_m"] < d0:
+            continue
+        peak = max((p for p in pts[:j] if q["t_s"] - p["t_s"] <= 180), key=lambda p: p["hr"], default=None)
+        if peak and (best is None or peak["hr"] - q["hr"] > best["drop"]):
+            best = dict(drop=peak["hr"] - q["hr"], at_m=q["dist_m"] - track[0]["dist_m"], start_m=peak["dist_m"] - track[0]["dist_m"])
+    return best
+
+
+def track_climb(track):
+    ele = [p["ele_m"] for p in track if p.get("ele_m") is not None]
+    return sum(max(0.0, b - a) for a, b in zip(ele, ele[1:])) if len(ele) > 5 else None
+
+
+HILL_S_PER_M = 0.5  # ponytail: flat rule of thumb (~ what Strava's grade-adjusted pace charged a hilly 5k), not a grade model
+
+
+def _effort_facts(w, p):
+    """Everything the debrief compares between two efforts, computed once per workout."""
+    track = workout_track(w) or []
+    track = track if len(track) >= 8 and track[-1]["dist_m"] > 500 else []
+    secs, dist = race_time(w), (w["dist_km"] or 0) * 1000
+    hr_pts = sum(1 for x in track if x.get("hr"))
+    f = dict(
+        id=w["id"], date=w["date"], name=(w["notes"] or w["sport"]).split(" · ")[0][:60], secs=secs, dist=dist,
+        vdot=vdot(dist, secs), track=track, pmax=w["avg_hr"] / p["max_hr"] * 100 if w["avg_hr"] and p["max_hr"] else None,
+        hr_cov=hr_pts / len(track) if track else None, climb=track_climb(track) if track else None,
+    )
+    if track:
+        f["splits"] = [s for s in track_splits(track) if s["dist"] > 500]
+        f["dip"] = hr_dip(track)
+    return f
+
+
+def race_debrief(w, rows, p, series, wellness, vo2=(), race_dates=()):
+    """Why a race went the way it did: pacing, effort, course, fatigue and the gap between fitness and result,
+    each measured against the athlete's own best comparable effort - plus what to try next.
+    rows: every workout; series: pmc() output; wellness: rows with date/rhr; vo2: [(date, value)] ascending."""
+    if w["sport"] != "Run" or not w["dist_km"] or w["dist_km"] < 1:
+        return None
+    me = _effort_facts(w, p)
+    hard = lambda r: looks_like_race(r, race_dates) or (r["avg_hr"] and p["max_hr"] and r["avg_hr"] / p["max_hr"] > 0.88)
+    if not hard(w):
+        return None
+    peers = [
+        _effort_facts(r, p)
+        for r in rows
+        if r["sport"] == "Run" and r["id"] != w["id"] and r["dist_km"] and hard(r)
+        and abs(r["dist_km"] - w["dist_km"]) / w["dist_km"] < 0.12
+    ]
+    group = sorted([me] + [x for x in peers if x["vdot"]], key=lambda x: -(x["vdot"] or 0))
+    best = group[0]
+    is_best = best is me
+    same_dist = abs(best["dist"] - me["dist"]) / me["dist"] < 0.03
+    items = []
+
+    def add(kind, title, detail, cost=0.0):
+        items.append(dict(kind=kind, title=title, detail=detail, cost=round(cost) if cost and cost >= 3 else None))
+
+    # course
+    if me["climb"] is not None:
+        hill, bhill = me["climb"] * HILL_S_PER_M, (best["climb"] or 0) * HILL_S_PER_M
+        if not is_best and hill - bhill > 8:
+            add("neg", "Hillier course", f"{me['climb']:.0f} m of climbing, about {hill:.0f} s of time vs {bhill:.0f} s in your best", hill - bhill)
+        elif hill > 15:
+            add("neu", "The hills cost time", f"{me['climb']:.0f} m of climbing is worth about {hill:.0f} s")
+    # load and freshness on the day, from the app's own fitness/fatigue model
+    day = dt.date.fromisoformat(w["date"])
+    form = next((s for s in series if s[0] == day - ONE), None)  # the morning of the race: yesterday's closing balance
+    before = [r for r in rows if r["id"] != w["id"] and day - dt.timedelta(days=21) <= dt.date.fromisoformat(r["date"]) < day]
+    ago = lambda r: (day - dt.date.fromisoformat(r["date"])).days
+    big = max(
+        (r for r in before if (r["tss"] or 0) >= 250 or (looks_like_race(r, race_dates) and ago(r) <= 7)),
+        key=lambda r: r["date"], default=None,
+    )
+    tired = []
+    if form and form[3] < -10:
+        tired.append(f"form {form[3]:+.0f} ({form_label(form[3]).split(' - ')[0].lower()})")
+        add("neg", "Raced tired", f"Your form that morning was {form[3]:+.0f} (fitness {form[1]:.0f}, fatigue {form[2]:.0f}). Under that much "
+            "fatigue heart rate stays low and the effort feels harder than it is")
+    if big:
+        gap = (day - dt.date.fromisoformat(big["date"])).days
+        if gap <= 14:
+            what = (big["notes"] or big["sport"]).split(" · ")[0][:50]
+            tired.append(f"{gap} days after {what}")
+            add("neg", "Not recovered from a big effort", f"Only {gap} day{'s' if gap != 1 else ''} after {what} ({big['tss'] or 0:.0f} TSS)")
+    rhr_day = next((x["rhr"] for x in wellness if x["date"] == w["date"] and x["rhr"]), None)
+    base = sorted(x["rhr"] for x in wellness if x["rhr"] and day - dt.timedelta(days=30) <= dt.date.fromisoformat(x["date"]) < day)
+    if rhr_day and len(base) >= 5 and rhr_day - base[len(base) // 2] >= 4:
+        tired.append("resting HR up")
+        add("neg", "Resting HR up that morning", f"{rhr_day:.0f} vs your usual {base[len(base) // 2]:.0f} - fatigue, illness or poor sleep")
+    # effort
+    if me["pmax"]:
+        if not is_best and best["pmax"] and me["pmax"] - best["pmax"] < -1.5:
+            add("neg", "Lower heart rate than your best",
+                f"{me['pmax']:.0f}% of max vs {best['pmax']:.0f}%" + (" - and you were carrying fatigue, which holds heart rate down" if tired else
+                                                                     ". Your body had more to give"),
+                min(90, (best["pmax"] - me["pmax"]) * 0.008 * me["secs"]))
+        elif me["pmax"] < 90 and me["dist"] <= 10500:
+            add("neg" if not tired else "neu", f"Heart rate only {me['pmax']:.0f}% of max",
+                "A 5-10k raced all-out usually averages 92-95% and finishes near max" + (", but fatigue holds it down" if tired else ""))
+    # pacing, off the stored track
+    sp = me.get("splits") or []
+    if len(sp) >= 3:
+        avg = me["secs"] / me["dist"] * 1000
+        if sp[0]["pace"] < avg * 0.97:
+            add("neg", "Fast start", f"km 1 in {hms(sp[0]['pace'])} vs {hms(avg)} average", (avg - sp[0]["pace"]) * 0.6)
+        mid = max(range(1, len(sp) - 1), key=lambda i: sp[i]["pace"])
+        dip = me.get("dip")
+        if sp[mid]["pace"] > avg * 1.03:
+            eased = dip and dip["drop"] >= 8 and abs(dip["at_m"] / 1000 - mid - 0.5) < 1
+            add("neg", f"Slowest in km {mid + 1}",
+                f"{hms(sp[mid]['pace'])} vs {hms(avg)} average" + (f"; heart rate fell {dip['drop']:.0f} bpm there while pace slowed - "
+                                                                    "you eased off rather than ran out of fuel" if eased else ""),
+                (sp[mid]["pace"] - avg) * sp[mid]["dist"] / 1000)
+        kick = avg / sp[-1]["pace"]
+        if kick > 1.04:
+            add("neg" if not is_best else "neu", "Big finishing kick",
+                f"last km {(kick - 1) * 100:.0f}% faster than average - reserve that could have gone in earlier", min(40, (kick - 1) * avg * 0.5))
+        half = len(sp) // 2
+        p1 = sum(s["secs"] for s in sp[:half]) / sum(s["dist"] for s in sp[:half]) * 1000
+        p2 = sum(s["secs"] for s in sp[half:]) / sum(s["dist"] for s in sp[half:]) * 1000
+        if p2 < p1 * 0.985:
+            add("pos", "Negative split", f"second half {hms(p2)}/km vs first {hms(p1)}/km")
+        elif p2 > p1 * 1.02:
+            add("neg", "Faded in the second half", f"{hms(p1)} → {hms(p2)} per km", (p2 - p1) * me["dist"] / 2000)
+    elif not me["track"]:
+        add("neu", "No second-by-second data", "Import the Strava export or Apple Health export that has this run's file to get pacing and heart-rate checks")
+    if me["hr_cov"] is not None and me["hr_cov"] < 0.7:
+        add("neu", "Heart rate only partly recorded", f"{me['hr_cov'] * 100:.0f}% of this run has a reading - a wrist sensor dropping out, or no HR at all")
+    # fitness vs result: what the engine says you could run
+    v = next((val for d, val in reversed(vo2) if d <= w["date"] and (day - dt.date.fromisoformat(d)).days <= 120), None)
+    std = min(DEBRIEF_STD, key=lambda s: abs(s - me["dist"]))
+    can = vdot_time(std, v) if v and abs(std - me["dist"]) / std < 0.06 else None
+    if v and me["vdot"]:
+        gap_m = me["vdot"] - v
+        add("neu" if gap_m < -2 else "pos", f"Result vs fitness: {gap_m:+.1f}",
+            f"Race VDOT {me['vdot']:.1f} vs watch VO2max {v:.1f}" + (f" - your fitness says {hms(can)} for {DEBRIEF_STD[std]}" if can else ""))
+    items.sort(key=lambda x: (x["kind"] != "neg", -(x["cost"] or 0)))
+    # what to do next
+    advice = []
+    if tired:
+        advice.append(("Retest fresh", "After an easy week (form above 0), run a flat time trial on a track or road with a chest strap. "
+                       "If your heart rate climbs into the low-to-mid 90s % of max and the time drops, fatigue was the limiter."))
+    elif me["pmax"] and me["pmax"] < 91:
+        advice.append(("Train the speed, not the engine", "Heart rate stayed low without fatigue to blame, so your legs gave out before your "
+                       "heart did. 6-8 weeks of 5 x 1 km or 6 x 800 m at goal pace, hill sprints and strides close that gap."))
+    # the next realistic target: halfway from your best result to what your fitness says, not the whole gap at once
+    fair = abs(std - me["dist"]) / std < 0.06 and best["vdot"]
+    goal = vdot_time(std, (best["vdot"] + max(v or 0, best["vdot"] + 1)) / 2) if fair else None
+    if goal:
+        advice.append(("Pace it evenly", f"{hms(goal)} for {DEBRIEF_STD[std]} is {hms(goal / std * 1000)}/km. "
+                       "Run km 1 at that, not faster" + (f", and plan a cue for km {mid + 1} - that's where this one slipped" if len(sp) >= 3 and
+                                                        sp[mid]["pace"] > me["secs"] / me["dist"] * 1000 * 1.03 else "") + "."))
+    # patterns across every comparable effort
+    patterns, withsp = [], [x for x in group if len(x.get("splits") or []) >= 3]
+    if len(withsp) >= 2:
+        dips = [x for x in withsp if x.get("dip") and x["dip"]["drop"] >= 8]
+        if len(dips) >= 2:
+            patterns.append(f"Heart rate falls 8+ bpm mid-race in {len(dips)} of {len(withsp)} of these efforts - the limit there is how hard you choose to push.")
+        kicks = [x for x in withsp if x["secs"] / x["dist"] * 1000 / x["splits"][-1]["pace"] > 1.04]
+        if len(kicks) >= 2:
+            patterns.append(f"You kick hard at the end of {len(kicks)} of {len(withsp)} - start it earlier or run the middle harder.")
+    hrs = [x for x in group if x["pmax"]]
+    if len(hrs) >= 3 and max(hrs, key=lambda x: x["pmax"]) is best:
+        patterns.append(f"Your best one also had your highest heart rate ({best['pmax']:.0f}% of max): how hard you can push is the lever.")
+    return dict(
+        time=hms(me["secs"]), dist=leg_label("Run", me["dist"] / 1000), vdot=round(me["vdot"], 1) if me["vdot"] else None,
+        best=None if is_best else dict(id=best["id"], date=best["date"], name=best["name"], time=hms(best["secs"]),
+                                       slower=hms(me["secs"] - best["secs"]) if same_dist and me["secs"] > best["secs"] else None,
+                                       vdot_gap=round(me["vdot"] - best["vdot"], 1) if me["vdot"] and best["vdot"] else None),
+        is_best=is_best, compared=len(group) - 1, items=items, advice=[dict(title=a, text=b) for a, b in advice], patterns=patterns,
+        max_hr=p["max_hr"],
+    )
+
+
+def mental_score(m):
+    """M (race VDOT minus watch VO2max) on the 0-100 rank scale. M=0 - racing exactly to your engine - is Emerald;
+    each point of M is 3.6 points of score, so -10 sits in Iron and +6 reaches Elite.
+    ponytail: calibrated by hand against typical watch-vs-race gaps (watches read 3-8 high for most amateurs)."""
+    return max(0.0, min(100.0, 68 + 3.6 * m))
+
+
+def _vo2_on(vo2, day, fallback):
+    """The watch VO2max that applied on `day`: the latest reading in the 120 days before, else the profile value."""
+    v = next((val for d, val in reversed(vo2) if d <= day and (dt.date.fromisoformat(day) -
+                                                                  dt.date.fromisoformat(d)).days <= 120), None)
+    return v or (fallback or None)
+
+
+def mental_profile(rows, p, vo2=(), race_dates=(), today=None):
+    """The mental factor across the athlete's races: per race M = race VDOT - watch VO2max, the current value (mean
+    of the last five within a year), its rank, trend, what closing it is worth, and the one habit to work on.
+    None until there is a run race at a standard distance and a VO2max to compare it with."""
+    today = today or dt.date.today()
+    races = []
+    for w in sorted(rows, key=lambda r: r["date"]):
+        if not looks_like_race(w, race_dates) or not w["dist_km"]:
+            continue
+        std = min(DEBRIEF_STD, key=lambda s: abs(s - w["dist_km"] * 1000))
+        if abs(std - w["dist_km"] * 1000) / std > 0.06:
+            continue
+        secs, v = race_time(w), _vo2_on(vo2, w["date"], p.get("vo2max"))
+        rv = vdot(std, secs)
+        if not v or not rv:
+            continue
+        name = (w["notes"] or "").split(" · ")[0] or (race_dates.get(w["date"]) if isinstance(race_dates, dict) else "") or "Race"
+        races.append(dict(id=w["id"], date=w["date"], name=name[:50], dist=DEBRIEF_STD[std],
+                          time=hms(secs), vdot=round(rv, 1), engine=round(v, 1), m=round(rv - v, 1)))
+    if not races:
+        return None
+    cut = (today - dt.timedelta(days=365)).isoformat()
+    recent = [r for r in races if r["date"] >= cut][-5:] or races[-1:]
+    m = sum(r["m"] for r in recent) / len(recent)
+    engine = _vo2_on(vo2, today.isoformat(), p.get("vo2max")) or recent[-1]["engine"]
+    rank = tier_of(mental_score(m))
+    half = len(races) // 2
+    trend = None
+    if len(races) >= 3:
+        early, late = races[:half], races[half:]
+        trend = round(sum(r["m"] for r in late) / len(late) - sum(r["m"] for r in early) / len(early), 1)
+    # habits across every race with a track: the same facts the per-race debrief reads
+    facts = [f for f in (_effort_facts(w, p) for w in rows if w["id"] in {r["id"] for r in races}) if len(f.get("splits") or []) >= 3]
+    habits = []
+    if facts:
+        n = len(facts)
+        avg = lambda f: f["secs"] / f["dist"] * 1000
+        slow = [max(range(1, len(f["splits"]) - 1), key=lambda i: f["splits"][i]["pace"]) / len(f["splits"]) for f in facts]
+        dips = sum(1 for f in facts if f.get("dip") and f["dip"]["drop"] >= 8)
+        kicks = sum(1 for f in facts if avg(f) / f["splits"][-1]["pace"] > 1.04)
+        fast = sum(1 for f in facts if f["splits"][0]["pace"] < avg(f) * 0.97)
+        where = sum(slow) / len(slow)
+        dipped = [f["dip"]["at_m"] / f["dist"] for f in facts if f.get("dip") and f["dip"]["drop"] >= 8]
+        often = lambda k: k >= 2 and k * 2 >= n  # a habit needs at least two races behind it
+        if often(dips):
+            where_dip = sum(dipped) / len(dipped)
+            habits.append(dict(key="dip", n=dips, of=n, at=where_dip,
+                               text=f"Your heart rate drops mid-race in {dips} of {n} races, around {where_dip * 100:.0f}% of the "
+                                    "way: that's easing off, not running out. Plan a cue for that point."))
+        if often(kicks):
+            habits.append(dict(key="kick", n=kicks, of=n, at=where,
+                               text=f"You finish with a big kick in {kicks} of {n}: there was more in the tank. Start it earlier."))
+        if often(fast):
+            habits.append(dict(key="start", n=fast, of=n, at=0,
+                               text=f"You go out too fast in {fast} of {n}: run the first km at goal pace, not faster."))
+        if not habits:
+            habits.append(dict(key="slip", n=n, of=n, at=where,
+                               text=f"Your slowest stretch is usually around {where * 100:.0f}% of the race - that's where to "
+                                    "attack."))
+    # what racing to your engine is worth, at 5k
+    now_5k, can_5k = vdot_time(5000, engine + m), vdot_time(5000, engine)
+    return dict(
+        m=round(m, 1), engine=round(engine, 1), rank=rank, trend=trend, n=len(recent), races=races[-12:],
+        worth_5k=round(now_5k - can_5k), can_5k=hms(can_5k), now_5k=hms(now_5k), habits=habits,
+        limiter="mind" if m <= -4 else "balanced" if m < -1 else "engine",
+    )
+
+
+def mental_race_plan(mp, km, secs):
+    """A race-morning mental plan for a run of `km` predicted at `secs`: even pacing, the km to brace for (where this
+    athlete usually slips), and the habit to break. Built from mental_profile's habits."""
+    pace = secs / km
+    n = max(1, round(km))
+    lines = [f"Even pacing: {hms(pace)}/km{f' ({hms(pace * 1.609344)}/mi)' if imp() else ''}. Km 1 at that, never faster."]
+    for h in (mp or {}).get("habits", []):
+        k = min(n, max(1, round(h["at"] * km + 0.5)))
+        if h["key"] in ("dip", "slip"):
+            lines.append(f"Brace for km {k}: it's where you usually ease off. Decide the cue now (a surge, the next runner, "
+                         "'push now') and use it the moment it gets hard.")
+        elif h["key"] == "kick":
+            lines.append(f"Start your kick at km {max(1, n - 1)}, not in the last few hundred metres.")
+        elif h["key"] == "start":
+            lines.append("The first km will feel too easy at goal pace. That's the point - you've gone out too fast before.")
+    return lines
 
 
 def _best_window(splits, km):
@@ -4114,13 +4498,15 @@ def build_plan(
         for w in weeks:
             w["sessions"] = [s for s in w["sessions"] if s[0] != d or (keep_team and is_team(s))]
 
+    own_rest = {wd for wd, r in (valid_shape(p.get("week_shape")) or {}).items() if r == "rest"}
+
     def around_race(d, note, sport, secs, tss, desc):
         """Day before/after a race: team practice stays (with a note), otherwise the plan's own easy session."""
         drop(d, keep_team=True)
         team = [s for s in on(d) if is_team(s)]
         for s in team:
             s[4] += " " + note
-        if not team:
+        if not team and d.weekday() not in own_rest:  # a rest day the athlete set stays rest, shakeout or not
             add(d, sport, secs, tss, desc, None)
 
     def add(d, *sess):
@@ -5361,11 +5747,11 @@ def _parse_fit(path):
             if lat is not None and lon is not None and ts is not None:
                 pts.append((lat * 180 / 2**31, lon * 180 / 2**31, ts))
             # record.distance is hundredths of a metre; altitude is fifths of a metre, offset 500 below zero
-            if ts is not None and msg.get(5) is not None:
+            if ts is not None and (msg.get(5) is not None or msg.get(3) is not None or msg.get(7) is not None):
                 samples.append(
                     dict(
                         t=ts,
-                        dist_m=msg[5] / 100,
+                        dist_m=msg[5] / 100 if msg.get(5) is not None else None,
                         **({"ele_m": msg[2] / 5 - 500} if msg.get(2) is not None else {}),
                         **(
                             {"lat": round(msg[0] * 180 / 2**31, 5), "lon": round(msg[1] * 180 / 2**31, 5)}
@@ -5413,8 +5799,8 @@ def _parse_fit(path):
 
 
 def parse_activity(path):
-    """FIT, TCX or GPX -> dict(date, sport, dur_s, dist_km, avg_hr, avg_w)."""
-    hrs, watts = [], []
+    """FIT, TCX or GPX -> dict(date, sport, dur_s, dist_km, avg_hr, avg_w, track)."""
+    hrs, watts, track = [], [], None
     if path.lower().endswith(".fit"):
         sport, start, dur, dist, hrs, watts, track = _parse_fit(path)
         local = _local(dt.datetime.fromisoformat(start.strip())) if start else None
@@ -5456,16 +5842,20 @@ def parse_activity(path):
             if t == "type" and e.text:
                 sport = _sport_from(e.text)
             elif t == "trkpt":
-                tm = None
+                tm, extra = None, {}
                 for c in e.iter():
                     ct = _tag(c)
                     if ct == "time":
-                        tm = dt.datetime.fromisoformat(c.text.strip())
+                        tm = dt.datetime.fromisoformat(c.text.strip().replace("Z", "+00:00"))
+                    elif ct == "ele" and c.text:
+                        extra["ele_m"] = float(c.text)
                     elif ct == "hr" and c.text:
                         hrs.append(float(c.text))
+                        extra["hr"] = float(c.text)
                     elif ct == "power" and c.text:
                         watts.append(float(c.text))
-                pts.append((float(e.get("lat")), float(e.get("lon")), tm))
+                        extra["w"] = float(c.text)
+                pts.append((float(e.get("lat")), float(e.get("lon")), tm, extra))
         if len(pts) < 2:
             raise ValueError("no track points")
         dist = sum(_haversine(pts[i], pts[i + 1]) for i in range(len(pts) - 1))
@@ -5474,6 +5864,13 @@ def parse_activity(path):
         if sport == "Other" and dur:
             kmh = dist / (dur / 3600)
             sport = "Bike" if kmh > 16 else "Run" if kmh > 5 else "Other"
+        if pts[0][2]:
+            run, raw = 0.0, []
+            for i, (la, lo, tm, extra) in enumerate(pts):
+                run += _haversine(pts[i - 1], pts[i]) * 1000 if i else 0
+                if tm:
+                    raw.append(dict(t_s=(tm - pts[0][2]).total_seconds(), dist_m=run, lat=round(la, 5), lon=round(lo, 5), **extra))
+            track = downsample_track(raw)
     local = _local(dt.datetime.fromisoformat(start.strip())) if start else None
     return dict(
         date=(local.date() if local else dt.date.today()).isoformat(),
@@ -5483,6 +5880,7 @@ def parse_activity(path):
         dist_km=dist,
         avg_hr=sum(hrs) / len(hrs) if hrs else None,
         avg_w=sum(watts) / len(watts) if watts else None,
+        track=track or None,
         notes="Imported: " + os.path.basename(path),
     )
 
@@ -5551,11 +5949,13 @@ def parse_strava_csv(path):
                     start=_stamp(start),
                     sport=sport,
                     dur_s=dur,
+                    elapsed_s=number(get(r, "Elapsed Time")) or None,
                     dist_km=km,
                     avg_hr=number(get(r, "Average Heart Rate")) or None,
                     avg_w=watts or None,
                     notes=note or "Imported from Strava",
                     indoor="virtual" in kind.lower(),
+                    file=get(r, "Filename"),
                 )
             )
         except (ValueError, IndexError):
@@ -5570,6 +5970,205 @@ def _strptime_any(s, formats):
         except ValueError:
             pass
     return None
+
+
+def parse_strava_zip(path):
+    """The whole Strava archive (Settings > My Account > Download your archive): activities.csv for names, notes
+    and moving/elapsed time, plus each activity's own FIT/GPX/TCX file for the second-by-second track and HR."""
+    import gzip
+    import tempfile
+    import zipfile
+
+    with zipfile.ZipFile(path) as z:
+        csv_name = next(n for n in z.namelist() if n.endswith("activities.csv"))
+        base = csv_name[: -len("activities.csv")]
+        folder = tempfile.mkdtemp()
+        with open(os.path.join(folder, "activities.csv"), "wb") as fh:
+            fh.write(z.read(csv_name))
+        acts, bad = parse_strava_csv(os.path.join(folder, "activities.csv"))
+        names, problems = set(z.namelist()), []
+        for a in acts:
+            f = a.pop("file", "")
+            if not f or base + f not in names:
+                continue
+            try:
+                data = z.read(base + f)
+                if f.endswith(".gz"):
+                    data, f = gzip.decompress(data), f[:-3]
+                local = os.path.join(folder, os.path.basename(f))
+                with open(local, "wb") as fh:
+                    fh.write(data)
+                got = parse_activity(local)
+                os.remove(local)
+            except Exception as e:  # a damaged file still leaves the CSV summary
+                problems.append(f"{os.path.basename(f)}: {e}")
+                continue
+            a["track"] = got.get("track")
+            for k in ("avg_hr", "avg_w"):
+                a[k] = a[k] or got.get(k)
+        return acts, bad, problems
+
+
+HK_DAILY = {"RestingHeartRate": "restingHeartRate", "HeartRateVariabilitySDNN": "heartRateVariability", "BodyMass": "weight"}
+HK_STREAM = {"HeartRate": "hr", "RunningPower": "w", "CyclingPower": "w"}
+HK_SLEEP = {"AsleepCore": "light", "AsleepDeep": "deep", "AsleepREM": "rem", "AsleepUnspecified": "asleep", "Asleep": "asleep"}
+HK_DIST = {"km": 1000, "m": 1, "mi": 1609.344, "yd": 0.9144, "ft": 0.3048}
+
+
+def _hk_time(s):
+    """'2026-11-26 14:31:54 -0600' (Apple's export format) -> aware datetime."""
+    return dt.datetime.strptime(s, "%Y-%m-%d %H:%M:%S %z")
+
+
+def _hk_iter(open_xml, keep):
+    """Stream an export.xml, yielding each top-level element whose tag is in `keep`. The file can run to gigabytes,
+    so every element is dropped from the tree as soon as it has been handed over."""
+    depth, root = 0, None
+    for ev, el in ET.iterparse(open_xml(), events=("start", "end")):
+        if ev == "start":
+            depth += 1
+            root = root if root is not None else el
+            continue
+        depth -= 1
+        if depth == 1:
+            if el.tag in keep:
+                yield el
+            root.clear()
+
+
+def parse_health_export(open_xml, read_route=None):
+    """Apple Health's Export All Health Data (export.xml, read twice: workouts and daily values first, then only the
+    heart-rate/power samples that fall inside a workout) -> (activities, iPhone-style daily samples, [(date, vo2max)]).
+
+    open_xml() returns a fresh binary stream each time; read_route(path) returns a route's GPX text, or None.
+    An activity carries `stream` [(epoch_s, key, value)] and `t0` so a duplicate workout already in the log can
+    take the heart rate it is missing."""
+    wos, samples, vo2 = [], [], {}
+    for el in _hk_iter(open_xml, ("Workout", "Record")):
+        a = el.attrib
+        if el.tag == "Record":
+            kind = a.get("type", "").replace("HKQuantityTypeIdentifier", "").replace("HKCategoryTypeIdentifier", "")
+            if kind in HK_DAILY:
+                val = float(a["value"]) * (0.45359237 if a.get("unit") == "lb" else 1)
+                samples.append(dict(dataType=HK_DAILY[kind], value=val, endDate=_hk_time(a["endDate"]).isoformat(),
+                                    sourceName=a.get("sourceName", "")))
+            elif kind == "SleepAnalysis":
+                state = HK_SLEEP.get(a.get("value", "").replace("HKCategoryValueSleepAnalysis", ""))
+                if state:
+                    s, e = _hk_time(a["startDate"]), _hk_time(a["endDate"])
+                    samples.append(dict(dataType="sleep", sleepState=state, value=(e - s).total_seconds() / 60,
+                                        endDate=e.isoformat(), sourceName=a.get("sourceName", "")))
+            elif kind == "VO2Max":
+                vo2[_local(_hk_time(a["startDate"])).date().isoformat()] = float(a["value"])
+            continue
+        kind = a.get("workoutActivityType", "").replace("HKWorkoutActivityType", "")
+        sport = HEALTH_SPORTS.get(kind[:1].lower() + kind[1:], "Other")
+        if not sport:
+            continue
+        s, e = _hk_time(a["startDate"]), _hk_time(a["endDate"])
+        dur = float(a.get("duration") or 0) * {"min": 60, "hr": 3600, "s": 1}.get(a.get("durationUnit", "min"), 60)
+        dist = float(a["totalDistance"]) * HK_DIST.get(a.get("totalDistanceUnit"), 1000) if a.get("totalDistance") else 0
+        hr, route = None, None
+        for c in el:
+            t = c.get("type", "")
+            if c.tag == "WorkoutStatistics" and "Distance" in t and c.get("sum") and not dist:
+                dist = float(c.get("sum")) * HK_DIST.get(c.get("unit"), 1000)
+            elif c.tag == "WorkoutStatistics" and t.endswith("HeartRate") and c.get("average"):
+                hr = float(c.get("average"))
+            elif c.tag == "WorkoutRoute":
+                ref = next((r.get("path") for r in c if r.tag == "FileReference"), None)
+                route = route or ref
+        if dur < 30 and not dist:
+            continue
+        start = _local(s)
+        wos.append(dict(date=start.date().isoformat(), start=_stamp(start), sport=sport, dur_s=dur or (e - s).total_seconds(),
+                        elapsed_s=(e - s).total_seconds(), dist_km=dist / 1000, avg_hr=hr, avg_w=None,
+                        notes=f"Apple Health · {a.get('sourceName') or 'Workout'}", t0=s.timestamp(), t1=e.timestamp(),
+                        route=route, stream=[]))
+    wins = sorted(wos, key=lambda w: w["t0"])
+    starts = [w["t0"] for w in wins]
+    if wins:
+        import bisect
+
+        for el in _hk_iter(open_xml, ("Record",)):
+            key = HK_STREAM.get(el.get("type", "").replace("HKQuantityTypeIdentifier", ""))
+            if not key:
+                continue
+            t = _hk_time(el.get("startDate")).timestamp()
+            i = bisect.bisect_right(starts, t) - 1
+            if i >= 0 and t <= wins[i]["t1"]:
+                wins[i]["stream"].append((t, key, float(el.get("value"))))
+    for w in wos:
+        w["stream"].sort()
+        hrs = [v for _, k, v in w["stream"] if k == "hr"]
+        w["avg_hr"] = w["avg_hr"] or (sum(hrs) / len(hrs) if hrs else None)
+        pts = _route_points(read_route(w["route"]) if read_route and w["route"] else None, w["t0"])
+        w["track"] = downsample_track(stream_onto(pts, w["stream"], w["t0"])) if pts else None
+        w.pop("route")
+        w.pop("t1")
+    return wos, samples, sorted(vo2.items())
+
+
+def _route_points(gpx, t0):
+    """A workout-route GPX -> track points {t_s, dist_m, ele_m, lat, lon} relative to epoch `t0`."""
+    if not gpx:
+        return None
+    out, prev, dist = [], None, 0.0
+    for e in ET.fromstring(gpx).iter():
+        if _tag(e) != "trkpt":
+            continue
+        tm = ele = None
+        for c in e:
+            if _tag(c) == "time":
+                tm = dt.datetime.fromisoformat(c.text.strip().replace("Z", "+00:00")).timestamp()
+            elif _tag(c) == "ele":
+                ele = float(c.text)
+        here = (float(e.get("lat")), float(e.get("lon")))
+        if tm is None:
+            continue
+        dist += _haversine(prev, here) * 1000 if prev else 0
+        prev = here
+        out.append(dict(t_s=tm - t0, dist_m=dist, lat=round(here[0], 5), lon=round(here[1], 5),
+                        **({"ele_m": ele} if ele is not None else {})))
+    return out if len(out) >= 2 else None
+
+
+def stream_onto(track, stream, t0, hold=10):
+    """Give each track point the newest heart-rate/power sample at or before it (within `hold` seconds), filling only
+    what the point lacks. `stream` is [(epoch_s, key, value)] sorted; track t_s counts from epoch `t0`."""
+    import bisect
+
+    for key in ("hr", "w"):
+        ts = [t for t, k, _ in stream if k == key]
+        vs = [v for _, k, v in stream if k == key]
+        if not ts:
+            continue
+        for p in track:
+            if p.get(key) is not None:
+                continue
+            i = bisect.bisect_right(ts, t0 + p["t_s"]) - 1
+            if i >= 0 and t0 + p["t_s"] - ts[i] <= hold:
+                p[key] = round(vs[i])
+    return track
+
+
+def open_health_export(path):
+    """export.zip or a bare export.xml -> (open_xml, read_route) for parse_health_export."""
+    import zipfile
+
+    if not zipfile.is_zipfile(path):
+        folder = os.path.dirname(path)
+
+        def route(p):
+            f = os.path.join(folder, *p.strip("/").split("/"))
+            return open(f, encoding="utf-8").read() if os.path.exists(f) else None
+
+        return (lambda: open(path, "rb")), route
+    z = zipfile.ZipFile(path)
+    xml = next(n for n in z.namelist() if n.endswith("export.xml") and "cda" not in n)
+    base = xml[: -len("export.xml")]
+    names = set(z.namelist())
+    return (lambda: z.open(xml)), (lambda p: z.read(base + p.strip("/")).decode("utf-8") if base + p.strip("/") in names else None)
 
 
 def health_to_data(workouts, samples):
@@ -6100,7 +6699,9 @@ class Api:
             found = _efforts(rows, self._races(forecast=False), P)[0]
             _RUN_ANCHORS[:] = best_run_anchors(found)
             _ANCHOR_CTL.clear()
-            _ANCHOR_CTL.update(anchor_ctls(found, rows))
+            _ANCHOR_TSB.clear()
+            for k, (c, t) in anchor_ctls(found, rows).items():
+                _ANCHOR_CTL[k], _ANCHOR_TSB[k] = c, t
             _FTP_FLOOR[0] = recent_ftp_floor(rows)
         return rows
 
@@ -6392,10 +6993,10 @@ class Api:
         kcal = estimate_kcal(P, sport, dur, dist, w, tss)
         return (date, sport, dur, dist, rpe, hr, w, tss, kcal, (f.get("notes") or "").strip())
 
-    def _race_summary(self, r, ctl, target_id):
+    def _race_summary(self, r, ctl, target_id, tsb=None):
         today = dt.date.today()
         d = dt.date.fromisoformat(r["date"])
-        pr = predict(P, r, ctl)
+        pr = predict(P, r, ctl, tsb)
         return dict(
             id=r["id"],
             name=r["name"],
@@ -6569,6 +7170,7 @@ class Api:
             ctl_race=round(proj[-1][1]) if proj else None,
             tsb_race=round(proj[-1][3]) if proj else None,
             form_race=form_label(proj[-1][3]) if proj else "",
+            vo2=self._vo2_now(races, today),
             spark_ctl=[round(x[1], 1) for x in series[-42:]],
             spark_tsb=[round(x[3], 1) for x in series[-42:]],
             spark_atl=[round(x[2], 1) for x in series[-42:]],
@@ -6895,6 +7497,18 @@ class Api:
                 pace.append(round((dd / (dtm / 3600)) * scale, 1))
             else:
                 pace.append(round((dtm / dd) * (KM_MI if imp() else 1), 1))
+        # a GPS stall (standing at a light, a watch barely moving) turns a few metres into a 3-hour/mile "pace" that
+        # flattens the whole chart under it. Like Strava, slow pace is pinned at a ceiling the chart labels ">cap", so
+        # the stop still shows; a pace too fast to be real (or a bike speed spike) is a GPS jump, and becomes a gap.
+        seen, cap = sorted(x for x in pace if x), None
+        if seen:
+            med = seen[len(seen) // 2]
+            walk = 900 * (KM_MI if imp() else 1)  # 15 min/km: a run/walk session's walking breaks stay unpinned
+            if sport == "Bike":
+                pace = [x if x is not None and x <= med * 2.5 else None for x in pace]
+            else:
+                cap = round(max(med * 2.5, walk))
+                pace = [None if x is None or x < med / 2.5 else min(x, cap) for x in pace]
         return dict(
             labels=labels,
             pace=pace,
@@ -6902,6 +7516,7 @@ class Api:
             dist_unit=unit("dist"),
             pace_label="Speed" if sport == "Bike" else "Pace",
             pace_unit=unit("dist") + "/h" if sport == "Bike" else "/" + unit("dist"),
+            pace_cap=cap,
             elev_unit=unit("elev"),
             decoupling=workout_decoupling(w),
             route=[[p["lat"], p["lon"]] for p in track] if all("lat" in p for p in track) else None,
@@ -7053,16 +7668,36 @@ class Api:
         paths = self._window.create_file_dialog(
             webview.FileDialog.OPEN,
             allow_multiple=True,
-            file_types=("Activity files (*.csv;*.tcx;*.gpx;*.fit)", "Strava export (*.csv)", "All files (*.*)"),
+            file_types=(
+                "Activity files and exports (*.csv;*.tcx;*.gpx;*.fit;*.zip;*.xml)",
+                "Strava or Apple Health export (*.zip;*.xml)",
+                "All files (*.*)",
+            ),
         )
         with self._lock:
             return dict(self._import_paths(paths or []), cancelled=not paths)
 
     def _import_paths(self, paths):
-        acts, bad = [], []
+        import zipfile
+
+        acts, bad, health = [], [], None
         for p in paths:
             try:
-                if p.lower().endswith(".csv"):
+                low = p.lower()
+                names = zipfile.ZipFile(p).namelist() if low.endswith(".zip") else []
+                if any(n.endswith("activities.csv") for n in names):
+                    rows, n_bad, problems = parse_strava_zip(p)
+                    acts += rows
+                    bad += problems[:5] + ([f"…and {len(problems) - 5} more files"] if len(problems) > 5 else [])
+                    if n_bad:
+                        bad.append(f"{os.path.basename(p)}: {n_bad} unreadable row(s) skipped")
+                elif any(n.endswith("export.xml") for n in names) or low.endswith(".xml"):
+                    wos, samples, vo2 = parse_health_export(*open_health_export(p))
+                    acts += wos
+                    health = self._health_daily(samples, vo2)
+                elif names:
+                    raise ValueError("not a Strava archive or an Apple Health export")
+                elif low.endswith(".csv"):
                     rows, n_bad = parse_strava_csv(p)
                     acts += rows
                     if n_bad:
@@ -7071,20 +7706,19 @@ class Api:
                     acts.append(parse_activity(p))
             except Exception as e:  # one bad file shouldn't stop the batch
                 bad.append(f"{os.path.basename(p)}: {e}")
-        added, dups = self._import_activities(acts)
-        return dict(ok=added, skipped=len(dups), dups=dups[:8], bad=bad)
+        added, dups, filled = self._import_activities(acts)
+        return dict(ok=added, skipped=len(dups), dups=dups[:8], bad=bad, filled=filled, **(health or {}))
 
     def _import_activities(self, acts):
-        """Insert activities, skipping any that duplicate an existing workout (or one earlier in this batch)."""
-        added, dups = 0, []
+        """Insert activities. One that duplicates an existing workout (or one earlier in this batch) isn't added
+        again, but it does fill whatever that workout is missing - its track, per-point heart rate and power,
+        averages, elapsed time - so the same run arriving from Strava and from Apple Health ends up complete."""
+        added, dups, filled = 0, [], 0
         for a in sorted(acts, key=lambda x: x.get("start") or x["date"]):
-            same_day = [
-                dict(r)
-                for r in self._db.execute(
-                    "SELECT sport, date, start, dur_s, dist_km FROM workouts WHERE date=?", (a["date"],)
-                )
-            ]
-            if any(is_duplicate(a, b) for b in same_day):
+            same_day = [dict(r) for r in self._db.execute("SELECT * FROM workouts WHERE date=?", (a["date"],))]
+            twin = next((b for b in same_day if is_duplicate(a, b)), None)
+            if twin:
+                filled += self._fill_missing(twin, a)
                 dups.append(
                     f"{a['date']} {a['sport']} {leg_label(a['sport'], a['dist_km']) if a['dist_km'] else hms(a['dur_s'])}"
                 )
@@ -7094,7 +7728,7 @@ class Api:
             splits = self._take_watch_splits(a.get("start")) if a.get("start") else None
             self._db.execute(
                 "INSERT INTO workouts(date,start,sport,dur_s,dist_km,rpe,avg_hr,avg_w,tss,kcal,notes,indoor,splits"
-                ",track) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                ",track,elapsed_s) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (
                     a["date"],
                     a.get("start"),
@@ -7110,11 +7744,38 @@ class Api:
                     1 if a.get("indoor") else 0,
                     splits,
                     json.dumps(a["track"]) if a.get("track") else None,
+                    a.get("elapsed_s"),
                 ),
             )
             added += 1
         self._db.commit()
-        return added, dups
+        return added, dups, filled
+
+    def _fill_missing(self, w, a):
+        """Copy onto workout row `w` what incoming activity `a` has and it lacks. Returns 1 if anything changed."""
+        fill = {k: a[k] for k in ("avg_hr", "avg_w", "elapsed_s") if w.get(k) is None and a.get(k)}
+        auto = (w.get("notes") or "").startswith(("Apple Health", "Imported"))
+        if auto and a.get("notes") and not a["notes"].startswith(("Apple Health", "Imported")):
+            fill["notes"] = a["notes"]  # a Strava name ("Gobble Wobble") beats a generated one
+        track = json.loads(w["track"]) if w.get("track") else None
+        if a.get("stream") and track and any(p.get(k) is None for p in track for k in ("hr", "w")):
+            # ponytail: a stored track has no absolute clock, so the Apple workout's own start anchors it; devices
+            # usually start within seconds of each other. Store an epoch on tracks if HR must line up to the second.
+            before = json.dumps(track)
+            if json.dumps(stream_onto(track, a["stream"], a["t0"])) != before:
+                fill["track"] = json.dumps(track)
+        elif not track and a.get("track"):
+            fill["track"] = json.dumps(a["track"])
+        if not fill:
+            return 0
+        if "avg_hr" in fill or "avg_w" in fill:
+            fill["tss"] = estimate_tss(
+                P, w["sport"], w["dur_s"], w["dist_km"], None, fill.get("avg_hr", w.get("avg_hr")),
+                fill.get("avg_w", w.get("avg_w")),
+            )
+        sets = ", ".join(f"{k}=?" for k in fill)
+        self._db.execute(f"UPDATE workouts SET {sets} WHERE id=?", (*fill.values(), w["id"]))
+        return 1
 
     def _take_watch_splits(self, start):
         """Consume a splits payload the watch delivered for this workout's start time, if one arrived."""
@@ -8216,7 +8877,7 @@ class Api:
     def races(self):
         series = self._series()
         target = pick_target(P, self._races(), dt.date.today())
-        rs = [self._race_summary(r, series[-1][1], target and target["id"]) for r in self._races()]
+        rs = [self._race_summary(r, series[-1][1], target and target["id"], series[-1][3]) for r in self._races()]
         return dict(races=rs, upcoming=[r for r in rs if not r["past"]], past=[r for r in rs if r["past"]][::-1])
 
     @_locked
@@ -8358,14 +9019,14 @@ class Api:
         today = dt.date.today()
         series = self._series()
         target, weeks = self._plan(series)
-        ctl_now = series[-1][1]
+        ctl_now, tsb_now = series[-1][1], series[-1][3]
         race_day = dt.date.fromisoformat(r["date"])
         if target and target["id"] == r["id"]:
             proj = self._projection(target, weeks, series)
-            ctl_race = proj[-1][1] if proj else ctl_now
+            ctl_race, tsb_race = (proj[-1][1], proj[-1][3]) if proj else (ctl_now, tsb_now)
         else:
-            ctl_race = ctl_now
-        pr, now = predict(P, r, ctl_race), predict(P, r, ctl_now)
+            ctl_race, tsb_race = ctl_now, tsb_now
+        pr, now = predict(P, r, ctl_race, tsb_race), predict(P, r, ctl_now, tsb_now)
         ftp, hz = P["ftp"], hr_zones(P)
         legs, pacing, total = [], [], pr["total"] or 1
         actual = [l.get("secs") for l in r["legs"]]  # what was actually run, when the splits were filled in
@@ -8528,7 +9189,7 @@ class Api:
             diff = r["goal_s"] - pr["total"]
             goal = dict(time=hms(r["goal_s"]), diff=hms(abs(diff)), ahead=diff >= 0)
         return dict(
-            summary=self._race_summary(r, ctl_now, target and target["id"]),
+            summary=self._race_summary(r, ctl_now, target and target["id"], tsb_now),
             date=f"{race_day:%A, %B} {race_day.day}, {race_day.year}",
             total=hms(pr["total"]) if pr["total"] else "—",
             lo=hms(pr["lo"]) if pr["lo"] else "",
@@ -8569,13 +9230,14 @@ class Api:
         )
 
     def _race_ctl(self, r):
-        """Fitness on the morning of race `r`: the plan's projection when it is the target, today's otherwise."""
+        """(fitness, form) on the morning of race `r`: the plan's projection when it is the target, today's otherwise."""
         series = self._series()
         target, weeks = self._plan(series)
         if target and target["id"] == r["id"]:
             proj = self._projection(target, weeks, series)
-            return proj[-1][1] if proj else series[-1][1]
-        return series[-1][1]
+            if proj:
+                return proj[-1][1], proj[-1][3]
+        return series[-1][1], series[-1][3]
 
     @_locked
     def race_whatif(self, rid, deltas):
@@ -8584,8 +9246,8 @@ class Api:
         r = next((x for x in self._races() if x["id"] == int(rid)), None)
         if not r:
             return dict(ok=False, error="No such race")
-        ctl = self._race_ctl(r)
-        shown, q, anchored = predict(P, r, ctl), dict(P, ftp=eff_ftp(P)), False
+        ctl, tsb = self._race_ctl(r)
+        shown, q, anchored = predict(P, r, ctl, tsb), dict(P, ftp=eff_ftp(P)), False
         for key, _lab, _u, pk, f, *_ in race_levers():
             try:
                 d = float((deltas or {}).get(key) or 0)
@@ -8597,8 +9259,8 @@ class Api:
                     q["recent_race_km"], q["_no_anchor"], anchored = 0, True, True
         # a pace change drops the benchmark race the prediction leans on, so the change is measured against the
         # same un-anchored baseline (as the needle list does) and applied to the prediction on screen
-        base = predict(dict(P, recent_race_km=0, _no_anchor=True) if anchored else P, r, ctl)
-        new = predict(q, r, ctl)
+        base = predict(dict(P, recent_race_km=0, _no_anchor=True) if anchored else P, r, ctl, tsb)
+        new = predict(q, r, ctl, tsb)
         ok = shown["total"] and base["total"] and new["total"]
         gain = round(base["total"] - new["total"]) if ok else 0
         total = shown["total"] - gain if ok else None
@@ -10003,8 +10665,18 @@ class Api:
     # ---- Apple Health (phone): the bridge reads HealthKit, this merges it
     @_locked
     def import_health(self, workouts, samples):
-        acts, daily = health_to_data(workouts or [], samples or [])
-        added, dups = self._import_activities(acts)
+        acts, _ = health_to_data(workouts or [], [])
+        added, dups, _ = self._import_activities(acts)
+        return dict(ok=True, added=added, skipped=len(dups), **self._health_daily(samples or []))
+
+    def _health_daily(self, samples, vo2=()):
+        """Resting HR, HRV, sleep and weight into the morning check-ins (see the fill rule below), and VO2max kept for
+        the race debrief."""
+        _, daily = health_to_data([], samples)
+        if vo2:
+            have = dict(json.loads(kv_get(self._db, "health_vo2") or "[]"))
+            have.update(vo2)
+            self._db.execute("INSERT OR REPLACE INTO kv VALUES('health_vo2', ?)", (json.dumps(sorted(have.items())),))
         days = 0
         cols = HEALTH_COLS
         for d, vals in sorted(daily.items()):
@@ -10039,7 +10711,50 @@ class Api:
         P["health_last"] = dt.datetime.now().isoformat(timespec="seconds")
         save_profile(self._db, touch=False)
         self._db.commit()
-        return dict(ok=True, added=added, skipped=len(dups), days=days)
+        return dict(days=days, vo2=len(vo2))
+
+    def _vo2_now(self, races, today):
+        """The dashboard's fitness number: watch VO2max now (Apple history, else Profile), its 28-day change and
+        90-day line, and the VDOT you actually race at. None without a VO2max - the tile then shows CTL."""
+        vo2 = [tuple(x) for x in json.loads(kv_get(self._db, "health_vo2") or "[]")]
+        now = _vo2_on(vo2, today.isoformat(), P.get("vo2max"))
+        if not now:
+            return None
+        then = _vo2_on(vo2, (today - dt.timedelta(days=28)).isoformat(), None)
+        mp = mental_profile(self._workouts(), P, vo2, run_race_dates(races), today)
+        cut = (today - dt.timedelta(days=90)).isoformat()
+        return dict(v=round(now, 1), delta=round(now - then, 1) if then else None,
+                    vdot=round(mp["engine"] + mp["m"], 1) if mp else None, spark=[v for d, v in vo2 if d >= cut])
+
+    @_locked
+    def mental(self, rid=None):
+        """The mental factor everywhere it shows: the profile (M, rank, trend, habits) and, for a run race `rid`, what
+        the engine alone would run there and a race-morning mental plan."""
+        races = self._races(forecast=False)
+        vo2 = [tuple(x) for x in json.loads(kv_get(self._db, "health_vo2") or "[]")]
+        mp = mental_profile(self._workouts(), P, vo2, run_race_dates(races))
+        out = dict(ok=True, profile=mp, has_vo2=bool(vo2 or P.get("vo2max")))
+        r = next((x for x in races if x["id"] == int(rid)), None) if rid is not None else None
+        if r and r["legs"] and all(leg["sport"] == "Run" for leg in r["legs"]):
+            km = sum(leg["km"] for leg in r["legs"])
+            ctl, tsb = self._race_ctl(r)
+            pred = predict(P, r, ctl, tsb)["total"]
+            if pred:
+                out["plan"] = mental_race_plan(mp, km, r["goal_s"] or pred)
+                if mp:
+                    can = vdot_time(km * 1000, mp["engine"])
+                    out["engine"] = dict(time=hms(can), gap=hms(max(0, pred - can)), gap_s=round(pred - can))
+        return out
+
+    @_locked
+    def race_debrief(self, id):
+        """Why a race went the way it did - see race_debrief(). None for anything that isn't a hard run."""
+        w = self._db.execute("SELECT * FROM workouts WHERE id=?", (int(id),)).fetchone()
+        if not w:
+            return None
+        races = run_race_dates(self._races(forecast=False))
+        vo2 = [tuple(x) for x in json.loads(kv_get(self._db, "health_vo2") or "[]")]
+        return race_debrief(w, self._workouts(), P, self._series(), self._wellness(), vo2, races)
 
     @_locked
     def health_state(self):
@@ -10253,8 +10968,8 @@ class Api:
         p2, race = dict(P, **upd), None
         target = pick_target(P, self._races(), dt.date.today())
         if target:
-            ctl = self._race_ctl(target)
-            a, b = predict(P, target, ctl)["total"], predict(p2, target, ctl)["total"]
+            ctl, tsb = self._race_ctl(target)
+            a, b = predict(P, target, ctl, tsb)["total"], predict(p2, target, ctl, tsb)["total"]
             if a and b:
                 race = dict(name=target["name"], before=hms(a), after=hms(b), diff_s=round(b - a))
         return dict(ok=True, before=zones(P), after=zones(p2), race=race)
