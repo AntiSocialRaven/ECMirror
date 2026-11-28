@@ -363,6 +363,7 @@ PRESETS = {  # name -> (group, [(sport, km)])
     "50-mile ultra": ("Run", [("Run", 80.47)]),
     "100K ultra": ("Run", [("Run", 100)]),
     "100-mile ultra": ("Run", [("Run", 160.93)]),
+    "Backyard ultra": ("Run", [("Run", 24 * 6.7056)]),  # 24 yards; the distance sets the target
     "40K time trial": ("Bike", [("Bike", 40)]),
     "Gran fondo (120 km)": ("Bike", [("Bike", 120)]),
     "Century (100 mi)": ("Bike", [("Bike", 160.93)]),
@@ -1811,10 +1812,98 @@ def run_anchor(p, km=None):
     return 3600 / p["run_thr_pace"], 3600.0  # threshold pace ~ 1 h race pace
 
 
+YARD_KM = 6.7056  # a backyard-ultra yard: 4.1667 mi (100 mi / 24), started every hour on the hour
+BYU_PRESET = "Backyard ultra"
+BYU_WORDS = re.compile(r"backyard ultra|\bbyu\b|last (?:wo)?(?:man|person|one) standing", re.I)
+BYU_NIGHT = (19, 7)  # ponytail: fixed 7 pm-7 am night; use sunset/sunrise at the race's location if it matters
+
+
+def byu_yards(race):
+    """Yards targeted in a backyard ultra (the Backyard ultra preset, or a run-only race named like one), else None.
+    The race's distance is the target: yards x 4.17 mi."""
+    legs = race.get("legs") or []
+    if not legs or any(leg["sport"] != "Run" for leg in legs):
+        return None
+    if race.get("preset") != BYU_PRESET and not BYU_WORDS.search(race.get("name") or ""):
+        return None
+    return max(1, round(sum(leg["km"] for leg in legs) / YARD_KM))
+
+
+def byu_plan(p, race, cont_s, yards):
+    """A backyard ultra yard by yard. `cont_s` is one yard's share of running the whole distance steadily (the normal
+    prediction); yards go a quarter slower than that, 45-54 min, so every hour leaves a real break, and 3 min slower
+    in the dark. Caffeine waits for the night: a dose every third night yard, at most CAFFEINE_CAP_MG per 24 yards."""
+    run = min(54 * 60, max(45 * 60, cont_s * 1.25))
+    night_run = min(56 * 60, run + 180)
+    try:
+        h0, m0 = clock(race.get("start") or "07:00")
+    except ValueError:
+        h0, m0 = 7, 0
+    carbs = min(90, max(45, p["gut_carbs"]))
+    fluid = min(p["sweat_rate"] * 0.6 * (1.25 if race.get("temp_c", 18) >= 24 else 1), 1.0)  # easy pace sweats less
+    dose = max(25, min(100, round(1.5 * p["weight_kg"] / 25) * 25))
+    rows, left, since, was_night, caf_total = [], CAFFEINE_CAP_MG, 0, None, 0  # first dose ~3 h into the dark
+    for k in range(1, yards + 1):
+        mins = h0 * 60 + m0 + (k - 1) * 60
+        night = mins // 60 % 24 >= BYU_NIGHT[0] or mins // 60 % 24 < BYU_NIGHT[1]
+        if (k - 1) % 24 == 0:
+            left = CAFFEINE_CAP_MG
+        r, cf = night_run if night else run, 0
+        if night and since >= 3 and left >= dose:
+            cf, left, since = dose, left - dose, 0
+            caf_total += cf
+        since += night  # only night yards count towards the next dose
+        note = []
+        if k == 1:
+            note.append(f"Easy from the bell: back in ~{hms(run)}, then sit, eat and drink.")
+        if night and was_night is False:
+            note.append("First night yard: headlamp, spare battery and a warm layer on before the bell.")
+        if not night and was_night:
+            note.append("Sunrise yard: breakfast in the corral. The low point usually comes just before this.")
+        if k % 4 == 0:
+            note.append("Feet: dry socks, lube, tape hot spots.")
+        if k % 6 == 0:
+            note.append("Real food: soup, potatoes, a sandwich.")
+        if cf:
+            note.append(f"Caffeine {cf} mg with this break.")
+        was_night = night
+        rows.append(dict(yard=k, clock="%02d:%02d" % (mins // 60 % 24, mins % 60), night=night, run=hms(r),
+                         pace=fd("pace", r / YARD_KM), rest=hms(3600 - r), caffeine=cf, note=" ".join(note)))
+    tight = cont_s * 1.25 > 54 * 60
+    tips = [
+        "The bell goes every hour on the hour. Be in the corral 2-3 min early, and never quit from the chair: start "
+        "the next yard and decide out on the course.",
+        f"Run each yard in about {hms(run)}" + (f" ({hms(night_run)} in the dark)" if night_run != run else "") +
+        ". Finishing faster buys rest you won't use and costs legs you will.",
+        f"Every break: ~{carbs:.0f} g carbs, {fd('vol', fluid)} fluid and ~{fluid * p['sweat_na']:.0f} mg sodium, "
+        "then sit with your feet up.",
+        "Lay out a corral box: mixed bottles, real food, headlamp and batteries, layers, foot kit, anti-chafe.",
+        "No caffeine before the start, so it still works at 3 am.",
+    ]
+    if tight:
+        tips.insert(0, f"At your current fitness a steady yard takes about {hms(cont_s)}, so breaks will be short. "
+                       "Hike the climbs from yard 1 and build aerobic volume before race day.")
+    return dict(
+        yards=yards, dist=leg_label("Run", yards * YARD_KM), yard=leg_label("Run", YARD_KM), run_s=run,
+        night_run_s=night_run, rest_s=3600 - run, run=hms(run), rest=hms(3600 - run), pace=fd("pace", run / YARD_KM),
+        carbs=round(carbs), fluid=fd("vol", fluid), sodium=round(fluid * p["sweat_na"]), dose=dose,
+        caffeine_mg=caf_total, tight=tight, tips=tips, rows=rows,
+    )
+
+
 def predict(p, race, ctl, tsb=None):
     """Leg-by-leg prediction for any race. Returns segments (legs + transitions) and a total, or total=None
     if a leg can't be modelled and the race has no goal time. `tsb` is form on the race morning: given, a run is
-    also credited (or charged) for being fresher (or more tired) than when its benchmark effort was run."""
+    also credited (or charged) for being fresher (or more tired) than when its benchmark effort was run.
+    A backyard ultra has no finish time to predict: its total is the end of the last target yard, and `byu` the plan."""
+    yards = byu_yards(race)
+    if yards:
+        cont = predict(p, dict(race, preset="Custom", name=""), ctl, tsb)
+        plan = byu_plan(p, race, cont["total"] / yards, yards)
+        total = yards * 3600 - plan["rest_s"]
+        seg = dict(kind="leg", sport="Run", km=yards * YARD_KM, elev=sum(leg.get("elev", 0.0) for leg in race["legs"]),
+                   secs=total, fresh=total, pace=plan["pace"], pace_s=plan["run_s"] / YARD_KM, detail="", IF=None)
+        return dict(segs=[seg], total=total, modelled=True, lo=total, hi=total, byu=plan)
     legs = race["legs"]
     fit = max(-0.04, min(0.03, (ctl - 55) * 0.0012))  # fitter athletes hold a higher IF and fade less
     # ponytail: ~2% slower per 5°C above 15°C (half on the bike); swap for a WBGT model if racing in real heat
@@ -4515,6 +4604,16 @@ def build_plan(
                 w["sessions"].append([d, *sess])
 
     first_sport = lambda r: next((l["sport"] for l in r["legs"]), "Run")
+    byu = tpred.get("byu") if tpred else None
+    if byu:  # a backyard ultra is trained as one: long runs become practice yards on the hour
+        for w in weeks:
+            longs = sorted((s for s in w["sessions"] if s[1] == "Run" and s[2] >= 5400), key=lambda s: -s[2])
+            for s in longs:
+                n = max(2, round(s[2] / 3600))
+                s[4] = (f"Practice yards: {n} x {byu['yard']} on the hour. Run each in ~{byu['run']}, then use the rest "
+                        "of the hour like race day: eat, drink, sit, back on the line early.")
+            if longs and w.get("phase") == "Peak":
+                longs[0][4] += " Start in the evening so the last yards are in the dark: headlamp and night fuelling."
     if target:  # race-week specifics
         drop(race_day)
         long_race = (tpred["total"] or 0) > 5400
@@ -5464,7 +5563,7 @@ def race_fueling(p, race, pred):
             f"{(2 if total_h >= 1.25 else 1) * kg:.0f}–{(3 if total_h >= 1.25 else 2) * kg:.0f} g carbs + ~{fd('vol', 0.5)} fluid. Bagel + honey + banana + sports drink.",
         )
     )
-    caf = caffeine_dose(p, pred["total"] or 3600)
+    caf, byu = caffeine_dose(p, pred["total"] or 3600), pred.get("byu")
     if p.get("caffeine_mg"):
         try:
             days_out = (dt.date.fromisoformat(race["date"]) - dt.date.today()).days
@@ -5473,13 +5572,17 @@ def race_fueling(p, race, pred):
         deload = caffeine_deload(p, days_out)
         if deload["needed"] and (days_out is None or 0 < days_out <= deload["days"] + 1):
             tl.append((f"{deload['days']} days out", "Caffeine deload", deload["note"]))
-    tl.append(
-        (
-            "45-60 min before",
-            "Caffeine (optional)",
-            f"{caf['splits'][0]['mg']:.0f} mg, only if practised. {caf['basis']}",
+    if byu:
+        tl.append(("Start", "No caffeine yet", f"Save it for the night: {byu['dose']} mg every third night yard, "
+                                                "marked in the yard plan."))
+    else:
+        tl.append(
+            (
+                "45-60 min before",
+                "Caffeine (optional)",
+                f"{caf['splits'][0]['mg']:.0f} mg, only if practised. {caf['basis']}",
+            )
         )
-    )
     if total_h >= 1:
         tl.append(("−15 min", "Pre-start gel", f"One gel (~{gel:.0f} g carbs) + a few sips of water."))
         grams += gel
@@ -5505,7 +5608,7 @@ def race_fueling(p, race, pred):
                 + extra,
             )
         )
-    if len(caf["splits"]) > 1:
+    if len(caf["splits"]) > 1 and not byu:
         sp = caf["splits"][1]
         tl.append(
             (
@@ -9093,6 +9196,13 @@ class Api:
                     "Negative-split if you can: the second half slightly harder.",
                 ]
             pacing.append(dict(leg=sp, target=tgt, items=items))
+        if pr.get("byu"):
+            b = pr["byu"]
+            pacing = [dict(leg="Run", target=f"{b['run']} per yard", items=[
+                f"{b['pace']} gets you round in {b['run']} with {b['rest']} to rest.",
+                "Walk every climb from yard 1, even when it feels silly.",
+                "Same routine every break. Decide things before the race, not in the chair.",
+            ])]
         runs = []
         if "Run" in P["sports"] or any(l["sport"] == "Run" for l in r["legs"]):
             runs = [
@@ -9100,7 +9210,7 @@ class Api:
                 for n, d in [("5K", 5), ("10K", 10), ("Half marathon", 21.0975), ("Marathon", 42.195), ("50K", 50)]
             ]
         needle = []
-        if pr["modelled"]:
+        if pr["modelled"] and not pr.get("byu"):
             sp = {l["sport"] for l in r["legs"]}
             tries = [
                 ("FTP +10 W", "ftp", 10, "Bike"),
@@ -9130,14 +9240,14 @@ class Api:
                 for k, lab, u, _pk, _f, lo, hi, st, need in race_levers()
                 if not need or need in {l["sport"] for l in r["legs"]}
             ]
-            if pr["modelled"]
+            if pr["modelled"] and not pr.get("byu")
             else []
         )
         checked = set(P.get("checklist", []))
         mine = [x for x in P.get("check_extra", []) if x[0] == r["uid"]]
         groups = [g for g in dict.fromkeys([l["sport"] for l in r["legs"]]) if g in CHECK_ITEMS] + ["General"]
         backyard = None
-        if "backyard" in r["name"].lower():
+        if "backyard" in r["name"].lower() and not pr.get("byu"):  # a backyard triathlon, not a backyard ultra
             backyard = [
                 "Self-supported: set a home base with a table and a cooler of pre-mixed bottles.",
                 "Use loops past the house so your aid station comes to you every 20–30 min.",
@@ -9210,6 +9320,7 @@ class Api:
             needle=needle,
             levers=levers,
             backyard=backyard,
+            byu=pr.get("byu"),
             goal=goal,
             notes=r["notes"],
             warnings=warnings,
@@ -10735,7 +10846,7 @@ class Api:
         mp = mental_profile(self._workouts(), P, vo2, run_race_dates(races))
         out = dict(ok=True, profile=mp, has_vo2=bool(vo2 or P.get("vo2max")))
         r = next((x for x in races if x["id"] == int(rid)), None) if rid is not None else None
-        if r and r["legs"] and all(leg["sport"] == "Run" for leg in r["legs"]):
+        if r and r["legs"] and all(leg["sport"] == "Run" for leg in r["legs"]) and not byu_yards(r):
             km = sum(leg["km"] for leg in r["legs"])
             ctl, tsb = self._race_ctl(r)
             pred = predict(P, r, ctl, tsb)["total"]

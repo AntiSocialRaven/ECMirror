@@ -12019,6 +12019,8 @@
     )
     .join("")}</div>
 
+  ${d.byu ? byuCard(d.byu) : ""}
+
   <div class="card mt"><div class="card-h"><div><h3>Race-day fueling</h3><div class="sub">${esc(d.fueling.note)}</div></div></div>
     <div class="card-b"><div class="grid g4" style="margin-bottom:20px">${d.fueling.tiles.map((t, i) => `<div class="card kpi flat"><div class="l">${I(["fire", "bolt", "drop", "target"][i])}${esc(t.label)}</div><div class="v" style="font-size:22px">${esc(t.value)}</div><div class="s">${esc(t.sub)}</div></div>`).join("")}</div>
     <div class="timeline">${d.fueling.timeline.map((t) => `<div class="tl"><div class="when">${esc(t.when)}</div><div class="body"><b>${esc(t.what)}</b><span>${esc(t.detail)}</span></div></div>`).join("")}</div></div></div>
@@ -12093,6 +12095,20 @@
             }),
         );
       }
+      // a backyard ultra, yard by yard: what to run, when it gets dark, when the caffeine goes in
+      function byuCard(b) {
+        const tiles = [
+          ["Target", `${b.yards} yards`, `${b.dist} · ${b.yards} h`],
+          ["Each yard", b.run, `${b.pace} · ${b.rest} rest`],
+          ["Every break", `${b.carbs} g carbs`, `${b.fluid} fluid · ${b.sodium} mg sodium`],
+          ["Caffeine", b.caffeine_mg ? `${b.caffeine_mg} mg` : "none", b.caffeine_mg ? `${b.dose} mg doses, night only` : "the race ends before dark"],
+        ];
+        return `<div class="card mt"><div class="card-h"><div><h3>Backyard plan</h3><div class="sub">${b.yard} every hour on the hour · last one standing</div></div>${b.tight ? '<span class="pill warn">Tight</span>' : ""}</div>
+    <div class="card-b"><div class="grid g4" style="margin-bottom:16px">${tiles.map(([l, v, sub]) => `<div class="card kpi flat"><div class="l">${esc(l)}</div><div class="v" style="font-size:22px">${esc(v)}</div><div class="s">${esc(sub)}</div></div>`).join("")}</div>
+    <ul class="clean">${b.tips.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>
+    <div style="overflow-x:auto;margin-top:14px"><table class="tbl"><thead><tr><th>Yard</th><th>Bell</th><th class="num">Run</th><th class="num">Rest</th><th>In the break</th></tr></thead>
+    <tbody>${b.rows.map((r) => `<tr style="cursor:default"><td><b style="font-weight:600">${r.yard}</b></td><td>${esc(r.clock)}${r.night ? ' <span class="muted small">night</span>' : ""}</td><td class="num">${esc(r.run)}</td><td class="num">${esc(r.rest)}</td><td class="small">${esc(r.note) || '<span class="muted">eat, drink, sit</span>'}</td></tr>`).join("")}</tbody></table></div></div></div>`;
+      }
       async function editRace(id = null) {
         const d = await call("race_form", id),
           f0 = d.form;
@@ -12114,6 +12130,7 @@
       <label class="field"><span>Race name</span><input name="name" value="${esc(f0.name)}" placeholder="e.g. Chicago Marathon" required></label>
       <label class="field"><span>Date</span><input type="date" name="date" value="${f0.date}" required></label>
       <label class="field"><span>Start time</span><input type="time" name="start" value="${f0.start || "08:00"}"></label>
+      <label class="field" id="yardsF"><span>Target yards <span class="faint" style="font-weight:400">${d.dist_unit === "mi" ? "4.17 mi" : "6.71 km"} each, one an hour</span></span><input type="number" min="1" step="1" id="yardsIn"></label>
       <div class="field"><span>Priority</span><div class="seg">${[
         ["A", "Goal race"],
         ["B", "Important"],
@@ -12184,6 +12201,18 @@
           );
         };
         drawLegs();
+        const YARD = d.dist_unit === "mi" ? 4.16667 : 6.7056,
+          showYards = () => {
+            const on = f.preset.value === "Backyard ultra";
+            $("#yardsF").style.display = on ? "" : "none";
+            if (on) $("#yardsIn").value = Math.max(1, Math.round((+legs[0]?.dist || 0) / YARD));
+          };
+        $("#yardsIn").oninput = (e) => {
+          const n = Math.max(1, Math.round(+e.target.value || 0));
+          legs = [{ sport: "Run", dist: (n * YARD).toFixed(2), elev: legs[0]?.elev || "0", time: "" }];
+          drawLegs();
+        };
+        showYards();
         f.preset.onchange = () => {
           const p = d.presets.find((x) => x.name === f.preset.value);
           if (p.name !== "Custom") {
@@ -12191,6 +12220,7 @@
             if (!f.name.value || d.presets.some((x) => x.name === f.name.value)) f.name.value = p.name;
           }
           drawLegs();
+          showYards();
         };
         $("#addLeg").onclick = () => {
           legs.push({ sport: "Run", dist: "", elev: "0", time: "" });
