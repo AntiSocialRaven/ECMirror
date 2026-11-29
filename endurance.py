@@ -129,7 +129,7 @@ STRAVA_DATE_FORMATS = (
 SPORT_FAMILY = {"Brick": "Bike"}
 
 # Apple Health workout types -> app sports. `transition` (triathlon T1/T2) is skipped; unknown types become Other.
-HEALTH_COLS = ("rhr", "hrv", "sleep_h", "weight_kg")  # wellness fields an Apple Health import can fill
+HEALTH_COLS = ("rhr", "hrv", "sleep_h", "weight_kg", "vo2max")  # wellness fields an Apple Health import can fill
 HEALTH_SPORTS = {
     **dict.fromkeys(["running", "runningTreadmill", "trackAndField", "wheelchairRunPace"], "Run"),
     **dict.fromkeys(["cycling", "bikingStationary", "handCycling"], "Bike"),
@@ -284,19 +284,9 @@ OLD_RACE_TYPES = {
     "140.6": "Ironman / full-distance triathlon",
 }
 
-LIFE_KEYS = [
-    "wake_weekday",
-    "wake_weekend",
-    "school_days",
-    "sleep_goal",
-    "winddown",
-    "notify_bedtime",
-    "notify_checkin",
-    "checkin_time",
-    "notify_nudge",
-    "nudge_time",
-    "brief_min",
-]
+# the Life page sets these where they act: the night with the sleep card, the rest with the reminders
+SLEEP_KEYS = ["wake_weekday", "wake_weekend", "school_days", "sleep_goal", "winddown", "notify_bedtime"]
+NOTIFY_KEYS = ["notify_checkin", "checkin_time", "notify_nudge", "nudge_time", "brief_min"]
 
 # ---------------------------------------------------------------- sync: being a client of another device's hub
 # The phone drives this from bridge.js with native HTTP. A second computer needs the same thing in Python, so a
@@ -354,7 +344,7 @@ PRESETS = {  # name -> (group, [(sport, km)])
     "Ironman / full-distance triathlon": ("Triathlon", [("Swim", 3.8), ("Bike", 180.2), ("Run", 42.2)]),
     "Sprint duathlon": ("Duathlon", [("Run", 5), ("Bike", 20), ("Run", 2.5)]),
     "Standard duathlon": ("Duathlon", [("Run", 10), ("Bike", 40), ("Run", 5)]),
-    "Aquabike (half)": ("Duathlon", [("Swim", 1.9), ("Bike", 90)]),
+    "Aquabike (half)": ("Aquabike", [("Swim", 1.9), ("Bike", 90)]),
     "5K": ("Run", [("Run", 5)]),
     "10K": ("Run", [("Run", 10)]),
     "Half marathon": ("Run", [("Run", 21.0975)]),
@@ -427,7 +417,6 @@ DEFAULTS = dict(
     caffeine_mg=0.0,
     caffeine_sensitivity="normal",
     theme="system",
-    checklist=[],
     setup_done=False,
     sync_host="",
     sync_code="",
@@ -441,7 +430,6 @@ DEFAULTS = dict(
     hub_last="",
     serve_assets=False,
     coach_keep="",
-    check_extra=[],
     map_tiles=False,
     device_id="",
     device_name="",
@@ -1215,6 +1203,8 @@ COPY = {
     # where the training is going
     "status.none": "Log a couple of weeks of training and this starts reading your direction.",
     "status.detraining": "Fitness is falling {drop:.1f} a week. If this is not a planned break, get a regular week back in.",
+    "status.planned": "Fitness is easing {drop:.1f} a week while {why}. "
+    "That is planned: it comes back once you build again.",
     "status.overreach.load": "Load has spiked well above what you are used to.",
     "status.overreach.form": "Form at {tsb:+d} is far enough down that fitness stops being the thing that improves.",
     "status.peaking": "Fitness is high and you are coming fresh. This is the shape you want on race day.",
@@ -1272,7 +1262,7 @@ STATUS_COLOUR = {
 DEFAULT_HABITS = [
     ("h-bed", "In bed by bedtime"),
     ("h-stretch", "10 min stretching or mobility"),
-    ("h-water", "Drink 8 glasses of water"),
+    ("h-water", "Eat within an hour of a hard session"),  # uid kept: databases seeded before share it
 ]
 
 DEFAULT_QUOTES = [
@@ -1280,12 +1270,11 @@ DEFAULT_QUOTES = [
     ("We are what we repeatedly do. Excellence, then, is not an act, but a habit.", "Will Durant"),
     ("I am not what happened to me, I am what I choose to become.", "Carl Jung"),
     ("Whether you think you can or you think you can't, you're right.", "Henry Ford"),
-    ("Discipline is choosing between what you want now and what you want most.", "Abraham Lincoln"),
+    ("Discipline is choosing between what you want now and what you want most.", "Unknown"),
     ("You don't have to be great to start, but you have to start to be great.", "Zig Ziglar"),
     ("Fall seven times, stand up eight.", "Japanese proverb"),
     ("You have power over your mind, not outside events. Realize this, and you will find strength.", "Marcus Aurelius"),
     ("Suffer the pain of discipline or suffer the pain of regret.", "Jim Rohn"),
-    ("Pain is temporary. Quitting lasts forever.", "Lance Armstrong"),
     ("The miracle isn't that I finished. The miracle is that I had the courage to start.", "John Bingham"),
     ("No man is free who is not master of himself.", "Epictetus"),
     ("The greater the difficulty, the more glory in surmounting it.", "Epictetus"),
@@ -1294,17 +1283,22 @@ DEFAULT_QUOTES = [
     ("Nobody cares about your excuses. Nobody feels sorry for you. And nobody's going to do it for you.", "Unknown"),
     ("The obstacle in the path becomes the path.", "Marcus Aurelius"),
     ("There is no elevator to success; you have to take the stairs.", "Zig Ziglar"),
-    (
-        "The only thing standing between you and your goal is the story you keep telling yourself about why you can't achieve it.",
-        "Jordan Belfort",
-    ),
     ("Your brain will always quit before your legs do.", "Unknown"),
-    (
-        "The wall is a myth. There's no such thing as hitting the wall. It's just a matter of how hard you're willing to push.",
-        "Unknown",
-    ),
     ("You don't finish a marathon because you're strong. You finish because you refuse to stop.", "Unknown"),
 ]
+
+# starter content that was dropped or corrected, applied once to databases seeded before, to rows nobody has edited
+CURATED_QUOTES = dict(
+    drop=[
+        "Pain is temporary. Quitting lasts forever.",
+        "The only thing standing between you and your goal is the story you keep telling yourself about why you can't "
+        "achieve it.",
+        "The wall is a myth. There's no such thing as hitting the wall. "
+        "It's just a matter of how hard you're willing to push.",
+    ],
+    unknown=["Discipline is choosing between what you want now and what you want most."],
+    habits=[("h-water", "Drink 8 glasses of water", "Eat within an hour of a hard session")],
+)
 
 # later additions ship as their own batch, so existing databases get them once too
 QUOTE_BATCHES = [
@@ -1356,7 +1350,9 @@ PROFILE_META = {
     "lthr": ("Lactate threshold HR", "float", "bpm · unknown? ~89% of max HR"),
     "max_hr": ("Max HR", "float", "bpm"),
     "rest_hr": ("Resting HR", "float", "bpm"),
-    "vo2max": ("Watch VO2max", "float", "ml/kg/min · optional; an Apple Health import fills it. Unlocks your mental factor"),
+    "vo2max": (
+        "Watch VO2max", "float", "ml/kg/min · optional; Apple Health keeps it current. Unlocks your mental factor"
+    ),
     "hr_model": (
         "Heart-rate zone model",
         (
@@ -1393,7 +1389,6 @@ PROFILE_META = {
         "",
     ),
     "strength": ("Include strength sessions", "bool", ""),
-    "plan_race": ("Plan builds to", ("select", []), "Auto = next A race, else next race"),
     "goal": ("Body-comp goal", ("select", [("maintain", "Maintain"), ("lose", "Lose weight"), ("gain", "Gain")]), ""),
     "activity": (
         "Activity outside training",
@@ -1457,38 +1452,14 @@ PROFILE_META = {
     ),
 }
 
+# set on Zones & tests, beside the zones they draw and the field tests that move them
+THRESHOLD_KEYS = ["ftp", "lthr", "max_hr", "rest_hr", "vo2max", "hr_model", "run_thr_pace", "css", "recent_race_km",
+                  "recent_race_s"]
+NUTRITION_KEYS = ["goal", "activity", "protein_gkg", "gut_carbs", "gel_carbs", "sweat_rate", "sweat_na", "caffeine_mg",
+                  "caffeine_sensitivity"]
 PROFILE_SECTIONS = [
     ("Athlete", ["name", "units", "sex", "age", "weight_kg", "height_cm", "sports"]),
-    (
-        "Thresholds & zones",
-        ["ftp", "lthr", "max_hr", "rest_hr", "vo2max", "hr_model", "run_thr_pace", "css", "recent_race_km",
-         "recent_race_s"],
-    ),
-    (
-        "Training plan",
-        [
-            "plan_race",
-            "plan_start",
-            "train_time",
-        ],
-    ),
-    ("Team or coach", ["team_on", "team_days", "team_min", "team_label", "team_sport", "team_time"]),
-    (
-        "Nutrition & hydration",
-        [
-            "goal",
-            "activity",
-            "protein_gkg",
-            "gut_carbs",
-            "gel_carbs",
-            "sweat_rate",
-            "sweat_na",
-            "caffeine_mg",
-            "caffeine_sensitivity",
-        ],
-    ),
     ("Bike equipment", ["cda", "bike_kg"]),
-    ("Appearance", ["theme", "map_tiles"]),
 ]
 
 CHECK_ITEMS = {
@@ -1814,17 +1785,15 @@ def run_anchor(p, km=None):
 
 YARD_KM = 6.7056  # a backyard-ultra yard: 4.1667 mi (100 mi / 24), started every hour on the hour
 BYU_PRESET = "Backyard ultra"
-BYU_WORDS = re.compile(r"backyard ultra|\bbyu\b|last (?:wo)?(?:man|person|one) standing", re.I)
+BYU_WORDS = re.compile(r"backyard ultra|\bbyu\b|last (?:wo)?(?:man|person|one) standing", re.I)  # old races only
 BYU_NIGHT = (19, 7)  # ponytail: fixed 7 pm-7 am night; use sunset/sunrise at the race's location if it matters
 
 
 def byu_yards(race):
-    """Yards targeted in a backyard ultra (the Backyard ultra preset, or a run-only race named like one), else None.
+    """Yards targeted in a backyard ultra (a run-only race with the Backyard ultra preset), else None.
     The race's distance is the target: yards x 4.17 mi."""
     legs = race.get("legs") or []
-    if not legs or any(leg["sport"] != "Run" for leg in legs):
-        return None
-    if race.get("preset") != BYU_PRESET and not BYU_WORDS.search(race.get("name") or ""):
+    if race.get("preset") != BYU_PRESET or not legs or any(leg["sport"] != "Run" for leg in legs):
         return None
     return max(1, round(sum(leg["km"] for leg in legs) / YARD_KM))
 
@@ -2569,6 +2538,7 @@ def mental_profile(rows, p, vo2=(), race_dates=(), today=None):
     m = sum(r["m"] for r in recent) / len(recent)
     engine = _vo2_on(vo2, today.isoformat(), p.get("vo2max")) or recent[-1]["engine"]
     rank = tier_of(mental_score(m))
+    rank["next_m"] = round((rank["next_at"] - 68) / 3.6, 1) if rank["next_at"] is not None else None
     half = len(races) // 2
     trend = None
     if len(races) >= 3:
@@ -2597,7 +2567,8 @@ def mental_profile(rows, p, vo2=(), race_dates=(), today=None):
                                text=f"You finish with a big kick in {kicks} of {n}: there was more in the tank. Start it earlier."))
         if often(fast):
             habits.append(dict(key="start", n=fast, of=n, at=0,
-                               text=f"You go out too fast in {fast} of {n}: run the first km at goal pace, not faster."))
+                               text=f"You go out too fast in {fast} of {n}: run the first {unit('dist')} at goal "
+                                    "pace, not faster."))
         if not habits:
             habits.append(dict(key="slip", n=n, of=n, at=where,
                                text=f"Your slowest stretch is usually around {where * 100:.0f}% of the race - that's where to "
@@ -2614,18 +2585,20 @@ def mental_profile(rows, p, vo2=(), race_dates=(), today=None):
 def mental_race_plan(mp, km, secs):
     """A race-morning mental plan for a run of `km` predicted at `secs`: even pacing, the km to brace for (where this
     athlete usually slips), and the habit to break. Built from mental_profile's habits."""
-    pace = secs / km
-    n = max(1, round(km))
-    lines = [f"Even pacing: {hms(pace)}/km{f' ({hms(pace * 1.609344)}/mi)' if imp() else ''}. Km 1 at that, never faster."]
+    u = unit("dist")
+    dist = km / (KM_MI if imp() else 1)
+    n = max(1, round(dist))
+    lines = [f"Even pacing: {fd('pace', secs / km)}. The first {u} at that, never faster."]
     for h in (mp or {}).get("habits", []):
-        k = min(n, max(1, round(h["at"] * km + 0.5)))
+        k = min(n, max(1, round(h["at"] * dist + 0.5)))
         if h["key"] in ("dip", "slip"):
-            lines.append(f"Brace for km {k}: it's where you usually ease off. Decide the cue now (a surge, the next runner, "
-                         "'push now') and use it the moment it gets hard.")
+            lines.append(f"Brace for {u} {k}: it's where you usually ease off. Decide the cue now (a surge, the next "
+                         "runner, 'push now') and use it the moment it gets hard.")
         elif h["key"] == "kick":
-            lines.append(f"Start your kick at km {max(1, n - 1)}, not in the last few hundred metres.")
+            lines.append(f"Start your kick at {u} {max(1, n - 1)}, not in the last few hundred metres.")
         elif h["key"] == "start":
-            lines.append("The first km will feel too easy at goal pace. That's the point - you've gone out too fast before.")
+            lines.append(f"The first {u} will feel too easy at goal pace. That's the point - you've gone out too fast "
+                         "before.")
     return lines
 
 
@@ -2739,10 +2712,11 @@ def _scale(secs, have_km, want_km):
 
 
 def _efforts(rows, races, p):
-    """Every qualifying effort as {(sport, key): [(secs, date, source)]}, plus the sessions that came close
-    enough to have been meant as that distance but fell outside the window, so the page can say why."""
+    """Every qualifying effort as {(sport, key): [(secs, date, source, workout id, real)]}, plus the sessions that
+    came close enough to have been meant as that distance but fell outside the window, so the page can say why.
+    `real` is a race, a hard session (RPE 8+) or a measured block: an easy run's average pace is not a best."""
     found, near = {}, {}
-    add = lambda k, secs, date, src, wid=0: found.setdefault(k, []).append((secs, date, src, wid))
+    add = lambda k, secs, date, src, wid=0, real=True: found.setdefault(k, []).append((secs, date, src, wid, real))
     rk, rs = p.get("recent_race_km") or 0, p.get("recent_race_s") or 0
     for sport, key, label, km in RECORD_EVENTS:
         for w in rows:
@@ -2750,6 +2724,7 @@ def _efforts(rows, races, p):
                 continue
             d = w["dist_km"] or 0
             wid = w["id"] if "id" in w.keys() else 0
+            hard = (w["rpe"] or 0) >= 8
             splits = json.loads(w["splits"]) if w["splits"] else None
             t = None
             if splits and d >= km:
@@ -2760,7 +2735,8 @@ def _efforts(rows, races, p):
                 # a longer run at this average pace means some stretch of it was at least that fast, however much
                 # shorter the distance: a safe floor, never an overstatement, so it counts until real splits show
                 # something quicker. No upper cap - a 5K PR lifts the mile and 2 mile too, not just the next step
-                add((sport, key), w["dur_s"] * km / d, w["date"], say("pr.source.pace", dist=leg_label(sport, d)), wid)
+                src = say("pr.source.pace", dist=leg_label(sport, d))
+                add((sport, key), w["dur_s"] * km / d, w["date"], src, wid, hard)
             if d and counts_as(d, km, sport):  # logged as that distance: the clean case
                 adj = _scale(w["dur_s"], d, km)
                 add(
@@ -2773,6 +2749,7 @@ def _efforts(rows, races, p):
                         else say("pr.source.adjusted", logged=leg_label(sport, d))
                     ),
                     wid,
+                    hard,
                 )
             elif d and km * 0.8 <= d <= km * 1.35:
                 near.setdefault((sport, key), []).append((w["date"], d, w["dur_s"]))
@@ -3059,27 +3036,29 @@ def records(rows, races, p):
                     )
                 )
             continue
+        real = [h for h in hits if h[4]]
         out.append(
             _ranked(
-                hits,
+                real or hits,
                 ref_for(p, (sport, key)),
                 p,
                 label,
                 sport=sport,
                 key=key,
                 km=km,
-                pace=event_pace(sport, min(hits)[0], km),
+                pace=event_pace(sport, min(real or hits)[0], km),
+                training=not real,  # nothing raced or run hard at this distance yet: a floor from training
             )
         )
     multi_hits, off_hits = _multi_efforts(races)
-    multi = []
+    multi, focus = [], _my_focus(p, races)
     for key, label, preset, ref in MULTI_EVENTS:
         kind = race_kind(dict(legs=[dict(sport=s, km=k) for s, k in PRESETS[preset][1]]))
         if key in multi_hits:
             multi.append(
                 _ranked(multi_hits[key], ref[1] if _female(p) else ref[0], p, label, sport=kind, key=key, course=True)
             )
-        elif race_focus([s for s, _ in PRESETS[preset][1]]) in _my_focus(p):
+        elif race_focus([s for s, _ in PRESETS[preset][1]]) in focus:
             multi.append(
                 dict(
                     sport=kind,
@@ -3152,14 +3131,10 @@ def _female(p):
     return str(p.get("sex", "M")).upper().startswith("F")
 
 
-def _my_focus(p):
-    """The multisport shapes this athlete's disciplines can cover, so empty ranks only show if they are reachable."""
-    s = set(p.get("sports", []))
-    out = {race_focus([x]) for x in s}
-    for combo in (("Swim", "Bike", "Run"), ("Run", "Bike"), ("Swim", "Bike")):
-        if set(combo) <= s:
-            out.add(race_focus(list(combo)))
-    return out
+def _my_focus(p, races=()):
+    """The multisport formats worth an empty rank: the one this athlete's disciplines add up to, and any they have
+    entered. A triathlete is not asked about aquabike just because they swim and ride."""
+    return {race_focus(p.get("sports", []))} | {race_focus([l["sport"] for l in r["legs"]]) for r in races}
 
 
 def brick_summary(rows):
@@ -3197,6 +3172,8 @@ def race_from_row(r):
         result_s=r["result_s"],
         notes=r["notes"] or "",
         start=r["start"] or "08:00",
+        checklist=json.loads(r["checklist"] or "{}"),
+        self_supported=bool(r["self_supported"]),
     )
 
 
@@ -3760,6 +3737,8 @@ TUNING_KEYS = (
     "peak_hours",
     "strength",
     "auto_adapt",
+    *(TUNING_FIELDS := ("plan_start", "train_time", "team_on", "team_days", "team_min", "team_label", "team_sport",
+                        "team_time")),
 )
 TUNING_RANGES = dict(
     weekly_hours=(1, 40, "your weekly hours"),
@@ -3773,6 +3752,7 @@ TUNING_RANGES = dict(
     race_week_pct=(10, 100, "race week volume"),
     strength_min=(10, 120, "the strength session length"),
     plan_weeks=(4, 52, "the plan length"),
+    team_min=(10, 600, "the practice length"),
 )
 
 
@@ -3795,8 +3775,20 @@ def clean_tuning(f):
                 if v and not valid_shape(v):
                     raise ValueError("Pick a role for every day, and leave at least one to train")
                 out[k] = {str(int(d)): r for d, r in v.items()} if v else {}
-            elif k in ("strength", "auto_adapt"):
+            elif k in ("strength", "auto_adapt", "team_on"):
                 out[k] = bool(v)
+            elif k == "team_days":
+                out[k] = sorted({int(x) for x in (v or []) if 0 <= int(x) <= 6})
+            elif k in ("train_time", "team_time"):
+                out[k] = "%02d:%02d" % clock(v)
+            elif k == "plan_start":
+                out[k] = dt.date.fromisoformat(str(v)).isoformat()
+            elif k == "team_label":
+                out[k] = str(v or "").strip()[:40]
+            elif k == "team_sport":
+                if v not in LEG_SPORTS:
+                    raise ValueError("Pick the practice sport")
+                out[k] = v
             elif k == "ramp_style":
                 if v not in ("linear", "stepped", "late"):
                     raise ValueError("Pick how the hours climb")
@@ -4032,6 +4024,22 @@ def set_rows(desc, sport):
         rows.append(dict(label="Finish", text=f"{round(ps['extra_s'] / 60)} min easy"))
     rows.append(dict(label="Cool-down", text=f"{round(ps['cool_s'] / 60)} min easy"))
     return dict(rows=rows, total_s=ps["total_s"])
+
+
+def session_timer(desc, sport):
+    """The interval timer's setup for a planned session with one set of reps, so Start runs exactly what the plan
+    says. None for anything else. ponytail: one set only; several sets would need the timer to chain them."""
+    ps = parse_sets(desc, sport)
+    if not ps or len(ps["sets"]) != 1:
+        return None
+    s = ps["sets"][0]
+    clock = lambda x: f"{int(x) // 60}:{int(x) % 60:02d}"
+    out = dict(sport=sport, by="time", reps=s["n"], work=clock(s["work_s"]), rest=s["rest_s"],
+               warm=round(ps["warm_s"] / 60), cool=round((ps["cool_s"] + ps["extra_s"]) / 60))
+    if s["unit"] == "m":  # reps by distance: the lap ends each one, the pace gives the time to aim for
+        yd = (s["pace"] or "").endswith("yd")
+        out.update(by="dist", dist=s["d"], unit="yd" if yd else "m", target=clock(s["work_s"]) if s["pace"] else "")
+    return out
 
 
 LONG_FLOOR = dict(Run=3600, Bike=5400, Swim=2400)  # the long session's least useful length, per sport
@@ -4828,6 +4836,18 @@ def issue_from_row(r):
     )
 
 
+def issue_effect(i):
+    """What an open issue does to the plan, in the words adapt_session acts on."""
+    k, sv, sports = i["kind"], i["severity"], " and ".join(i["sports"]).lower()
+    if sv >= 5 or (k == "Illness" and sv >= 3):
+        return "plan rests you"
+    if k in ("Illness", "Fatigue") or not i["sports"]:
+        return "plan volume and intensity reduced"
+    if sv >= 3:
+        return f"plan swaps {sports} for cross-training"
+    return f"{sports} kept easy" + (" and shorter" if sv == 2 else "")
+
+
 def gear_from_row(r):
     return dict(
         id=r["id"],
@@ -5190,7 +5210,8 @@ def adapt_for_load(p, sessions, advice, state):
     hz, out = hr_zones(p), []
     for s in sessions:
         day, sport, dur, tss, desc, rid = s
-        if sport in ("Race", "Rest"):
+        # rehab, strength and anything an injury or illness already rewrote keep that one rewrite
+        if sport in ("Race", "Rest", "Mobility", "Strength") or " Originally planned: " in desc:
             out.append(list(s))
             continue
         if level == "easy":
@@ -5208,15 +5229,27 @@ def coached_today(p, open_today, advice, state, today):
     return adapt_for_load(p, open_today, advice, state)
 
 
-def training_status(rows, series, state, days_to_race=None):
+def planned_drop(issues, weeks, today):
+    """Why fitness is meant to be falling right now, in words for the status line, or "" if it is not."""
+    if issues:
+        i = issues[0]
+        return f"your {i['area'].lower()} settles" if i["kind"] == "Injury" and i["area"] else "you recover"
+    phase = next((w["phase"] for w in weeks if w["start"] <= today < w["start"] + 7 * ONE), None)
+    return {"Recovery": "this recovery week", "Taper": "the taper", "Race week": "race week"}.get(phase, "")
+
+
+def training_status(rows, series, state, days_to_race=None, why=""):
     """Productive, overreaching, detraining and the rest - from the direction fitness is moving and what it is
-    costing. Garmin calls this training status; the inputs are the same ones, the labels are the standard ones."""
+    costing. Garmin calls this training status; the inputs are the same ones, the labels are the standard ones.
+    `why` names a planned reason for a drop (an injury, a recovery week, the taper): that is recovery, not loss."""
     if len(series) < 21 or state["ctl"] < 5:
         return dict(status="No data", colour=STATUS_COLOUR["No data"], ramp=0.0, detail=say("status.none"))
     ramp = round(series[-1][1] - series[-8][1], 1)  # CTL change over the last week
     ramp4 = round(series[-1][1] - series[-29][1], 1) if len(series) > 29 else ramp
     tsb, acwr, ef = state["tsb"], state["acwr"], efficiency_trend(rows)
-    if ramp <= -4:
+    if ramp <= -4 and why:
+        s, d = "Recovery", say("status.planned", drop=abs(ramp), why=why)
+    elif ramp <= -4:
         s, d = "Detraining", say("status.detraining", drop=abs(ramp))
     elif acwr is not None and acwr >= 1.5 or tsb <= -32:
         s, d = "Overreaching", say(
@@ -5343,6 +5376,18 @@ def threshold_drift(p, recs, ftp_floor=0.0):
 def seed_life(db):
     """Default habits and the starter quote collection, once per database. Stamped as ancient (updated=1, rev=0) with
     fixed ids, so every device seeds identical rows and any real edit or delete from another device wins over them."""
+    if kv_get(db, "seeded_life") and not kv_get(db, "curated_life"):
+        db.execute("INSERT OR REPLACE INTO kv VALUES('applying', '1')")
+        for t in CURATED_QUOTES["drop"]:
+            db.execute("DELETE FROM quotes WHERE text=? AND updated=1", (t,))
+        for t in CURATED_QUOTES["unknown"]:
+            db.execute("UPDATE quotes SET author='Unknown' WHERE text=? AND updated=1", (t,))
+        for uid, old, new in CURATED_QUOTES["habits"]:
+            db.execute("UPDATE habits SET name=? WHERE uid=? AND name=? AND updated=1", (new, uid, old))
+        db.execute("DELETE FROM kv WHERE k='applying'")
+    if not kv_get(db, "curated_life"):
+        db.execute("INSERT OR REPLACE INTO kv VALUES('curated_life', '1')")
+        db.commit()
     batches = ([("seeded_life", DEFAULT_QUOTES)] if not kv_get(db, "seeded_life") else []) + [
         (k, qs) for k, qs in QUOTE_BATCHES if not kv_get(db, k)
     ]
@@ -6112,7 +6157,8 @@ def parse_strava_zip(path):
         return acts, bad, problems
 
 
-HK_DAILY = {"RestingHeartRate": "restingHeartRate", "HeartRateVariabilitySDNN": "heartRateVariability", "BodyMass": "weight"}
+HK_DAILY = {"RestingHeartRate": "restingHeartRate", "HeartRateVariabilitySDNN": "heartRateVariability",
+            "BodyMass": "weight", "VO2Max": "vo2Max"}
 HK_STREAM = {"HeartRate": "hr", "RunningPower": "w", "CyclingPower": "w"}
 HK_SLEEP = {"AsleepCore": "light", "AsleepDeep": "deep", "AsleepREM": "rem", "AsleepUnspecified": "asleep", "Asleep": "asleep"}
 HK_DIST = {"km": 1000, "m": 1, "mi": 1609.344, "yd": 0.9144, "ft": 0.3048}
@@ -6141,12 +6187,12 @@ def _hk_iter(open_xml, keep):
 
 def parse_health_export(open_xml, read_route=None):
     """Apple Health's Export All Health Data (export.xml, read twice: workouts and daily values first, then only the
-    heart-rate/power samples that fall inside a workout) -> (activities, iPhone-style daily samples, [(date, vo2max)]).
+    heart-rate/power samples that fall inside a workout) -> (activities, iPhone-style daily samples).
 
     open_xml() returns a fresh binary stream each time; read_route(path) returns a route's GPX text, or None.
     An activity carries `stream` [(epoch_s, key, value)] and `t0` so a duplicate workout already in the log can
     take the heart rate it is missing."""
-    wos, samples, vo2 = [], [], {}
+    wos, samples = [], []
     for el in _hk_iter(open_xml, ("Workout", "Record")):
         a = el.attrib
         if el.tag == "Record":
@@ -6161,8 +6207,6 @@ def parse_health_export(open_xml, read_route=None):
                     s, e = _hk_time(a["startDate"]), _hk_time(a["endDate"])
                     samples.append(dict(dataType="sleep", sleepState=state, value=(e - s).total_seconds() / 60,
                                         endDate=e.isoformat(), sourceName=a.get("sourceName", "")))
-            elif kind == "VO2Max":
-                vo2[_local(_hk_time(a["startDate"])).date().isoformat()] = float(a["value"])
             continue
         kind = a.get("workoutActivityType", "").replace("HKWorkoutActivityType", "")
         sport = HEALTH_SPORTS.get(kind[:1].lower() + kind[1:], "Other")
@@ -6209,7 +6253,7 @@ def parse_health_export(open_xml, read_route=None):
         w["track"] = downsample_track(stream_onto(pts, w["stream"], w["t0"])) if pts else None
         w.pop("route")
         w.pop("t1")
-    return wos, samples, sorted(vo2.items())
+    return wos, samples
 
 
 def _route_points(gpx, t0):
@@ -6308,7 +6352,7 @@ def health_to_data(workouts, samples):
             if x.get("sleepState") in ("asleep", "rem", "deep", "light"):
                 src = sleep.setdefault(d, {})
                 src[x.get("sourceName", "")] = src.get(x.get("sourceName", ""), 0) + float(x["value"])
-        elif kind in ("restingHeartRate", "heartRateVariability", "weight"):
+        elif kind in ("restingHeartRate", "heartRateVariability", "weight", "vo2Max"):
             per.setdefault(d, {}).setdefault(kind, []).append(float(x["value"]))
     daily = {}
     for d in set(per) | set(sleep):
@@ -6319,6 +6363,7 @@ def health_to_data(workouts, samples):
             hrv=mean("heartRateVariability"),
             weight_kg=v["weight"][-1] if v.get("weight") else None,
             sleep_h=round(max(sleep[d].values()) / 60, 2) if d in sleep else None,
+            vo2max=mean("vo2Max"),
         )
     return acts, daily
 
@@ -6357,6 +6402,8 @@ def open_db(path=DB_PATH):
             db.execute(f"ALTER TABLE wellness ADD COLUMN {col} INTEGER")
     if "hsrc" not in have:  # which of HEALTH_COLS were last written by a Health import (vs typed in)
         db.execute("ALTER TABLE wellness ADD COLUMN hsrc TEXT")
+    if "vo2max" not in have:
+        db.execute("ALTER TABLE wellness ADD COLUMN vo2max REAL")
     for col, typ in (
         ("wx_temp", "REAL"),
         ("wx_dew", "REAL"),
@@ -6369,12 +6416,21 @@ def open_db(path=DB_PATH):
     ):
         if col not in [c[1] for c in db.execute("PRAGMA table_info(workouts)")]:
             db.execute(f"ALTER TABLE workouts ADD COLUMN {col} {typ}")
-    if "start" not in [c[1] for c in db.execute("PRAGMA table_info(races)")]:
-        db.execute("ALTER TABLE races ADD COLUMN start TEXT")
+    # checklist: {"done": ["group:item"], "mine": [[group, item]]}; self_supported: no aid stations or marshals
+    for col, typ in (("start", "TEXT"), ("checklist", "TEXT"), ("self_supported", "INTEGER")):
+        if col not in [c[1] for c in db.execute("PRAGMA table_info(races)")]:
+            db.execute(f"ALTER TABLE races ADD COLUMN {col} {typ}")
     if "ramp_days" not in [c[1] for c in db.execute("PRAGMA table_info(issues)")]:
         db.execute("ALTER TABLE issues ADD COLUMN ramp_days INTEGER")
     db.execute("CREATE INDEX IF NOT EXISTS workouts_date ON workouts(date)")
     add_sync_columns(db)
+    old = kv_get(db, "health_vo2")
+    if old:  # VO2max readings used to sit in a kv blob that neither synced nor backed up; they are check-in values
+        for d, v in json.loads(old):
+            db.execute("INSERT OR IGNORE INTO wellness(date) VALUES(?)", (d,))
+            db.execute("UPDATE wellness SET vo2max=?, hsrc=TRIM(COALESCE(hsrc, '') || ',vo2max', ',') "
+                       "WHERE date=? AND vo2max IS NULL", (v, d))
+        db.execute("DELETE FROM kv WHERE k='health_vo2'")
     db.commit()
     seed_life(db)
     return db
@@ -6606,14 +6662,24 @@ def load_profile(db):
     uid_of = {r["id"]: r["uid"] for r in db.execute("SELECT id, uid FROM races")}
     if isinstance(stored.get("plan_race"), int):
         stored["plan_race"] = uid_of.get(stored["plan_race"], "")
-    stored["checklist"] = [
-        (
-            f"{uid_of[int(k.split(':', 1)[0])]}:{k.split(':', 1)[1]}"
-            if k.split(":", 1)[0].isdigit() and int(k.split(":", 1)[0]) in uid_of
-            else k
-        )
-        for k in stored.get("checklist", [])
-    ]
+    # the packing lists used to live in the profile, which syncs as one piece: each goes onto its race once
+    lists = {}
+    for k in stored.get("checklist", []):
+        rid, rest = k.split(":", 1)
+        uid = uid_of.get(int(rid)) if rid.isdigit() else rid
+        lists.setdefault(uid, dict(done=[], mine=[]))["done"].append(rest)
+    for uid, group, text in stored.get("check_extra", []):
+        lists.setdefault(uid, dict(done=[], mine=[]))["mine"].append([group, text])
+    for uid, cl in lists.items():
+        db.execute("UPDATE races SET checklist=? WHERE uid=? AND checklist IS NULL", (json.dumps(cl), uid))
+    if not kv_get(db, "race_kinds"):  # races used to be told apart by name; the preset and a flag say it now, once
+        for rid, name, preset, legs in db.execute("SELECT id, name, preset, legs FROM races").fetchall():
+            run = all(leg["sport"] == "Run" for leg in json.loads(legs or "[]"))
+            if run and preset != BYU_PRESET and BYU_WORDS.search(name or ""):
+                db.execute("UPDATE races SET preset=? WHERE id=?", (BYU_PRESET, rid))
+            elif "backyard" in (name or "").lower() and not (run and preset == BYU_PRESET):
+                db.execute("UPDATE races SET self_supported=1 WHERE id=?", (rid,))
+        db.execute("INSERT OR REPLACE INTO kv VALUES('race_kinds', '1')")
     P.update({k: v for k, v in stored.items() if k in DEFAULTS})
     if P["sync_code"]:  # the single PC an earlier version paired with becomes the first of several
         P["sync_peers"] = [
@@ -6651,6 +6717,12 @@ def save_profile(db, touch=True):
 
 def readiness(rows, tsb, issues=()):
     """rows: wellness rows newest first; issues: health issues active today."""
+    # a day with only a weight or VO2max reading is not a check-in: it says nothing about how the body feels
+    felt = ("rhr", "hrv", "sleep_h", "soreness", "stress", "fatigue")
+    rows = [r for r in rows if any(r[k] is not None for k in felt)]
+    yesterday = (dt.date.today() - dt.timedelta(days=1)).isoformat()
+    if rows and rows[0]["date"] < yesterday:
+        rows = []  # a check-in from days ago says nothing about this morning
     if not rows and not issues:
         return None, ["Log a morning check-in on the Wellness page to get a readiness score."]
     if not rows:
@@ -6698,7 +6770,7 @@ def readiness(rows, tsb, issues=()):
             else "Easy day or rest. Recovery is where fitness is banked."
         )
     )
-    when = "" if t["date"] == dt.date.today().isoformat() else f" (from {t['date']})"
+    when = " (from yesterday)" if t["date"] == yesterday else ""
     return score, [f"Readiness {score}/100{when}: {advice}"] + notes
 
 
@@ -6788,6 +6860,11 @@ class Api:
         self._db = open_db(db_path)
         with self._lock:
             load_profile(self._db)
+            # power rides follow FTP wherever it changes; rides scored before that rule get caught up once
+            if not kv_get(self._db, "power_rescored"):
+                self._rescore_power("Re-scored rides to your FTP")
+                self._db.execute("INSERT OR REPLACE INTO kv VALUES('power_rescored', '1')")
+                self._db.commit()
 
     # ---- internals
     def _workouts(self):
@@ -6812,7 +6889,8 @@ class Api:
         return self._db.execute("SELECT * FROM wellness ORDER BY date DESC").fetchall()
 
     def _issues(self):
-        return [issue_from_row(r) for r in self._db.execute("SELECT * FROM issues ORDER BY start DESC, id DESC")]
+        rows = [issue_from_row(r) for r in self._db.execute("SELECT * FROM issues ORDER BY start DESC, id DESC")]
+        return [dict(i, effect=issue_effect(i)) for i in rows]
 
     def _gear(self):
         return [gear_from_row(r) for r in self._db.execute("SELECT * FROM gear ORDER BY active DESC, name")]
@@ -7096,7 +7174,16 @@ class Api:
         kcal = estimate_kcal(P, sport, dur, dist, w, tss)
         return (date, sport, dur, dist, rpe, hr, w, tss, kcal, (f.get("notes") or "").strip())
 
-    def _race_summary(self, r, ctl, target_id, tsb=None):
+    def _race_form(self, r, series, target, weeks):
+        """Fitness and form on race morning: the plan's projection for the race it builds to, today's for any other.
+        Every predicted finish goes through this, so a race shows one time wherever it appears."""
+        if target and target["id"] == r["id"] and r["date"] >= dt.date.today().isoformat():
+            proj = self._projection(target, weeks, series)
+            if proj:
+                return proj[-1][1], proj[-1][3]
+        return series[-1][1], series[-1][3]
+
+    def _race_summary(self, r, ctl, tsb, target_id):
         today = dt.date.today()
         d = dt.date.fromisoformat(r["date"])
         pr = predict(P, r, ctl, tsb)
@@ -7157,7 +7244,7 @@ class Api:
 
     @_locked
     def set_theme(self, theme):
-        P["theme"] = theme
+        P["theme"] = theme if theme in ("system", "light", "dark") else "system"
         self._save()
 
     # ---- dashboard
@@ -7172,7 +7259,7 @@ class Api:
         races = self._races()
         upcoming = [r for r in races if dt.date.fromisoformat(r["date"]) >= today]
         nxt = upcoming[0] if upcoming else None
-        pr = predict(P, nxt, proj[-1][1] if proj and nxt is target else ctl) if nxt else None
+        pr = predict(P, nxt, *self._race_form(nxt, series, target, weeks)) if nxt else None
         hist = series[-max(90, weeks_back * 7) :]
         last_race = max((s[0] for w in weeks for s in w["sessions"] if s[1] == "Race" and s[0] > today), default=None)
         wide = self._projection(target, weeks, series, last_race + ONE) if target and last_race else proj
@@ -7200,7 +7287,8 @@ class Api:
             if (today - dt.date.fromisoformat(w["date"])).days < 28 and grp(w["sport"]) in split:
                 split[grp(w["sport"])] += (w["dur_s"] or 0) / 3600
         todays = [s for w in weeks for s in w["sessions"] if s[0] == today]
-        plan_h = sum(s[2] for w in weeks for s in w["sessions"] if mon <= s[0] < mon + 7 * ONE and s[1] != "Race")
+        began = max(mon, dt.date.fromisoformat(P["plan_start"]))  # days before the plan began owe nothing
+        plan_h = sum(s[2] for w in weeks for s in w["sessions"] if began <= s[0] < mon + 7 * ONE and s[1] != "Race")
         done_h = sum(w["dur_s"] or 0 for w in rows if mon.isoformat() <= w["date"] < (mon + 7 * ONE).isoformat())
         phase = next((w["phase"] for w in weeks if w["start"] <= today < w["start"] + 7 * ONE), None)
         active = active_on(self._issues(), today)
@@ -7296,6 +7384,7 @@ class Api:
                     desc=s[4],
                     **sess_ref(s),
                     k=todays.index(open_today[i]) if i < len(open_today) else 0,
+                    timer=session_timer(s[4], s[1]) if s[2] else None,
                     wx=self._wx_line(s),
                     fuel=fuel_session(P, s[1], s[2]),
                 )
@@ -7309,7 +7398,8 @@ class Api:
                 or any(abs(a[2] - b[2]) > 60 for a, b in zip(open_today, coached)),
             ),
             status=training_status(
-                rows, series, state, (dt.date.fromisoformat(nxt["date"]) - today).days if nxt else None
+                rows, series, state, (dt.date.fromisoformat(nxt["date"]) - today).days if nxt else None,
+                planned_drop(active, weeks, today),
             ),
             done_today=[self._wrow(w) for w in rows if w["date"] == today.isoformat()],
             phase=phase,
@@ -7337,6 +7427,7 @@ class Api:
                     sev_label=SEVERITY[i["severity"]],
                     days=(today - dt.date.fromisoformat(i["start"])).days + 1,
                     sports=i["sports"],
+                    effect=i["effect"],
                 )
                 for i in active
             ],
@@ -7366,6 +7457,14 @@ class Api:
         coached = adapt_for_load(P, open_today, advice, state)  # the coach page always shows the rewrite
         races = [r for r in self._races(forecast=False) if r["date"] >= today.isoformat()]
         drift = threshold_drift(P, records(rows, self._races(forecast=False), P), _FTP_FLOOR[0]) if rows else []
+        status = training_status(
+            rows, series, state, (dt.date.fromisoformat(races[0]["date"]) - today).days if races else None,
+            planned_drop(active, weeks, today),
+        )
+        mp = mental_profile(rows, P, self._vo2(), run_race_dates(self._races(forecast=False)), today)
+        if mp and mp["limiter"] == "mind":
+            status["detail"] += (f" You race at VDOT {mp['engine'] + mp['m']:.1f} on an engine of {mp['engine']}, "
+                                 "so the cheapest seconds are in how you race, not more fitness: see Mental on Ranks.")
         return dict(
             advice=dict(**advice, trained_today=state["trained_today"]),
             planned=[dict(sport=s[1], dur=hms(s[2]), tss=round(s[3]), desc=s[4]) for s in open_today],
@@ -7374,9 +7473,7 @@ class Api:
             readiness=score,
             readiness_notes=notes,
             signals=fatigue_signals(self._wellness(), series, today),
-            status=training_status(
-                rows, series, state, (dt.date.fromisoformat(races[0]["date"]) - today).days if races else None
-            ),
+            status=status,
             mix=intensity_mix(rows, today),
             drift=drift,
             load=dict(
@@ -7691,11 +7788,6 @@ class Api:
         return dict(n=len(moved), undo=token)
 
     @_locked
-    def rescore_workouts(self):
-        done = self._rescore_power("Re-scored rides")
-        return dict(ok=True, n=done["n"] if done else 0, undo=done["undo"] if done else None)
-
-    @_locked
     def delete_workouts(self, ids):
         return self._take("workouts", "id", [int(i) for i in ids])
 
@@ -7795,9 +7887,9 @@ class Api:
                     if n_bad:
                         bad.append(f"{os.path.basename(p)}: {n_bad} unreadable row(s) skipped")
                 elif any(n.endswith("export.xml") for n in names) or low.endswith(".xml"):
-                    wos, samples, vo2 = parse_health_export(*open_health_export(p))
+                    wos, samples = parse_health_export(*open_health_export(p))
                     acts += wos
-                    health = self._health_daily(samples, vo2)
+                    health = self._health_daily(samples)
                 elif names:
                     raise ValueError("not a Strava archive or an Apple Health export")
                 elif low.endswith(".csv"):
@@ -7999,6 +8091,7 @@ class Api:
                         tss=round(s[3]),
                         desc=s[4],
                         parts=set_rows(s[4], s[1]) if s[2] else None,
+                        timer=session_timer(s[4], s[1]) if s[2] else None,
                         **sess_ref(s),
                         edited=str(s[5]).startswith("e:"),
                         # survives a move (p: becomes e:), so the page can slide the card instead of redrawing it
@@ -8076,6 +8169,7 @@ class Api:
             shape_custom=bool(valid_shape(P["week_shape"])),
             minutes={str(k): v for k, v in (P["availability"] or {}).items()},
             tune={k: P[k] for k in TUNING_KEYS if k not in ("availability", "week_shape")},
+            fields=self._fields(TUNING_FIELDS),
             goal_options=[dict(uid=g["uid"], title=f"{goal_title(g)} {goal_fmt(g, g['target'])}") for g in self._goals()],
             building=self._building(target),
         )
@@ -8486,19 +8580,6 @@ class Api:
         return dict(ok=True, undo=self._remember("plan_weeks", [], profile=was))
 
     @_locked
-    def week_shape(self):
-        """The week as roles per weekday (what the plan does now, or what you set), plus the training days."""
-        target = pick_target(P, self._races(), dt.date.today())
-        return dict(
-            shape=self._shape_now(target),
-            custom=bool(valid_shape(P["week_shape"])),
-            roles=list(SHAPE_ROLES),
-        )
-
-    def save_week_shape(self, shape):
-        return self.save_plan_tuning(dict(week_shape=shape))
-
-    @_locked
     def form_on(self, date):
         """Fitness, fatigue and form on any day from the start of the log to race eve, with what that feels like."""
         try:
@@ -8539,8 +8620,11 @@ class Api:
                 options.append(dict(label=text, change=change, delta=wi["delta"], warnings=wi["warnings"]))
             out.append(dict(kind=kind, title=title, why=why, options=options))
 
-        for back in (1, 2, 3):  # the most recent key session that went unlogged
+        began = dt.date.fromisoformat(P["plan_start"])
+        for back in (1, 2, 3):  # the most recent key session that went unlogged, since the plan began
             d = day(-back)
+            if d < began:
+                break
             miss = [x for x in not_done([x for x in sess if x[0] == d], rows, d) if mine(x) and train(x) and x[3] >= 40]
             if miss:
                 x = max(miss, key=lambda m: m[3])
@@ -8647,8 +8731,8 @@ class Api:
                 tip=f"Recent sessions still owe you this much.{more}"))
         for i in active_on(self._issues(), today):
             day = (today - dt.date.fromisoformat(i["start"])).days + 1
-            tip = "The plan swaps to cross-training." if i["sports"] else "The plan's volume and intensity are reduced."
-            items.append(dict(kind="issue", text=f"{i['name']} · day {day}", go="health", level="warn", tip=tip,
+            tip = i["effect"][0].upper() + i["effect"][1:] + "."
+            items.append(dict(kind="issue", text=f"{i['name']} · day {day}", go="issues", level="warn", tip=tip,
                               issue=i["kind"]))
         totals = self._gear_totals()
         for g in self._gear():
@@ -8729,7 +8813,8 @@ class Api:
             edits=[dict(ref=e["src"] or "", **{k: e[k] for k in EDIT_FIELDS if keep(e, k)}) for e in self._edits()],
             locks=[dict(date=l["date"], kind=l["kind"]) for l in self._locks()],
             weeks=[dict(start=c["start"], mode=c["mode"], budget_h=c["budget_h"]) for c in self._weeks_cfg()],
-            profile={k: P[k] for k in TUNING_KEYS if P[k] != DEFAULTS[k]},
+            # when and with whom you train is yours, not part of a plan you hand someone
+            profile={k: P[k] for k in TUNING_KEYS if k not in TUNING_FIELDS and P[k] != DEFAULTS[k]},
         )
         rows = self._db.execute("SELECT name, cfg FROM session_templates")
         tpls = [dict(name=t["name"], cfg=json.loads(t["cfg"])) for t in rows]
@@ -8855,8 +8940,11 @@ class Api:
         change: edits [{ref, date, sport?, dur_s?, tss?, desc?, pinned?}] (a ref of "" adds a session; date None
         skips), locks [{date, kind}], unlock [date], profile {key: value}, race_date. Nothing is written."""
         change = change or {}
+        prof, bad = clean_tuning(change.get("profile") or {})  # previewed exactly as it would be saved
+        if bad:
+            return dict(ok=False, error=bad)
         series, today = self._series(), dt.date.today()
-        p = dict(P, **(change.get("profile") or {}))
+        p = dict(P, **prof)
         races, edits, sched, locks = self._races(), self._edits(), self._scheduled(), self._locks()
         new_edits, new_sched = list(edits), sched
         for c in change.get("edits") or []:
@@ -8918,7 +9006,7 @@ class Api:
                 tsb=[round(x[3], 1) for x in proj],
                 ctl_race=round(ctl, 1),
                 tsb_race=round(proj[-1][3], 1),
-                finish_s=predict(pp, t, ctl)["total"],
+                finish_s=predict(pp, t, ctl, proj[-1][3])["total"],
             )
 
         a, b = race_day(t0, w0, P), race_day(t1, w1, p)
@@ -8979,8 +9067,9 @@ class Api:
     @_locked
     def races(self):
         series = self._series()
-        target = pick_target(P, self._races(), dt.date.today())
-        rs = [self._race_summary(r, series[-1][1], target and target["id"], series[-1][3]) for r in self._races()]
+        target, weeks = self._plan(series)
+        tid = target and target["id"]
+        rs = [self._race_summary(r, *self._race_form(r, series, target, weeks), tid) for r in self._races()]
         return dict(races=rs, upcoming=[r for r in rs if not r["past"]], past=[r for r in rs if r["past"]][::-1])
 
     @_locked
@@ -9004,6 +9093,7 @@ class Api:
                 goal=hms(r["goal_s"]) if r["goal_s"] else "",
                 result=hms(r["result_s"]) if r["result_s"] else "",
                 notes=r["notes"],
+                self_supported=r["self_supported"],
                 legs=[
                     dict(
                         sport=l["sport"],
@@ -9030,11 +9120,22 @@ class Api:
                 goal="",
                 result="",
                 notes="",
+                self_supported=False,
                 legs=[dict(sport=s, dist=leg_dist_ui(s, km), elev="0", time="") for s, km in first[1]],
             )
+        logged = None
+        if r and not r["result_s"] and r["date"] <= dt.date.today().isoformat():
+            kind = race_kind(r)
+            w = max((w for w in self._workouts() if w["date"] == r["date"] and w["sport"] == kind),
+                    key=lambda w: w["dur_s"] or 0, default=None)
+            if w and w["dur_s"]:
+                logged = dict(time=hms(race_time(w)), what=f"your logged {kind.lower()}")
         return dict(
             form=form,
+            logged=logged,
             presets=presets,
+            byu_preset=BYU_PRESET,
+            yard=round(YARD_KM / (KM_MI if imp() else 1), 4),
             leg_sports=LEG_SPORTS,
             dist_unit=unit("dist"),
             swim_unit="yd" if imp() else "m",
@@ -9078,20 +9179,21 @@ class Api:
                 parse_clock(f["result"]) if f.get("result") else None,
                 (f.get("notes") or "").strip(),
                 "%02d:%02d" % clock(f.get("start") or "08:00"),
+                1 if f.get("self_supported") else 0,
             )
         except (ValueError, KeyError, TypeError) as e:
             return dict(ok=False, error=str(e) if str(e) and "HH:MM" not in str(e) else "Check the race details")
         if f.get("id"):
             self._db.execute(
                 "UPDATE races SET name=?,date=?,preset=?,legs=?,priority=?,temp_c=?,t1=?,t2=?,goal_s=?,"
-                "result_s=?,notes=?,start=? WHERE id=?",
+                "result_s=?,notes=?,start=?,self_supported=? WHERE id=?",
                 rec + (int(f["id"]),),
             )
             rid = int(f["id"])
         else:
             ins = (
-                "INSERT INTO races(name,date,preset,legs,priority,temp_c,t1,t2,goal_s,result_s,notes,start) "
-                "VALUES(?,?,?,?,?,?,?,?,?,?,?,?)"
+                "INSERT INTO races(name,date,preset,legs,priority,temp_c,t1,t2,goal_s,result_s,notes,start,"
+                "self_supported) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)"
             )
             rid = self._db.execute(ins, rec).lastrowid
             if f.get("repeat_until"):  # a season of weekly meets in one go
@@ -9124,11 +9226,7 @@ class Api:
         target, weeks = self._plan(series)
         ctl_now, tsb_now = series[-1][1], series[-1][3]
         race_day = dt.date.fromisoformat(r["date"])
-        if target and target["id"] == r["id"]:
-            proj = self._projection(target, weeks, series)
-            ctl_race, tsb_race = (proj[-1][1], proj[-1][3]) if proj else (ctl_now, tsb_now)
-        else:
-            ctl_race, tsb_race = ctl_now, tsb_now
+        ctl_race, tsb_race = self._race_form(r, series, target, weeks)
         pr, now = predict(P, r, ctl_race, tsb_race), predict(P, r, ctl_now, tsb_now)
         ftp, hz = P["ftp"], hr_zones(P)
         legs, pacing, total = [], [], pr["total"] or 1
@@ -9203,8 +9301,20 @@ class Api:
                 "Walk every climb from yard 1, even when it feels silly.",
                 "Same routine every break. Decide things before the race, not in the chair.",
             ])]
+        engine, debrief = None, None
+        rows, dates = self._workouts(), run_race_dates(self._races(forecast=False))
+        if all(leg["sport"] == "Run" for leg in r["legs"]) and not pr.get("byu") and pr["total"]:
+            km = sum(leg["km"] for leg in r["legs"])
+            mp = mental_profile(rows, P, self._vo2(), dates, today)
+            pacing[0]["items"] += mental_race_plan(mp, km, r["goal_s"] or pr["total"])[1:]
+            if mp:
+                can = vdot_time(km * 1000, mp["engine"])
+                engine = dict(time=hms(can), gap=hms(max(0, pr["total"] - can)), gap_s=round(pr["total"] - can))
+        if race_day <= today:  # a race that has been run leads with how it went
+            w = next((w for w in rows if w["date"] == r["date"] and looks_like_race(w, dates)), None)
+            debrief = w and race_debrief(w, rows, P, series, self._wellness(), self._vo2(), dates)
         runs = []
-        if "Run" in P["sports"] or any(l["sport"] == "Run" for l in r["legs"]):
+        if [l["sport"] for l in r["legs"]] == ["Run"]:  # a standalone run race; a triathlon's run has its own split
             runs = [
                 dict(name=n, time=hms(riegel(*run_anchor(P, d), d)), pace=fd("pace", riegel(*run_anchor(P, d), d) / d))
                 for n, d in [("5K", 5), ("10K", 10), ("Half marathon", 21.0975), ("Marathon", 42.195), ("50K", 50)]
@@ -9243,18 +9353,22 @@ class Api:
             if pr["modelled"] and not pr.get("byu")
             else []
         )
-        checked = set(P.get("checklist", []))
-        mine = [x for x in P.get("check_extra", []) if x[0] == r["uid"]]
+        checked = set(r["checklist"].get("done", []))
+        mine = r["checklist"].get("mine", [])
         groups = [g for g in dict.fromkeys([l["sport"] for l in r["legs"]]) if g in CHECK_ITEMS] + ["General"]
-        backyard = None
-        if "backyard" in r["name"].lower() and not pr.get("byu"):  # a backyard triathlon, not a backyard ultra
-            backyard = [
-                "Self-supported: set a home base with a table and a cooler of pre-mixed bottles.",
-                "Use loops past the house so your aid station comes to you every 20–30 min.",
-                "Never swim open water alone — kayak/SUP spotter or a lifeguarded venue, plus a tow float.",
-                "Record one multisport file, or start/stop per leg and add the gaps as transitions.",
-                "Tell someone your route and ETA. ID + phone with you. Pre-freeze bottles if it's hot.",
-            ]
+        sports = [leg["sport"] for leg in r["legs"]]
+        logistics = [
+            t
+            for t, on in (
+                ("Set a home base with a table and a cooler of pre-mixed bottles.", True),
+                ("Use loops past your base so your aid station comes to you every 20–30 min.", True),
+                ("Never swim open water alone — kayak/SUP spotter or a lifeguarded venue, plus a tow float.",
+                 "Swim" in sports),
+                ("Record one multisport file, or start/stop per leg and add the gaps as transitions.", len(sports) > 1),
+                ("Tell someone your route and ETA. ID + phone with you. Pre-freeze bottles if it's hot.", True),
+            )
+            if on
+        ] if r["self_supported"] else None
         legs_sports = {l["sport"] for l in r["legs"]}
         warnings = [
             f"{i['name']} ({SEVERITY[i['severity']].lower()}) is active"
@@ -9299,7 +9413,7 @@ class Api:
             diff = r["goal_s"] - pr["total"]
             goal = dict(time=hms(r["goal_s"]), diff=hms(abs(diff)), ahead=diff >= 0)
         return dict(
-            summary=self._race_summary(r, ctl_now, target and target["id"], tsb_now),
+            summary=self._race_summary(r, ctl_race, tsb_race, target and target["id"]),
             date=f"{race_day:%A, %B} {race_day.day}, {race_day.year}",
             total=hms(pr["total"]) if pr["total"] else "—",
             lo=hms(pr["lo"]) if pr["lo"] else "",
@@ -9319,8 +9433,10 @@ class Api:
             ),
             needle=needle,
             levers=levers,
-            backyard=backyard,
+            logistics=logistics,
             byu=pr.get("byu"),
+            engine=engine,
+            debrief=debrief,
             goal=goal,
             notes=r["notes"],
             warnings=warnings,
@@ -9331,9 +9447,9 @@ class Api:
                 dict(
                     group=g,
                     items=[
-                        dict(key=f"{r['uid']}:{g}:{t}", text=t, done=f"{r['uid']}:{g}:{t}" in checked, custom=custom)
+                        dict(key=f"{r['uid']}:{g}:{t}", text=t, done=f"{g}:{t}" in checked, custom=custom)
                         for t, custom in [(t, False) for t in CHECK_ITEMS.get(g, [])]
-                        + [(x[2], True) for x in mine if (x[1] if x[1] in groups else "General") == g]
+                        + [(x[1], True) for x in mine if (x[0] if x[0] in groups else "General") == g]
                     ],
                 )
                 for g in groups
@@ -9407,34 +9523,45 @@ class Api:
     @_locked
     def add_check(self, rid, group, text):
         """Your own checklist item for one race."""
-        r = next((x for x in self._races() if x["id"] == int(rid)), None)
+        row = self._db.execute("SELECT * FROM races WHERE id=?", (int(rid),)).fetchone()
         text = (text or "").strip()[:80]
-        if not r or not text:
+        if not row or not text:
             return dict(ok=False, error="Type what to pack")
-        was = list(P.get("check_extra", []))
-        if any(x[0] == r["uid"] and x[2].lower() == text.lower() for x in was):
+        cl = race_from_row(row)["checklist"]
+        if any(t.lower() == text.lower() for _, t in cl.get("mine", [])):
             return dict(ok=False, error="That's already on the list")
-        P["check_extra"] = was + [[r["uid"], group or "General", text]]
-        self._save()
-        return dict(ok=True, undo=self._stash("profile", [], {"check_extra": was}, [], f"Added {text} to the list"))
+        cl["mine"] = cl.get("mine", []) + [[group or "General", text]]
+        return dict(ok=True, undo=self._set_checklist(row, cl, f"Added {text} to the list"))
 
     @_locked
     def delete_check(self, rid, text):
-        r = next((x for x in self._races() if x["id"] == int(rid)), None)
-        was = list(P.get("check_extra", []))
-        now = [x for x in was if not (r and x[0] == r["uid"] and x[2] == text)]
-        if len(now) == len(was):
+        row = self._db.execute("SELECT * FROM races WHERE id=?", (int(rid),)).fetchone()
+        cl = race_from_row(row)["checklist"] if row else {}
+        now = [x for x in cl.get("mine", []) if x[1] != text]
+        if not row or len(now) == len(cl.get("mine", [])):
             return dict(ok=False, error="That item isn't one of yours")
-        P["check_extra"] = now
-        self._save()
-        return dict(ok=True, undo=self._stash("profile", [], {"check_extra": was}, [], f"Removed {text} from the list"))
+        cl["mine"] = now
+        return dict(ok=True, undo=self._set_checklist(row, cl, f"Removed {text} from the list"))
 
     @_locked
     def toggle_check(self, key, on):
-        s = set(P.get("checklist", []))
-        s.add(key) if on else s.discard(key)
-        P["checklist"] = sorted(s)
-        self._save()
+        uid, item = key.split(":", 1)
+        row = self._db.execute("SELECT * FROM races WHERE uid=?", (uid,)).fetchone()
+        if not row:
+            return dict(ok=False, error="That race is gone")
+        cl = race_from_row(row)["checklist"]
+        done = set(cl.get("done", []))
+        done.add(item) if on else done.discard(item)
+        cl["done"] = sorted(done)
+        self._set_checklist(row, cl, None)
+        return dict(ok=True)
+
+    def _set_checklist(self, row, cl, label):
+        """Write a race's packing list; with a label, an undo entry for it."""
+        undo = self._stash("races", [dict(row)], None, [], label) if label else None
+        self._db.execute("UPDATE races SET checklist=? WHERE id=?", (json.dumps(cl), row["id"]))
+        self._db.commit()
+        return undo
 
     # ---- nutrition
     def _nut_sess(self, day, workouts, weeks, hours=None):
@@ -9517,6 +9644,7 @@ class Api:
         return dict(
             date=day.isoformat(),
             nice=f"{day:%A, %B} {day.day}",
+            fields=self._fields(NUTRITION_KEYS),
             src=src,
             goal=P["goal"],
             activity=P["activity"],
@@ -9584,7 +9712,9 @@ class Api:
             ch = sum(a) / len(a) - sum(b) / len(b)
             pct = ch / (sum(b) / len(b)) * 100
             trend = dict(
-                text=f"{'+' if ch >= 0 else '−'}{to_ui('weight', abs(ch))} {unit('weight')}/wk",
+                text=(lambda v: "Steady" if v == "0" else f"{'+' if ch >= 0 else '−'}{v} {unit('weight')}/wk")(
+                    to_ui("weight", abs(ch))
+                ),
                 pct=round(pct, 1),
                 warn=pct < -1,
             )
@@ -9602,6 +9732,7 @@ class Api:
                     stress=o(r["stress"]),
                     fatigue=o(r["fatigue"]),
                     mood=o(r["mood"]),
+                    vo2max=o(r["vo2max"]),
                     notes=r["notes"] or "",
                 )
                 for r in rows
@@ -9617,6 +9748,7 @@ class Api:
                 hrv=[val(r["hrv"]) for r in asc],
                 sleep=[val(r["sleep_h"]) for r in asc],
                 fatigue=[val(r["fatigue"]) for r in asc],
+                vo2max=[val(r["vo2max"]) for r in asc],
             ),
             signals=fatigue_signals(rows, series, today),
             today=today.isoformat(),
@@ -9648,6 +9780,8 @@ class Api:
             return dict(ok=False, error=str(e))
         latest = max([r["date"] for r in self._wellness()] + [""])
         old = self._db.execute("SELECT * FROM wellness WHERE date=?", (v["date"],)).fetchone()
+        kinds["vo2max"] = "float"  # not on the form: the watch measures it, so a saved check-in keeps the reading
+        v["vo2max"] = old["vo2max"] if old else None
         # saving the check-in re-submits whatever the form showed; a Health value left unchanged stays Health's
         same = lambda c: old[c] is not None and v[c] is not None and abs(old[c] - v[c]) < 0.05
         keep = [c for c in (old["hsrc"] or "").split(",") if c in HEALTH_COLS and same(c)] if old else []
@@ -9694,7 +9828,7 @@ class Api:
         )
 
     @_locked
-    def health(self):
+    def issues(self):
         today = dt.date.today()
         issues = [self._issue_view(i, today) for i in self._issues()]
         series = self._series()
@@ -9793,7 +9927,7 @@ class Api:
         return dict(
             g,
             dist=fd("dist", dist_km),
-            dur=hms(dur_s),
+            dur=f"{dur_s / 3600:.0f} h" if dur_s >= 3600 else f"{dur_s // 60:.0f} min",
             retire=fd("dist", g["retire_km"]) if g["retire_km"] else "",
             retire_ui=to_ui("dist", g["retire_km"]) if g["retire_km"] else "",
             pct=pct,
@@ -10060,10 +10194,13 @@ class Api:
         before = current_rev(self._db)
         # what arrives is stamped with fresh revs so the other paired PCs get it too, and those revs are noted as
         # this peer's own so they are never sent back to it
+        ftp = P["ftp"]
         n = apply_changes(self._db, resp["changes"], hub=True)
         after = current_rev(self._db)
         mine = dict(pr)
         load_profile(self._db)
+        if P["ftp"] != ftp:  # an FTP changed on another device re-scores rides here as it would have there
+            self._rescore_power()
         pr = self._peer(pid)  # load_profile rebuilt the list; an unsaved placeholder is not in it
         if pr is None:
             pr = mine
@@ -10219,10 +10356,13 @@ class Api:
             # a phone is the authority: where its change and ours collide, its version is the one kept
             prefer = "incoming" if (body.get("device") or {}).get("kind") == "phone" else None
             before = current_rev(self._db)
+            ftp = P["ftp"]
             n = apply_changes(self._db, body.get("changes") or {}, hub=True, prefer=prefer)
             after = current_rev(self._db)
             if n:
                 load_profile(self._db)
+            if P["ftp"] != ftp:
+                self._rescore_power()
             P["hub_last"] = dt.datetime.now().isoformat(timespec="seconds")
             self._seen_device(body.get("device"))
             save_profile(self._db, touch=False)
@@ -10373,7 +10513,8 @@ class Api:
                 avg=round(sum(nights) / len(nights), 1) if nights else None,
                 nights=len(nights),
             ),
-            settings=self._fields(LIFE_KEYS),
+            sleep_fields=self._fields(SLEEP_KEYS),
+            notify_fields=self._fields(NOTIFY_KEYS),
             open=self._open_items(today),
         )
 
@@ -10780,21 +10921,16 @@ class Api:
         added, dups, _ = self._import_activities(acts)
         return dict(ok=True, added=added, skipped=len(dups), **self._health_daily(samples or []))
 
-    def _health_daily(self, samples, vo2=()):
-        """Resting HR, HRV, sleep and weight into the morning check-ins (see the fill rule below), and VO2max kept for
-        the race debrief."""
+    def _health_daily(self, samples):
+        """Resting HR, HRV, sleep, weight and VO2max into the morning check-ins (see the fill rule below)."""
         _, daily = health_to_data([], samples)
-        if vo2:
-            have = dict(json.loads(kv_get(self._db, "health_vo2") or "[]"))
-            have.update(vo2)
-            self._db.execute("INSERT OR REPLACE INTO kv VALUES('health_vo2', ?)", (json.dumps(sorted(have.items())),))
         days = 0
         cols = HEALTH_COLS
         for d, vals in sorted(daily.items()):
             row = self._db.execute("SELECT * FROM wellness WHERE date=?", (d,)).fetchone()
             if not row:
                 self._db.execute(
-                    "INSERT INTO wellness(date, rhr, hrv, sleep_h, weight_kg, hsrc) VALUES(?,?,?,?,?,?)",
+                    f"INSERT INTO wellness(date, {', '.join(cols)}, hsrc) VALUES(?,{'?,' * len(cols)}?)",
                     (d, *(vals[c] for c in cols), ",".join(c for c in cols if vals[c] is not None)),
                 )
                 days += 1
@@ -10813,21 +10949,27 @@ class Api:
                         (*fill.values(), ",".join(sorted(mine | set(fill))), d),
                     )
                     days += 1
-        latest = self._db.execute(
-            "SELECT weight_kg FROM wellness WHERE weight_kg IS NOT NULL ORDER BY date DESC LIMIT 1"
-        ).fetchone()
-        if latest and abs(latest[0] - P["weight_kg"]) > 0.05:
-            P["weight_kg"] = round(latest[0], 2)
-            self._save()
+        # the profile's weight and VO2max follow the newest reading, so the field shows what the numbers use
+        for k in ("weight_kg", "vo2max"):
+            q = f"SELECT {k} FROM wellness WHERE {k} IS NOT NULL ORDER BY date DESC LIMIT 1"
+            latest = self._db.execute(q).fetchone()
+            if latest and abs(latest[0] - (P.get(k) or 0)) > 0.05:
+                P[k] = round(latest[0], 2 if k == "weight_kg" else 1)
+                self._save()
         P["health_last"] = dt.datetime.now().isoformat(timespec="seconds")
         save_profile(self._db, touch=False)
         self._db.commit()
-        return dict(days=days, vo2=len(vo2))
+        return dict(days=days, vo2=sum(1 for v in daily.values() if v["vo2max"] is not None))
+
+    def _vo2(self):
+        """Watch VO2max readings, oldest first, as (date, value)."""
+        q = "SELECT date, vo2max FROM wellness WHERE vo2max IS NOT NULL ORDER BY date"
+        return [tuple(r) for r in self._db.execute(q)]
 
     def _vo2_now(self, races, today):
         """The dashboard's fitness number: watch VO2max now (Apple history, else Profile), its 28-day change and
         90-day line, and the VDOT you actually race at. None without a VO2max - the tile then shows CTL."""
-        vo2 = [tuple(x) for x in json.loads(kv_get(self._db, "health_vo2") or "[]")]
+        vo2 = self._vo2()
         now = _vo2_on(vo2, today.isoformat(), P.get("vo2max"))
         if not now:
             return None
@@ -10838,33 +10980,13 @@ class Api:
                     vdot=round(mp["engine"] + mp["m"], 1) if mp else None, spark=[v for d, v in vo2 if d >= cut])
 
     @_locked
-    def mental(self, rid=None):
-        """The mental factor everywhere it shows: the profile (M, rank, trend, habits) and, for a run race `rid`, what
-        the engine alone would run there and a race-morning mental plan."""
-        races = self._races(forecast=False)
-        vo2 = [tuple(x) for x in json.loads(kv_get(self._db, "health_vo2") or "[]")]
-        mp = mental_profile(self._workouts(), P, vo2, run_race_dates(races))
-        out = dict(ok=True, profile=mp, has_vo2=bool(vo2 or P.get("vo2max")))
-        r = next((x for x in races if x["id"] == int(rid)), None) if rid is not None else None
-        if r and r["legs"] and all(leg["sport"] == "Run" for leg in r["legs"]) and not byu_yards(r):
-            km = sum(leg["km"] for leg in r["legs"])
-            ctl, tsb = self._race_ctl(r)
-            pred = predict(P, r, ctl, tsb)["total"]
-            if pred:
-                out["plan"] = mental_race_plan(mp, km, r["goal_s"] or pred)
-                if mp:
-                    can = vdot_time(km * 1000, mp["engine"])
-                    out["engine"] = dict(time=hms(can), gap=hms(max(0, pred - can)), gap_s=round(pred - can))
-        return out
-
-    @_locked
     def race_debrief(self, id):
         """Why a race went the way it did - see race_debrief(). None for anything that isn't a hard run."""
         w = self._db.execute("SELECT * FROM workouts WHERE id=?", (int(id),)).fetchone()
         if not w:
             return None
         races = run_race_dates(self._races(forecast=False))
-        vo2 = [tuple(x) for x in json.loads(kv_get(self._db, "health_vo2") or "[]")]
+        vo2 = self._vo2()
         return race_debrief(w, self._workouts(), P, self._series(), self._wellness(), vo2, races)
 
     @_locked
@@ -10924,12 +11046,14 @@ class Api:
     # ---- zones & tests
     @_locked
     def zones(self):
-        return dict(groups=zones(P), sports=self._sports(), dist_unit=unit("dist"), swim_unit="yd" if imp() else "m")
+        return dict(groups=zones(P), sports=self._sports(), dist_unit=unit("dist"), swim_unit="yd" if imp() else "m",
+                    fields=self._fields(THRESHOLD_KEYS))
 
     # ---- records & ranks
     @_locked
     def records(self):
-        return records(self._workouts(), self._races(forecast=False), P)
+        rows, races = self._workouts(), self._races(forecast=False)
+        return dict(records(rows, races, P), mental=mental_profile(rows, P, self._vo2(), run_race_dates(races)))
 
     def _bests(self):
         r = records(self._workouts(), self._races(forecast=False), P)
@@ -11103,12 +11227,9 @@ class Api:
         return to_ui(kind, v)
 
     def _fields(self, keys):
-        races = [r for r in self._races() if dt.date.fromisoformat(r["date"]) >= dt.date.today()]
         fields = []
         for k in keys:
             label, kind, hlp = PROFILE_META[k]
-            if k == "plan_race":
-                kind = ("select", self._target_options(races))
             sel = isinstance(kind, tuple)
             fields.append(
                 dict(
@@ -11118,55 +11239,14 @@ class Api:
                     help=hlp,
                     options=[[str(a), b] for a, b in kind[1]] if sel else None,
                     unit=unit(kind) if not sel else "",
-                    value=(("goal:" + P["plan_goal"]) if k == "plan_race" and P["plan_goal"] else str(P[k]))
-                    if sel
-                    else self._profile_value(k, kind),
+                    value=str(P[k]) if sel else self._profile_value(k, kind),
                 )
             )
         return fields
 
-    def _target_options(self, races):
-        """What the plan can build toward: the next A race (auto), a race, or one of the athlete's goals."""
-        return (
-            [("", "Auto")]
-            + [(r["uid"], f"{r['name']} ({r['priority']}) · {r['date']}") for r in races]
-            + [("goal:" + g["uid"], f"Goal: {goal_title(g)} {goal_fmt(g, g['target'])}") for g in self._goals()]
-        )
-
     @_locked
     def profile(self):
-        races = [r for r in self._races() if dt.date.fromisoformat(r["date"]) >= dt.date.today()]
-        secs = []
-        for title, keys in PROFILE_SECTIONS:
-            fields = []
-            for k in keys:
-                label, kind, hlp = PROFILE_META[k]
-                if k == "plan_race":
-                    kind = ("select", self._target_options(races))
-                sel = isinstance(kind, tuple)
-                fields.append(
-                    dict(
-                        key=k,
-                        label=label,
-                        kind="select" if sel else kind,
-                        help=hlp,
-                        options=[[str(a), b] for a, b in kind[1]] if sel else None,
-                        unit=unit(kind) if not sel else "",
-                        value=(("goal:" + P["plan_goal"]) if k == "plan_race" and P["plan_goal"] else str(P[k]))
-                        if sel
-                        else self._profile_value(k, kind),
-                    )
-                )
-            secs.append(
-                dict(
-                    title=title,
-                    fields=fields,
-                    note="The shape of your week, hours, recovery, taper and strength are set on the Training plan "
-                    "page, under Shape my plan, where you can see what they do."
-                    if title == "Training plan"
-                    else "",
-                )
-            )
+        secs = [dict(title=title, fields=self._fields(keys)) for title, keys in PROFILE_SECTIONS]
         return dict(sections=secs, all_sports=ALL_SPORTS)
 
     @_locked
@@ -11188,9 +11268,6 @@ class Api:
                 elif kind == "clock":
                     h, m = clock(s)
                     upd[k] = f"{h:02d}:{m:02d}"
-                elif k == "plan_race":  # a race, or "goal:<uid>"
-                    goal = str(s)[5:] if str(s).startswith("goal:") else ""
-                    upd.update(plan_race="" if goal else str(s), plan_goal=goal)
                 elif isinstance(kind, tuple):
                     upd[k] = type(DEFAULTS[k])(s)
                 elif str(s).strip() == self._profile_value(k, kind):

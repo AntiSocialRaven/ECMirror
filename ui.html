@@ -5315,7 +5315,7 @@
         font-variant-numeric: tabular-nums;
         white-space: nowrap;
       }
-      .rd-advice {
+      .advice {
         border: 1px solid var(--border);
         border-radius: var(--r);
         padding: 10px 12px;
@@ -5895,7 +5895,7 @@
         padding-top: 0;
       }
 
-      /* wellness + health phone compositions */
+      /* wellness + injuries phone compositions */
       html.mobile .mw-ready {
         display: flex;
         align-items: center;
@@ -6480,8 +6480,7 @@
           bold: m.focus,
           goal: m.kind === "goal",
         }));
-      const PHASE_C = { Base: "--brand", Build: "--warn", Peak: "--bad", Taper: "--ok", "Race week": "--ok", Checkpoint: "--ok", Recovery: "--muted" };
-      const pmcBands = (d) => (d.pmc.phases || []).map((p) => ({ i0: p.i0, i1: p.i1, label: p.phase, color: `var(${PHASE_C[p.phase] || "--muted"})` }));
+      const pmcBands = (d) => (d.pmc.phases || []).map((p) => ({ i0: p.i0, i1: p.i1, label: p.phase, color: PHASE[p.phase] || "var(--muted)" }));
       const PHASE = {
         Base: "#00a3ff",
         Build: "#5b5bff",
@@ -6492,6 +6491,23 @@
         Checkpoint: "#f5b400",
       };
       const ZC = ["#a0a8b8", "#00a3ff", "#12b76a", "#f5b400", "#ff6b1a", "#f03d3d"];
+      // one colour per measure, on every page and both layouts, legends and lines alike
+      const MC = {
+        ctl: "#00a3ff",
+        atl: "#f0387c",
+        tsb: "#f5b400",
+        weight: "var(--brand)",
+        rhr: "var(--bad)",
+        hrv: "var(--ok)",
+        sleep: "#8b5cf6",
+        vo2: "#12b76a",
+        basal: "var(--muted)",
+        life: "var(--faint)",
+        train: "#f97316",
+        Carbs: "#ff9f0a",
+        Protein: "#5b5bff",
+        Fat: "#00b8a9",
+      };
       const SPORT_ICON = {
         Bike: "bike",
         Brick: "bike",
@@ -6954,7 +6970,6 @@
             ["dashboard", "Dashboard", "grid"],
             ["coach", "Coach", "gauge"],
             ["ranks", "Ranks & PRs", "medal"],
-            ["life", "Life & habits", "leaf"],
           ],
         ],
         [
@@ -6971,7 +6986,8 @@
           [
             ["nutrition", "Nutrition", "apple"],
             ["wellness", "Wellness", "heart"],
-            ["health", "Injuries & illness", "shield"],
+            ["life", "Life & habits", "leaf"],
+            ["issues", "Injuries & illness", "shield"],
           ],
         ],
         [
@@ -7000,7 +7016,7 @@
         ranks: "Ranks",
         life: "Life",
         log: "Training log",
-        health: "Injuries",
+        issues: "Injuries",
       };
       const TABS = [
         ["dashboard", "Today", "grid"],
@@ -7343,11 +7359,12 @@
         // the one line of this that belongs on the dashboard
         const a = d.advice;
         if (!a) return "";
-        const quiet = a.level === "normal" && !a.changed;
+        const n = (d.suggestions || []).length,
+          quiet = a.level === "normal" && !a.changed && !n;
         return `<button class="coachstrip ${quiet ? "quiet" : ""}" style="--c:${VC[a.level]}" onclick="go('coach')">
     <span class="ic">${I(VICON[a.level])}</span>
     <span class="g"><b>${esc(a.label)}</b><span>${esc(a.reasons[0])}</span></span>
-    <span class="small muted" style="white-space:nowrap">Why${I("right")}</span></button>`;
+    <span class="small muted" style="white-space:nowrap">${n ? `${n} worth fixing` : "Why"}${I("right")}</span></button>`;
       }
 
       // dashboard: a chart point or bar opens what is behind it; the range chips widen both charts
@@ -7640,8 +7657,6 @@
       ${tile("Monotony", L.monotony || "—", "same-ness of the week", L.monotony >= 2.2)}
       ${tile("Hard days in a row", L.hard_streak, L.hard_streak >= 2 ? "stack up fast" : "nothing stacked", L.hard_streak >= 2)}
       ${tile("Days since a day off", L.since_rest, L.since_rest >= 8 ? "take one soon" : "healthy", L.since_rest >= 8)}
-      ${tile("Form", (L.tsb >= 0 ? "+" : "") + L.tsb, "fitness minus fatigue", L.tsb <= -25)}
-      ${tile("Fitness", L.ctl, "42-day load")}
     </div>
     <div class="small muted" style="margin-top:12px">${I("info")} Load ratio is this week against your 4-week
       normal. Over about 1.5 is the spike most injuries come out of; monotony is how alike every day looked, and
@@ -7857,6 +7872,8 @@
         if (RANK_SPORT !== "All" && !groups.includes(RANK_SPORT)) RANK_SPORT = "All";
         const all = RANK_SPORT === "All";
         const show = (s) => all || RANK_SPORT === s;
+        const engine = d.thresholds.filter((t) => show(t.sport)).map((t, i) => thrRow(t, i));
+        if (d.mental && show("Run")) engine.push(mentalRow(d.mental, engine.length));
         const gapTo = (t) => (t.next ? `${(t.next_at - t.score).toFixed(1)} to ${t.next}` : "top of the ladder");
         const disc = (t, label, dot, key, sub) => `<button class="rk-d" data-rk="${esc(key)}" style="--c:${t.colour}">
       ${tierBadge(t, 48)}
@@ -7901,13 +7918,10 @@
   }
 
   ${
-    d.thresholds.filter((t) => show(t.sport)).length
+    engine.length
       ? `<div class="card mt"><div class="card-h"><div><h3>Engine</h3>
-    <div class="sub">What you can hold for an hour &mdash; the number that moves every PR at once</div></div></div>
-    <div class="card-b"><div class="prlist c${d.thresholds.filter((t) => show(t.sport)).length}">${d.thresholds
-      .filter((t) => show(t.sport))
-      .map((t, i) => thrRow(t, i))
-      .join("")}</div>
+    <div class="sub">What you can hold for an hour &mdash; the number that moves every PR at once${d.mental && show("Run") ? " &mdash; and how close you race to it" : ""}</div></div></div>
+    <div class="card-b"><div class="prlist c${engine.length}">${engine.join("")}</div>
     ${
       d.thresholds.some((t) => t.sport === "Bike" && show(t.sport))
         ? `<div class="small muted" style="margin-top:10px">${I("info")}
@@ -8070,12 +8084,52 @@
     <div class="sub">${[
       e.gain ? `<span class="pr-gain">${esc(e.gain)} faster than before</span>` : "",
       e.date ? esc(shortDate(e.date)) : "",
-      esc(e.source),
+      e.training ? `<span title="No race or hard session at this distance yet: race it or run it hard to claim the rank">From training</span>` : esc(e.source),
     ]
       .filter(Boolean)
       .join(" &middot; ")}</div></button>`;
       }
       const THR_NAME = { Bike: "FTP", Run: "Threshold pace", Swim: "Critical swim speed" };
+      // the mental rank (M = race VDOT minus watch VO2max) sits with the other engine numbers and opens like them
+      const mval = (v) => `M ${sgn(v, (n) => n.toFixed(1))}`;
+      const mentalSub = (m) =>
+        `Race VDOT vs watch VO2max ${m.engine}${m.trend == null ? "" : m.trend > 0.3 ? " · improving" : m.trend < -0.3 ? " · slipping" : " · steady"}`;
+      function mentalRow(m, i = 0) {
+        return `<button class="pr" style="--n:${i}" data-key="Run:mental" title="How close you race to what your engine can do"><div class="hd">${sportIcon("Run")}<b>Mental</b></div>
+    <div>${tierChip(m.rank)}</div><div class="t">${mval(m.m)}</div><div class="rt"></div>${ladder(m.rank)}
+    <div class="sub">${esc(mentalSub(m))}</div></button>`;
+      }
+      function mentalTrend(races) {
+        if (races.length < 2) return "";
+        const W = 260, H = 64, lo = Math.min(-10, ...races.map((r) => r.m)), hi = Math.max(2, ...races.map((r) => r.m)),
+          y = (v) => 6 + ((hi - v) / (hi - lo)) * (H - 12), bw = Math.min(26, (W - 8) / races.length - 4);
+        const bars = races
+          .map((r, i) => {
+            const x = 4 + i * ((W - 8) / races.length), top = Math.min(y(0), y(r.m)), h = Math.max(2, Math.abs(y(r.m) - y(0)));
+            return `<rect x="${x.toFixed(1)}" y="${top.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="3" style="fill:var(--brand)"><title>${esc(r.name)} · ${esc(r.date)} · ${esc(r.time)} · ${mval(r.m)}</title></rect>`;
+          })
+          .join("");
+        return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" preserveAspectRatio="xMinYMid meet" role="img" aria-label="Mental factor per race"><line x1="0" x2="${W}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}" style="stroke:var(--border)"/>${bars}</svg>
+          <div class="small muted">Each bar is one race, oldest first. Above the line you raced beyond your watch's VO2max.</div>`;
+      }
+      function mentalDetail(m) {
+        const r = m.rank;
+        modal(
+          `<div class="modal-h"><h3>${badge("Run")}Mental</h3><button class="icon-btn" data-close>${I("x")}</button></div>
+    <div class="modal-b">
+      <div class="rank-hero">${tierBadge(r, 64)}<div class="who">
+        <div class="tier">${mval(m.m)}</div><div class="cls">${esc(r.tier)}${r.div ? " " + r.div : ""} · ${r.next ? `${esc(r.next)} at ${mval(r.next_m)}` : "top of the ladder"}</div></div></div>
+      ${ladder(r, "", 26)}
+      <div class="small muted" style="margin:10px 0">${esc(mentalSub(m))}, last ${m.n} race${m.n === 1 ? "" : "s"}. How close you race to what your engine can do: 0 is racing exactly to it.</div>
+      ${m.worth_5k > 0 ? `<div class="small">Racing to your engine is worth <b>${Math.round(m.worth_5k)} s</b> over 5k: ${esc(m.now_5k)} → ${esc(m.can_5k)}.</div>` : ""}
+      <div style="margin-top:12px">${mentalTrend(m.races)}</div>
+      ${m.habits.map((h) => `<div class="advice">${esc(h.text)}</div>`).join("")}
+    </div>
+    <div class="modal-f"><span class="grow"></span><button class="btn" data-close>Close</button></div>`,
+          { width: 600 },
+        );
+      }
+
       function thrRow(t, i = 0) {
         // a score over 100 means "faster than the world record", which a measured race never is but a mistyped FTP or
         // a botched CSS test easily can be - so say so instead of handing out an Elite badge
@@ -8153,6 +8207,7 @@
       }
 
       function prDetail(key) {
+        if (key === "Run:mental") return mentalDetail(RANKS.mental);
         const e = rankRows().find((x) => `${x.sport}:${x.key}` === key);
         if (e.key === "thr") return thrDetail(e);
         if (!e.have) return prTargets(e);
@@ -8179,7 +8234,7 @@
                 })
               : "from your profile",
           ],
-          ["Source", e.source],
+          ["Source", e.training ? `${e.source} (from training: no race or hard session at this distance yet)` : e.source],
           ["Qualifying efforts", `${e.count}`],
           ...(e.prev ? [["Previous best", `${e.prev} (${e.gain} slower)`]] : []),
           ...(e.next_time ? [[`${e.next} needs`, `${e.next_time}${e.to_next ? ` · ${e.to_next} to find` : ""}`]] : []),
@@ -8418,6 +8473,7 @@
 
       MPAGES.dashboard = async (c) => {
         const d = await call("dashboard", DASHW());
+        IV_TODAY = d.today.find((s) => s.timer) || null;
         const nr = d.next_race,
           open = d.today.filter((s) => s.sport !== "Rest");
         const wkPct = d.week_plan ? Math.min(100, (d.week_done / d.week_plan) * 100) : 0;
@@ -8433,15 +8489,12 @@
   ${d.issues
     .map(
       (i) => `<div class="banner" style="border-left-color:${KIND_C[i.kind]};margin-bottom:10px">${I("shield")}
-    <div class="grow"><b>${esc(i.name)}</b> · day ${i.days}<div class="small muted">${
-      i.sports.length ? "plan swapped to cross-training" : "plan volume and intensity reduced"
-    }</div></div>
-    <button class="btn sm" onclick="go('health')">Manage</button></div>`,
+    <div class="grow"><b>${esc(i.name)}</b> · day ${i.days}<div class="small muted">${esc(i.effect)}</div></div>
+    <button class="btn sm" onclick="go('issues')">Manage</button></div>`,
     )
     .join("")}
 
   ${coachStrip(d)}
-  ${sugCard(d.suggestions, true)}
 
   ${
     lead
@@ -8454,7 +8507,7 @@
     <div class="acts">${
       lead.sport === "Race"
         ? `<button class="btn primary" onclick="openRace(${lead.race_id})">${I("flag")}Race plan</button>`
-        : `<button class="btn primary" onclick="go('live')">${I("bolt")}Start</button>${todayActs(lead)}
+        : `<button class="btn primary" onclick='startSession(${JSON.stringify(lead.timer || null)})'>${I("bolt")}Start</button>${todayActs(lead)}
          <button class="btn" onclick="openBrief(${lead.sched ? `'${lead.sched}'` : "null"}, '${BOOT.today}', ${lead.k})">${I("sun")}Briefing</button>
          <button class="btn" onclick='openWorkout(${JSON.stringify(prefill(BOOT.today, lead.sport, lead.dur))})'>${I("check")}Log</button>`
     }</div></div>`
@@ -8513,7 +8566,7 @@
       "wellness",
     )}
     ${mstat("Form", (d.tsb > 0 ? "+" : "") + d.tsb, esc(d.form.split(" - ")[0].split(" ")[0]), tsbC, "plan")}
-    ${d.vo2 ? mstat("VO2max", d.vo2.v, d.vo2.vdot ? `VDOT ${d.vo2.vdot}` : "watch", "#00a3ff", "ranks") : mstat("Fitness", d.ctl, `${d.ramp >= 0 ? "+" : "−"}${Math.abs(d.ramp)}/wk`, "#00a3ff", "plan")}
+    ${mstat("Fitness", d.ctl, `${d.ramp >= 0 ? "+" : "−"}${Math.abs(d.ramp)}/wk${d.vo2 ? ` · VO2 ${d.vo2.v}` : ""}`, MC.ctl, "plan")}
   </div>
 
   ${
@@ -8530,9 +8583,9 @@
       <div class="bar" style="height:8px"><i style="width:${wkPct}%;background:${wkPct >= 90 ? "var(--ok)" : "var(--brand)"}"></i></div>
       <div class="row small muted" style="justify-content:space-between;margin-top:7px"><span>${Math.round(wkPct)}% of planned hours</span>
         <a href="#" onclick="go('plan');return false">Plan ${I("right")}</a></div>
-      <div class="macro-row" style="margin-top:14px"><div><b>${d.fuel.kcal}</b><span>kcal</span></div><div><b>${d.fuel.carbs}g</b><span>carbs</span></div>
-        <div><b>${d.fuel.protein}g</b><span>protein</span></div><div><b>${d.fuel.fat}g</b><span>fat</span></div></div>
     </div></div></div>
+  <div class="msec"><h3>Fuel today<a href="#" onclick="go('nutrition');return false">Nutrition</a></h3>
+    <div class="mcard"><div class="p"><div class="macro-row"><div><b>${d.fuel.kcal}</b><span>kcal</span></div><div><b>${d.fuel.carbs}g</b><span>carbs</span></div><div><b>${d.fuel.protein}g</b><span>protein</span></div><div><b>${d.fuel.fat}g</b><span>fat</span></div></div></div></div></div>
 
   ${
     d.habits.length
@@ -8587,12 +8640,12 @@
               onPick: pmcPick(d),
               tipfmt: (v) => v.toFixed(0),
               series: [
-                { name: "Fitness", color: "#00a3ff", data: hist("ctl"), area: true },
-                { name: "Fatigue", color: "#f0387c", data: hist("atl"), thin: true },
-                { name: "Form", color: "#f5b400", data: hist("tsb"), thin: true },
-                { name: "Fitness", color: "#00a3ff", data: proj("ctl"), dash: true },
-                { name: "Fatigue", color: "#f0387c", data: proj("atl"), dash: true },
-                { name: "Form", color: "#f5b400", data: proj("tsb"), dash: true },
+                { name: "Fitness", color: MC.ctl, data: hist("ctl"), area: true },
+                { name: "Fatigue", color: MC.atl, data: hist("atl"), thin: true },
+                { name: "Form", color: MC.tsb, data: hist("tsb"), thin: true },
+                { name: "Fitness", color: MC.ctl, data: proj("ctl"), dash: true },
+                { name: "Fatigue", color: MC.atl, data: proj("atl"), dash: true },
+                { name: "Form", color: MC.tsb, data: proj("tsb"), dash: true },
               ],
             }),
           weekly: () =>
@@ -8600,7 +8653,7 @@
               labels: d.weekly.labels,
               height: 200,
               onPick: weekPick(d),
-              yfmt: (v) => v + "h",
+              yfmt: (v, dec) => +v.toFixed(dec) + "h",
               tipfmt: (v) => v.toFixed(1) + " h",
               series: groups.map((k) => ({ name: k, color: col(k), data: d.weekly.series[k] })),
             }),
@@ -8660,7 +8713,7 @@
 
   ${OUTLOOK.base && OUTLOOK.base.base ? `<div class="mcard"><div class="p small" id="olText"></div></div>` : ""}
   <div class="mcard"><div class="p"><div class="row" style="justify-content:space-between;margin-bottom:8px"><b>My sessions</b><button class="btn sm primary" id="addB">${I("plus")}Add…</button></div>
-    <div class="row wrap" style="gap:8px">${tplChips(MTPLS)}</div>${shelfRow()}</div></div>
+    ${MTPLS.length ? `<div class="row wrap" style="gap:8px">${tplChips(MTPLS)}</div>` : `<div class="small muted">Sessions you save from the interval timer appear here.</div>`}${shelfRow()}</div></div>
 
   ${
     view === "month"
@@ -8712,7 +8765,6 @@
       `<label class="field" style="margin-bottom:12px"><span>Build to</span>
         <select class="input" id="planRace">${targetOptions(d)}</select></label>
       <button class="btn mwide" id="tuneB">${I("edit")}Shape my plan…</button>
-      <button class="btn mwide" onclick="go('profile')">${I("edit")}Plan settings</button>
       <button class="btn mwide" id="restart">${I("refresh")}Restart from this week</button>`,
       "plansetup",
     )}
@@ -8868,6 +8920,7 @@
 
       PAGES.dashboard = async (c) => {
         const d = await call("dashboard", DASHW());
+        IV_TODAY = d.today.find((s) => s.timer) || null;
         const tsbPill = d.tsb > 5 ? "ok" : d.tsb > -10 ? "info" : d.tsb > -30 ? "warn" : "bad";
         const groups = Object.keys(d.weekly.series);
         const splitParts = groups.map((k) => ({ name: k, value: d.sport_split[k] || 0, color: col(k) }));
@@ -8880,8 +8933,8 @@
       (
         i,
       ) => `<div class="banner" style="border-left-color:${KIND_C[i.kind]}">${I("shield")}<div class="grow"><b>${esc(i.name)}</b> · ${esc(i.sev_label)} · day ${i.days}
-    <span class="muted">· ${i.sports.length ? "plan swaps " + i.sports.map(esc).join(", ") + " for cross-training" : "plan volume and intensity reduced"}</span></div>
-    <button class="btn sm" onclick="go('health')">Manage</button></div>`,
+    <span class="muted">· ${esc(i.effect)}</span></div>
+    <button class="btn sm" onclick="go('issues')">Manage</button></div>`,
     )
     .join("")}
   <div class="grid g5">
@@ -8891,29 +8944,23 @@
           ? `<div class="v">${nr.days}<small>${nr.days === 1 ? "day" : "days"}</small></div><div class="s">${prio(nr.priority)} ${esc(nr.name)} · ${esc(nr.date)}${d.more_races ? ` · +${d.more_races} more` : ""}</div>`
           : `<div class="v" style="font-size:18px;margin-top:10px">No races yet</div><div class="s">Click to add a goal race</div>`
       }</div>
-    ${
-      d.vo2
-        ? `<div class="card kpi" onclick="go('ranks')" style="cursor:pointer" title="Watch VO2max is your engine; race VDOT is what you race at. The gap is your mental factor."><div class="l">VO2max</div><div class="v" style="color:#00a3ff">${d.vo2.v}</div>
-      <div class="s">${d.vo2.delta != null ? `<span class="${d.vo2.delta >= 0 ? "trend-up" : "trend-down"}">${d.vo2.delta >= 0 ? "+" : "−"}${Math.abs(d.vo2.delta)}</span>` : ""}${d.vo2.vdot ? `race VDOT ${d.vo2.vdot}` : "28 days"}</div>${spark(d.vo2.spark, "#00a3ff")}</div>`
-        : `<div class="card kpi"><div class="l">Fitness · CTL</div><div class="v" style="color:#00a3ff">${d.ctl}</div>
-      <div class="s"><span class="${d.ramp_warn ? "trend-bad" : d.ramp >= 0 ? "trend-up" : "trend-down"}">${d.ramp >= 0 ? "+" : "−"}${Math.abs(d.ramp)}/wk</span>${d.ramp_warn ? "ramp too steep" : "42-day load"}</div>${spark(d.spark_ctl, "#00a3ff")}</div>`
-    }
-    <div class="card kpi"><div class="l">Fatigue · ATL</div><div class="v" style="color:#f0387c">${d.atl}</div><div class="s">7-day load</div>${spark(d.spark_atl, "#f0387c")}</div>
+    <div class="card kpi"><div class="l">Fitness · CTL</div><div class="v" style="color:${MC.ctl}">${d.ctl}</div>
+      <div class="s"><span class="${d.ramp_warn ? "trend-bad" : d.ramp >= 0 ? "trend-up" : "trend-down"}">${d.ramp >= 0 ? "+" : "−"}${Math.abs(d.ramp)}/wk</span>${d.ramp_warn ? "ramp too steep" : "42-day load"}${d.vo2 ? ` · <a href="#" onclick="go('ranks');return false" title="Watch VO2max${d.vo2.vdot ? `; you race at VDOT ${d.vo2.vdot}` : ""}">VO2max ${d.vo2.v}</a>` : ""}</div>${spark(d.spark_ctl, MC.ctl)}</div>
+    <div class="card kpi"><div class="l">Fatigue · ATL</div><div class="v" style="color:${MC.atl}">${d.atl}</div><div class="s">7-day load</div>${spark(d.spark_atl, MC.atl)}</div>
     <div class="card kpi"><div class="l">Form · TSB</div><div class="v" style="color:${d.tsb > 5 ? "var(--ok)" : d.tsb > -10 ? "var(--brand)" : d.tsb > -30 ? "var(--warn)" : "var(--bad)"}">${d.tsb > 0 ? "+" : ""}${d.tsb}</div>
-      <div class="s"><span class="pill ${tsbPill}">${esc(d.form.split(" - ")[0])}</span></div>${spark(d.spark_tsb, "#f5b400")}</div>
+      <div class="s"><span class="pill ${tsbPill}">${esc(d.form.split(" - ")[0])}</span></div>${spark(d.spark_tsb, MC.tsb)}</div>
     <div class="card kpi"><div class="l">Predicted${nr ? " · " + esc(nr.name) : ""}</div><div class="v">${nr ? nr.predicted : "—"}</div>
       <div class="s">${nr ? nr.splits.map((s) => `<span class="badge" style="--c:${col(s.sport)}"><i></i>${s.time}</span>`).join("") : "Add a race for predictions"}</div></div>
   </div>
 
   ${coachStrip(d)}
-  ${sugCard(d.suggestions)}
 
   <div class="grid g-main mt">
     <div class="card"><div class="card-h"><div><h3>Performance management</h3><div class="sub">Fitness, fatigue and form. Dashed lines project your plan${d.target ? " to " + esc(d.target.name) : ""}; flags mark races.</div></div>
       ${legend([
-        ["Fitness (CTL)", "#00a3ff"],
-        ["Fatigue (ATL)", "#f0387c"],
-        ["Form (TSB)", "#f5b400"],
+        ["Fitness (CTL)", MC.ctl],
+        ["Fatigue (ATL)", MC.atl],
+        ["Form (TSB)", MC.tsb],
         ["Plan projection", "var(--muted)", 1],
       ], true)}${rangeChips()}</div>
       <div class="card-b"><div id="pmc"></div>
@@ -8926,7 +8973,7 @@
                 .map(
                   (s) => `<div class="today-item" style="--c:${col(s.sport)}">
           <div class="row">${badge(s.sport)}${s.sport !== "Rest" ? `<span class="small muted">${s.dur} · ${s.tss} TSS</span>` : ""}<span class="grow"></span>
-          ${s.sport !== "Race" && s.sport !== "Rest" ? `<button class="btn sm" onclick="openBrief(${s.sched ? `'${s.sched}'` : "null"}, '${BOOT.today}', ${s.k})">${I("sun")}Briefing</button>` : ""}${todayActs(s)}${s.sport === "Race" ? `<button class="btn sm" onclick="openRace(${s.race_id})">${I("flag")}Race plan</button>` : s.sport === "Rest" ? "" : `<button class="btn sm" onclick='openWorkout(${JSON.stringify(prefill(BOOT.today, s.sport, s.dur))})'>${I("check")}Log it</button>`}</div>
+          ${s.sport !== "Race" && s.sport !== "Rest" ? `<button class="btn sm" onclick="openBrief(${s.sched ? `'${s.sched}'` : "null"}, '${BOOT.today}', ${s.k})">${I("sun")}Briefing</button>` : ""}${s.timer ? `<button class="btn sm" onclick='startSession(${JSON.stringify(s.timer)})'>${I("play")}Start</button>` : ""}${todayActs(s)}${s.sport === "Race" ? `<button class="btn sm" onclick="openRace(${s.race_id})">${I("flag")}Race plan</button>` : s.sport === "Rest" ? "" : `<button class="btn sm" onclick='openWorkout(${JSON.stringify(prefill(BOOT.today, s.sport, s.dur))})'>${I("check")}Log it</button>`}</div>
           ${s.wx ? `<div class="small muted wxline">${I("sun")}${esc(s.wx)}</div>` : ""}<p>${esc(s.desc)}</p>${fuelList(s.fuel)}</div>`,
                 )
                 .join("")
@@ -8947,6 +8994,8 @@
         <div style="border-top:1px solid var(--border);margin:14px -18px 0;padding:14px 18px 0" class="ring-wrap">${ring(d.readiness, 96)}
           <div class="small">${d.readiness_notes.map((n, i) => `<div style="${i ? "color:var(--muted);margin-top:3px" : "font-weight:600"}">${esc(n.replace(/^Readiness \d+\/100[^:]*: /, ""))}</div>`).join("")}
           ${d.readiness == null ? `<button class="btn sm" style="margin-top:8px" onclick="go('wellness')">Morning check-in</button>` : ""}</div></div>
+        <div style="border-top:1px solid var(--border);margin:14px -18px 0;padding:12px 18px 0"><div class="row small" style="justify-content:space-between;margin-bottom:8px"><b>Fuel today</b><a href="#" class="small" onclick="go('nutrition');return false">Nutrition</a></div>
+          <div class="macro-row"><div><b>${d.fuel.kcal}</b><span>kcal</span></div><div><b>${d.fuel.carbs}g</b><span>carbs</span></div><div><b>${d.fuel.protein}g</b><span>protein</span></div><div><b>${d.fuel.fat}g</b><span>fat</span></div></div></div>
         ${
           d.habits.length
             ? `<div style="border-top:1px solid var(--border);margin:14px -18px 0;padding:12px 18px 0"><div class="row small" style="justify-content:space-between"><b>Habits</b><a href="#" class="small" onclick="go('life');return false">Manage</a></div>
@@ -8961,14 +9010,13 @@
   <div class="grid g-main mt">
     <div class="card"><div class="card-h"><div><h3>Weekly volume</h3><div class="sub">Hours per week by discipline, last ${d.weekly.labels.length} weeks</div></div>
       ${legend(groups.map((k) => [k, col(k)]), true)}</div><div class="card-b"><div id="weekly"></div></div></div>
-    <div class="card"><div class="card-h"><div><h3>This week</h3><div class="sub">Plan compliance and discipline mix (28 days)</div></div></div>
+    <div class="card"><div class="card-h"><div><h3>This week</h3><div class="sub">Planned hours done, and where the last 28 days went</div></div></div>
       <div class="card-b">
-        <div class="row small" style="justify-content:space-between"><span class="muted">Completed</span><b>${d.week_done} / ${d.week_plan} h</b></div>
+        <div class="row small" style="justify-content:space-between"><span class="muted">Completed this week</span><b>${d.week_done} / ${d.week_plan} h</b></div>
         <div class="bar" style="margin:6px 0 16px;height:8px"><i style="width:${wkPct}%;background:${wkPct >= 90 ? "var(--ok)" : "var(--brand)"}"></i></div>
+        <div class="small muted" style="margin-bottom:8px">Last 28 days by discipline</div>
         <div class="row" style="gap:18px;align-items:center">${donut(splitParts, { size: 132, stroke: 16, center: tot28.toFixed(1), sub: "hours" })}
           <div class="split-legend grow">${splitParts.map((p) => `<div><i class="dot" style="--c:${p.color}"></i>${p.name}<b>${p.value} h</b></div>`).join("")}</div></div>
-        <div class="small muted" style="margin:16px 0 6px">Fuel targets today</div>
-        <div class="macro-row"><div><b>${d.fuel.kcal}</b><span>kcal</span></div><div><b>${d.fuel.carbs}g</b><span>carbs</span></div><div><b>${d.fuel.protein}g</b><span>protein</span></div><div><b>${d.fuel.fat}g</b><span>fat</span></div></div>
       </div></div>
   </div>
 
@@ -8990,12 +9038,12 @@
             onPick: pmcPick(d),
             tipfmt: (v) => v.toFixed(0),
             series: [
-              { name: "Fitness", color: "#00a3ff", data: hist("ctl"), area: true },
-              { name: "Fatigue", color: "#f0387c", data: hist("atl"), thin: true },
-              { name: "Form", color: "#f5b400", data: hist("tsb"), thin: true },
-              { name: "Fitness", color: "#00a3ff", data: proj("ctl"), dash: true },
-              { name: "Fatigue", color: "#f0387c", data: proj("atl"), dash: true },
-              { name: "Form", color: "#f5b400", data: proj("tsb"), dash: true },
+              { name: "Fitness", color: MC.ctl, data: hist("ctl"), area: true },
+              { name: "Fatigue", color: MC.atl, data: hist("atl"), thin: true },
+              { name: "Form", color: MC.tsb, data: hist("tsb"), thin: true },
+              { name: "Fitness", color: MC.ctl, data: proj("ctl"), dash: true },
+              { name: "Fatigue", color: MC.atl, data: proj("atl"), dash: true },
+              { name: "Form", color: MC.tsb, data: proj("tsb"), dash: true },
             ],
           }),
         );
@@ -9004,7 +9052,7 @@
             labels: d.weekly.labels,
             height: 250,
             onPick: weekPick(d),
-            yfmt: (v) => v + "h",
+            yfmt: (v, dec) => +v.toFixed(dec) + "h",
             tipfmt: (v) => v.toFixed(1) + " h",
             series: groups.map((k) => ({ name: k, color: col(k), data: d.weekly.series[k] })),
           }),
@@ -9205,17 +9253,19 @@
             .join("")}</div>`;
         const th = (k, l, cls = "") =>
           `<th class="${sortKey !== undefined ? "sort" : ""} ${cls}" ${sortKey !== undefined ? `onclick="sortLog('${k}')"` : ""}>${l}${sortKey === k ? (sortDir > 0 ? " ▲" : " ▼") : ""}</th>`;
-        const dash = '<span class="faint">—</span>';
+        const dash = '<span class="faint">—</span>',
+          wx = rows.some((w) => w.cond),
+          notes = rows.some((w) => w.notes); // a column nobody has filled is just width
         return `<div class="tbl-wrap"><table class="tbl"><thead><tr>${selectable ? `<th style="width:36px"><input type="checkbox" id="selAll"></th>` : ""}
-    ${th("date", "Date")}${th("sport", "Sport")}${th("dur", "Duration")}${th("dist", "Distance")}<th>Pace / speed</th><th>Weather</th>${th("hr", "Avg HR", "num")}${th("w", "Power", "num")}${th("rpe", "RPE", "num")}${th("tss", "TSS", "num")}${th("kcal", "kcal", "num")}<th>Notes</th></tr></thead>
+    ${th("date", "Date")}${th("sport", "Sport")}${th("dur", "Duration")}${th("dist", "Distance")}<th>Pace / speed</th>${wx ? "<th>Weather</th>" : ""}${th("hr", "Avg HR", "num")}${th("w", "Power", "num")}${th("rpe", "RPE", "num")}${th("tss", "TSS", "num")}${th("kcal", "kcal", "num")}${notes ? "<th>Notes</th>" : ""}</tr></thead>
     <tbody>${rows
       .map(
         (
           w,
         ) => `<tr data-id="${w.id}">${selectable ? `<td onclick="event.stopPropagation()"><input type="checkbox" class="sel" value="${w.id}"></td>` : ""}
-      <td><b style="font-weight:600">${esc(w.nice)}</b></td><td>${badge(w.sport)}</td><td>${w.dur}</td><td>${esc(w.dist) || dash}</td><td>${esc(w.pace) || dash}${w.adj ? `<div class="small muted" title="Worth this pace in cool weather">≈${esc(w.adj)} cool</div>` : ""}</td><td class="muted">${esc(w.cond) || dash}</td>
+      <td><b style="font-weight:600">${esc(w.nice)}</b></td><td>${badge(w.sport)}</td><td>${w.dur}</td><td>${esc(w.dist) || dash}</td><td>${esc(w.pace) || dash}${w.adj ? `<div class="small muted" title="Worth this pace in cool weather">≈${esc(w.adj)} cool</div>` : ""}</td>${wx ? `<td class="muted">${esc(w.cond) || dash}</td>` : ""}
       <td class="num">${w.hr || dash}</td><td class="num">${w.w || dash}</td><td class="num">${w.rpe || dash}</td>
-      <td class="num"><b>${w.tss}</b></td><td class="num">${w.kcal}</td><td class="notes" title="${esc(w.notes)}">${esc(w.notes)}</td></tr>`,
+      <td class="num"><b>${w.tss}</b></td><td class="num">${w.kcal}</td>${notes ? `<td class="notes" title="${esc(w.notes)}">${esc(w.notes)}</td>` : ""}</tr>`,
       )
       .join("")}</tbody></table></div>`;
       }
@@ -9764,7 +9814,7 @@
         return `<div class="rd-h">Race debrief</div>
       <div class="rd-verdict"><b>${esc(d.time)}</b> for ${esc(d.dist)}${d.vdot ? ` · VDOT ${d.vdot}` : ""}${vs ? ` · ${vs}` : ""}</div>
       <ul class="rd-list">${d.items.map(li).join("") || `<li><span class="rd-ic">•</span><div>Nothing stood out<small>This one looks like your other efforts on every check.</small></div><span></span></li>`}</ul>
-      ${d.advice.map((a) => `<div class="rd-advice"><b>${esc(a.title)}.</b> ${esc(a.text)}</div>`).join("")}
+      ${d.advice.map((a) => `<div class="advice"><b>${esc(a.title)}.</b> ${esc(a.text)}</div>`).join("")}
       ${d.patterns.length ? `<div class="rd-h">Across your efforts at this distance</div><ul class="clean small">${d.patterns.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
       <div class="small muted" style="margin-top:8px">Time costs are rough estimates. Max HR ${d.max_hr} bpm from your profile.</div>`;
       }
@@ -9773,6 +9823,7 @@
       // A structured session (warm-up, N reps, rests, cool-down) run off the clock. No GPS and nothing to carry:
       // timed reps and rests end themselves with a beep, and a distance rep ends with one tap (or the space bar) as
       // you cross the line. The phone can sit on the infield; it keeps time on its own clock, not on movement.
+      let IV_TODAY = null; // today's planned reps, as the dashboard last saw them, offered first in the timer
       const IV_SPORTS = ["Run", "Bike", "Swim", "Row"],
         IV_UNITS = { m: 1, yd: 0.9144, km: 1000, mi: 1609.344 },
         IV_PRESETS = [
@@ -9783,6 +9834,12 @@
           ["10 × 1 min", { by: "time", reps: 10, work: "1:00", rest: "1:00" }],
           ["6 × 3 min", { by: "time", reps: 6, work: "3:00", rest: "2:00" }],
           ["12 × 30/30", { by: "time", reps: 12, work: "0:30", rest: "0:30" }],
+        ],
+        IV_SWIM = [
+          ["10 × 100 m", { by: "dist", reps: 10, dist: 100, unit: "m", rest: "0:15" }],
+          ["20 × 50 m", { by: "dist", reps: 20, dist: 50, unit: "m", rest: "0:10" }],
+          ["8 × 200 m", { by: "dist", reps: 8, dist: 200, unit: "m", rest: "0:20" }],
+          ["4 × 400 m", { by: "dist", reps: 4, dist: 400, unit: "m", rest: "0:30" }],
         ],
         IV_DEFAULT = {
           sport: "Run",
@@ -10085,12 +10142,14 @@
         const sports = IV_SPORTS.filter((s) => BOOT.sports.includes(s)),
           opts = sports.length ? sports : IV_SPORTS;
         if (!opts.includes(cfg.sport)) cfg.sport = opts[0];
-        const saved = (await call("templates")).items;
-        c.innerHTML = `<div class="page"><div class="card" style="max-width:560px;margin:0 auto">
+        const saved = (await call("templates")).items,
+          today = IV_TODAY && IV_TODAY.timer.sport === cfg.sport ? [[`Today's session`, IV_TODAY.timer]] : [],
+          presets = [...today, ...(cfg.sport === "Swim" ? IV_SWIM : IV_PRESETS)];
+        c.innerHTML = `<div class="page">${liveModeSeg()}<div class="card" style="max-width:560px;margin:0 auto">
     <div class="card-h"><div><h3>Interval workout</h3><div class="sub">Set the session up once. It times every rep and rest and beeps you through it, with or without GPS.</div></div></div>
     <form class="card-b" id="ivF">
       <div class="seg" style="margin-bottom:12px">${opts.map((s) => `<label><input type="radio" name="sport" value="${s}" ${s === cfg.sport ? "checked" : ""}><span><i class="dot" style="--c:${col(s)}"></i>${s}</span></label>`).join("")}</div>
-      <div class="row wrap" style="gap:6px;margin-bottom:14px">${IV_PRESETS.map(([n], i) => `<button type="button" class="btn sm" data-pre="${i}">${n}</button>`).join("")}</div>
+      <div class="row wrap" style="gap:6px;margin-bottom:14px">${presets.map(([n], i) => `<button type="button" class="btn sm${i < today.length ? " primary" : ""}" data-pre="${i}">${n}</button>`).join("")}</div>
       ${saved.length ? `<div class="small muted" style="margin:-6px 0 6px">Saved</div><div class="row wrap" style="gap:6px;margin-bottom:14px">${saved.map((t, i) => `<button type="button" class="btn sm" data-saved="${i}">${esc(t.name)}</button>`).join("")}</div>` : ""}
       <div class="form-grid">
         <label class="field"><span>Reps</span><input name="reps" type="number" min="1" max="99" value="${cfg.reps}"></label>
@@ -10117,8 +10176,8 @@
         $$("#ivF [data-pre]").forEach(
           (b) =>
             (b.onclick = () => {
-              const p = IV_PRESETS[+b.dataset.pre][1];
-              IV.cfg = { ...ivReadForm(f), ...p, rest: parseSecs(p.rest) };
+              const p = presets[+b.dataset.pre][1];
+              IV.cfg = { ...ivReadForm(f), ...p, rest: typeof p.rest === "number" ? p.rest : parseSecs(p.rest) };
               render(true);
             }),
         );
@@ -10292,7 +10351,7 @@
       PAGES.live = async (c) => {
         wireLiveOnce();
         if (!window.LiveWorkout) {
-          c.innerHTML = `<div class="page"><div class="empty">${I("bolt")}<b>Live tracking needs the iPhone app</b>Open Endurance Coach on your phone to record a run or ride with GPS splits and pace alerts. On race day, the Watch app does this without your phone at all.</div></div>`;
+          c.innerHTML = `<div class="page">${liveModeSeg()}<div class="empty">${I("bolt")}<b>Live tracking needs the iPhone app</b>Open Endurance Coach on your phone to record a run or ride with GPS splits and pace alerts. Intervals work here too.</div></div>`;
           return;
         }
         if (LIVE.state === "active") {
@@ -10358,7 +10417,7 @@
         const opts = GPS_SPORTS.filter((s) => BOOT.sports.includes(s));
         const sport = opts.includes(LIVE.sport) ? LIVE.sport : opts[0] || "Run";
         const defPace = BOOT.run_thr_pace * (BOOT.dist_unit === "mi" ? 1.609344 : 1);
-        c.innerHTML = `<div class="page"><div class="card" style="max-width:420px;margin:0 auto">
+        c.innerHTML = `<div class="page">${liveModeSeg()}<div class="card" style="max-width:420px;margin:0 auto">
     <div class="card-h"><div><h3>Start a workout</h3><div class="sub">GPS distance, pace, auto splits, and a buzz if you drift off pace.</div></div></div>
     <div class="card-b">
       <div class="seg" id="liveSport" style="margin-bottom:16px">${(opts.length ? opts : GPS_SPORTS).map((s) => `<label><input type="radio" name="liveSport" value="${s}" ${s === sport ? "checked" : ""}><span><i class="dot" style="--c:${col(s)}"></i>${s}</span></label>`).join("")}</div>
@@ -10434,9 +10493,9 @@
         if (!el) return;
         const set = (src, tag, ghost) =>
           [
-            ["Fitness", "#00a3ff", "ctl"],
-            ["Fatigue", "#f0387c", "atl"],
-            ["Form", "#f5b400", "tsb"],
+            ["Fitness", MC.ctl, "ctl"],
+            ["Fatigue", MC.atl, "atl"],
+            ["Form", MC.tsb, "tsb"],
           ].map(([name, color, k]) => ({ name: name + tag, color, data: src[k], ghost, thin: k !== "ctl" }));
         lineChart(el, {
           labels: (n || b).labels,
@@ -10980,18 +11039,17 @@
                   `<div class="tpl" style="--c:${col(t.sport)}" data-tpl="${t.uid}" title="${esc(t.desc)}"><b>${esc(t.name)}</b><span>${esc(t.dur)} · ${t.tss} TSS</span></div>`,
               )
               .join("")
-          : `<span class="small muted">Set up an interval session once, save it, then drag it onto any day.</span>`;
+          : "";
       // sessions set aside: drag one back onto a day, or tap it to pick the day
       let SHELF = [];
+      // empty, it is not shown: dragging a session brings up the shelf tray to drop it on
       const shelfRow = () =>
-        `<div class="shelfrow"><span class="small muted">${I("folder")} Shelf</span>${
-          SHELF.length
-            ? SHELF.map(
-                (x) =>
-                  `<div class="shelf-chip" style="--c:${col(x.sport)}" data-ref="${x.ref}" data-flip="shelf:${x.uid}" data-shelf="${x.uid}" title="${esc(x.desc)}"><b>${esc(x.sport)}</b><span>${esc(x.dur)} · ${x.tss} TSS${x.was ? ` · from ${esc(shortDate(x.was))}` : ""}</span></div>`,
-              ).join("")
-            : `<span class="empty-hint">Drag a session off the calendar to set it aside. It waits here until you want it.</span>`
-        }</div>`;
+        SHELF.length
+          ? `<div class="shelfrow"><span class="small muted">${I("folder")} Shelf</span>${SHELF.map(
+              (x) =>
+                `<div class="shelf-chip" style="--c:${col(x.sport)}" data-ref="${x.ref}" data-flip="shelf:${x.uid}" data-shelf="${x.uid}" title="${esc(x.desc)}"><b>${esc(x.sport)}</b><span>${esc(x.dur)} · ${x.tss} TSS${x.was ? ` · from ${esc(shortDate(x.was))}` : ""}</span></div>`,
+            ).join("")}</div>`
+          : "";
       function shelfSheet(x) {
         modal(
           `<div class="modal-h"><div class="row">${badge(x.sport)}<b>On the shelf</b></div><button class="icon-btn" data-close>${I("x")}</button></div>
@@ -11075,7 +11133,7 @@
             const n = ++q;
             try {
               const wi = await call("what_if", change());
-              if (n === q) el.innerHTML = deltaText(wi);
+              if (n === q) el.innerHTML = wi.error ? `<span style="color:var(--warn)">${esc(wi.error)}</span>` : deltaText(wi);
             } catch {}
           }, 150);
         };
@@ -11110,7 +11168,7 @@
       <div class="small" style="margin-top:4px">${deltaText({ delta: x.delta, warnings: x.warnings })}</div></div>`,
               )
               .join("")
-          : `<div class="small muted">Nothing saved yet. Use Save as scenario in Tune the plan or Set this week to keep a version of the plan to compare.</div>`;
+          : `<div class="small muted">Nothing saved yet. Use Save as scenario in Shape my plan or Set this week to keep a version of the plan to compare.</div>`;
       // one-tap fixes from the coach: each option says what it does to race day before you press it
       const sugCard = (items, m) => {
         SUGS = items || [];
@@ -11251,6 +11309,8 @@
       <div id="shapeRow" style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px">${DOWN.map((n, i) => `<div style="text-align:center"><div class="small muted">${n}</div><button type="button" class="btn sm shp" data-wd="${i}" style="width:100%;justify-content:center;padding:0 2px"></button><input class="input av" type="number" inputmode="numeric" min="0" max="600" step="5" data-wd="${i}" value="${av[i] ?? ""}" placeholder="min" style="margin-top:4px;padding:0 4px;text-align:center"></div>`).join("")}</div>
       <div class="small" id="shapeSum" style="margin:8px 0 2px"></div>
       <div class="small muted" style="margin-bottom:4px">${d.shape_custom ? `<a href="#" id="shapeAuto">Go back to the automatic week</a>` : "This is the week the plan draws now. Change a day and it becomes yours."}</div>
+      <div class="small muted" style="margin:14px 0 6px"><b style="color:var(--text)">When, and with whom.</b> On practice days your coach's session takes the place of the plan's.</div>
+      <form class="form-grid" id="tkF" onsubmit="return false">${(d.fields || []).map((f) => fieldRow(f)).join("")}</form>
       <div class="small muted" style="margin:14px 0 6px"><b style="color:var(--text)">Load.</b></div>
       <div class="row wrap" style="gap:8px">${num("tkWk", "Hours a week now", T.weekly_hours ?? d.weekly, 1, 40, 0.5)}${num("tkPk", "Hours a week at the peak", T.peak_hours ?? d.peak, 1, 40, 0.5)}
         <label class="field" style="flex:1;min-width:160px"><span>How the hours climb</span><select class="input" id="tkRamp">${[["linear", "Steadily"], ["stepped", "In steps, every 3 weeks"], ["late", "Slow, then steep"]].map(([k, l]) => `<option value="${k}" ${T.ramp_style === k ? "selected" : ""}>${l}</option>`).join("")}</select></label></div>
@@ -11276,6 +11336,7 @@
             if (e.value !== "") availability[e.dataset.wd] = +e.value;
           });
           const f = {
+            ...formValues($("#tkF")),
             availability,
             build_frac: +$("#tkBuild").value / 100,
             peak_weeks: +$("#tkPeak").value,
@@ -11338,6 +11399,7 @@
           run();
         };
         $$(".modal-b input, .modal-b select").forEach((e) => (e.oninput = e.onchange = sync));
+        onSwitch($("#tkF"));
         paint();
         sync();
         $("#tkScn").onclick = () => {
@@ -11567,7 +11629,7 @@
       <div class="sub">${d.weeks.length} weeks · ${d.weekly} → ${d.peak} h/week · ${d.days} training days · long session ${esc(d.long_day)} · ${+d.recovery ? `recovery every ${ord(+d.recovery)} week` : "no recovery weeks"}
       ${d.building.kind === "open" ? " · <b>pick a race or a goal to get a peak and a finish</b>" : ""}</div></div>
     <div class="row wrap"><label class="row small muted">Build to <select class="input" id="planRace" style="width:auto;height:32px">${targetOptions(d)}</select></label>
-      <button class="btn sm" onclick="go('profile')">${I("edit")}Plan settings</button><button class="btn sm" id="tuneB">${I("edit")}Shape my plan…</button><button class="btn sm" id="restart">${I("refresh")}Restart from this week</button></div></div>
+      <button class="btn sm" id="tuneB">${I("edit")}Shape my plan…</button><button class="btn sm" id="restart">${I("refresh")}Restart from this week</button></div></div>
     <div class="card-b">${legend(phases.map((p) => [p, PHASE[p]]))}
       <div class="phase-strip" style="height:124px">${d.weeks
         .map(
@@ -11583,7 +11645,7 @@
   ${
     OUTLOOK.base && OUTLOOK.base.base
       ? `<div class="card"><div class="card-h"><div><h3>Race-day outlook</h3><div class="sub" id="olText"></div></div></div>
-    <div class="card-b"><div id="olChart"></div>${legend([["Fitness", "#00a3ff"], ["Fatigue", "#f0387c"], ["Form", "#f5b400"]])}
+    <div class="card-b"><div id="olChart"></div>${legend([["Fitness", MC.ctl], ["Fatigue", MC.atl], ["Form", MC.tsb]])}
       <div class="small muted" style="margin-top:6px">Drag a session onto another day and this shows what it does to race day, before you let go.</div></div></div>`
       : ""
   }
@@ -11599,7 +11661,7 @@
       <div class="seg" id="pview"><button type="button" data-v="week" class="${view === "week" ? "on" : ""}">Week</button><button type="button" data-v="month" class="${view === "month" ? "on" : ""}">Month</button></div>
       <button class="btn sm primary" id="addB">${I("plus")}Add…</button>
       ${view === "week" ? `<button class="btn sm" id="weekB">${I("cal")}Set this week…</button><button class="btn sm" id="copyW">${I("list")}Copy week…</button><button class="btn sm" id="remakeW">${I("refresh")}Remake this week</button>${!w.current && cur ? `<button class="btn sm" id="toNow">This week</button>` : ""}` : ""}</div></div>
-    <div class="card-b"><div class="row wrap" style="gap:8px;margin-bottom:12px"><span class="small muted">Drag onto a day:</span>${tplChips(tpls)}</div>${shelfRow()}${
+    <div class="card-b">${tpls.length ? `<div class="row wrap" style="gap:8px;margin-bottom:12px"><span class="small muted">Drag onto a day:</span>${tplChips(tpls)}</div>` : ""}${shelfRow()}${
       view === "month"
         ? monthHtml(d)
         : `<div class="cal">${w.days
@@ -11637,7 +11699,7 @@
         ? goalCard(GOALS)
         : ptab === "share"
           ? shareCard()
-          : `<div class="small muted" style="margin:0 0 4px">Keep a version of the plan beside this one. Show draws it on the outlook, Apply makes it real. Save one from Tune the plan or Set this week.</div>${scnCard(SCN)}`
+          : `<div class="small muted" style="margin:0 0 4px">Keep a version of the plan beside this one. Show draws it on the outlook, Apply makes it real. Save one from Shape my plan or Set this week.</div>${scnCard(SCN)}`
     }</div></div>
   </div>`;
         SHELF = d.shelf || [];
@@ -11727,8 +11789,13 @@
         <label class="row small muted" style="gap:6px">Copy to <input type="date" class="input" id="copyS" min="${PLANRANGE.min}" max="${PLANRANGE.max}" style="width:auto;height:32px"></label></div>` : ""}`
           : ""
       }</div>
-    <div class="modal-f">${s.sport !== "Rest" ? `<button class="btn" id="briefS">${I("sun")}Weather & briefing</button>` : ""}<span class="grow"></span><button class="btn" data-close>Close</button>${s.dur_s ? `<button class="btn primary" id="logS">${I("check")}Log as done</button>` : ""}</div>`);
+    <div class="modal-f">${s.sport !== "Rest" ? `<button class="btn" id="briefS">${I("sun")}Weather & briefing</button>` : ""}<span class="grow"></span><button class="btn" data-close>Close</button>${s.timer ? `<button class="btn" id="runS">${I("play")}Open in timer</button>` : ""}${s.dur_s ? `<button class="btn primary" id="logS">${I("check")}Log as done</button>` : ""}</div>`);
         if ($("#logS")) $("#logS").onclick = () => openWorkout(prefill(day.date, s.sport, s.dur));
+        if ($("#runS"))
+          $("#runS").onclick = () => {
+            closeModal();
+            startSession(s.timer);
+          };
         if ($("#briefS")) $("#briefS").onclick = () => openBrief(null, day.date, k);
         if (!can) return;
         const act = (method, args, msg) => {
@@ -11979,8 +12046,10 @@
       ${d.goal ? `<div style="margin-top:8px"><span class="pill ${d.goal.ahead ? "ok" : "warn"}">Goal ${d.goal.time} · ${d.goal.ahead ? d.goal.diff + " in hand" : d.goal.diff + " to find"}</span></div>` : ""}
       ${s.result ? `<div style="margin-top:8px"><span class="pill">Result ${s.result}</span></div>` : ""}</div>
     <div class="grid" style="gap:10px"><div class="stat"><div class="eyebrow">If you raced today</div><b>${d.today_total}</b></div>
-      <div class="stat"><div class="eyebrow">Fitness now → race day</div><b>CTL ${d.ctl_now} → ${d.ctl_race}</b></div></div></div>
+      <div class="stat"><div class="eyebrow">Fitness now → race day</div><b>CTL ${d.ctl_now} → ${d.ctl_race}</b></div>
+      ${d.engine ? `<div class="stat" title="What your watch VO2max says you can run here; the gap is how you usually race"><div class="eyebrow">Your engine alone</div><b>${esc(d.engine.time)}</b>${d.engine.gap_s > 0 ? `<div class="small muted">racing gap ≈ ${esc(d.engine.gap)}</div>` : ""}</div>` : ""}</div></div>
   </div>
+  ${d.debrief ? `<div class="card mt"><div class="card-b">${raceDebriefBlock(d.debrief)}</div></div>` : ""}
 
   ${
     d.weather
@@ -11991,7 +12060,7 @@
       <div class="brief-sec"><h4>${I("user")}What to wear</h4><ul>${d.weather.wear.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div></div></div>`
       : ""
   }
-  ${d.warnings.map((w) => `<div class="banner mt" style="margin-bottom:0">${I("shield")}<div class="grow">${esc(w)}</div><button class="btn sm" onclick="go('health')">Manage</button></div>`).join("")}
+  ${d.warnings.map((w) => `<div class="banner mt" style="margin-bottom:0">${I("shield")}<div class="grow">${esc(w)}</div><button class="btn sm" onclick="go('issues')">Manage</button></div>`).join("")}
   <div class="card mt"><div class="card-h"><div><h3>Splits</h3><div class="sub">Swim from CSS · bike from a power/aero physics model · run from threshold pace (Riegel) with fatigue from earlier legs</div></div></div>
     <div class="card-b"><div class="splitbar">${d.legs.map((l) => `<div style="--c:${col(l.sport)};flex:${Math.max(l.secs, total * 0.01)}" title="${l.leg} ${l.time}">${l.secs / total > 0.09 ? `${l.leg} · ${l.time}` : ""}</div>`).join("")}</div>
     <div class="legs" style="grid-template-columns:repeat(${Math.min(d.legs.length, 7)},1fr)">${d.legs
@@ -12009,7 +12078,7 @@
         : `<div class="small muted" style="margin-top:10px">${I("info")} Raced it already?
       Edit the race and fill in the leg splits &mdash; the run off the bike then gets its own rank.</div>`
     }
-    <div class="small muted" style="margin-top:12px">${I("info")} Thresholds and equipment are in <a href="#" onclick="go('profile');return false" style="color:var(--brand)">Profile & settings</a>. Distances, climbing, temperature and transitions are part of the race (Edit race).</div></div></div>
+    <div class="small muted" style="margin-top:12px">${I("info")} Thresholds are on <a href="#" onclick="go('zones');return false" style="color:var(--brand)">Zones & tests</a>, bike equipment in <a href="#" onclick="go('profile');return false" style="color:var(--brand)">Profile & settings</a>. Distances, climbing, temperature and transitions are part of the race (Edit race).</div></div></div>
 
   <div class="grid mt" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">${d.pacing
     .map(
@@ -12049,14 +12118,14 @@
     }
   </div>
 
-  <div class="grid ${d.backyard || d.notes ? "g2" : ""} mt">
-    <div class="card"><div class="card-h"><div><h3>Race checklist</h3><div class="sub" id="packed">${packed} of ${items.length} packed</div></div><div style="width:140px" class="bar"><i id="packedBar" style="width:${(packed / items.length) * 100}%;background:var(--ok)"></i></div></div>
+  <div class="grid ${(d.logistics || d.notes) && !s.past ? "g2" : ""} mt">
+    ${s.past ? "" : `<div class="card"><div class="card-h"><div><h3>Race checklist</h3><div class="sub" id="packed">${packed} of ${items.length} packed</div></div><div style="width:140px" class="bar"><i id="packedBar" style="width:${(packed / items.length) * 100}%;background:var(--ok)"></i></div></div>
       <div class="card-b checks" style="columns:2;column-gap:28px">${d.checklist.map((g) => `<div style="break-inside:avoid"><div class="check-group">${esc(g.group)}</div>${g.items.map((x) => `<label class="${x.done ? "done" : ""}"><input type="checkbox" data-k="${esc(x.key)}" ${x.done ? "checked" : ""}><span>${esc(x.text)}</span>${x.custom ? `<button type="button" class="chk-x" data-del="${esc(x.text)}" title="Remove">${I("x")}</button>` : ""}</label>`).join("")}</div>`).join("")}</div>
-      <form class="row" id="chkAdd" style="gap:8px;padding:0 18px 16px"><input class="input grow" id="chkText" placeholder="Add your own item" maxlength="80"><select class="input" id="chkGroup" style="width:auto">${d.checklist.map((g) => `<option>${esc(g.group)}</option>`).join("")}</select><button class="btn">${I("plus")}Add</button></form></div>
+      <form class="row" id="chkAdd" style="gap:8px;padding:0 18px 16px"><input class="input grow" id="chkText" placeholder="Add your own item" maxlength="80"><select class="input" id="chkGroup" style="width:auto">${d.checklist.map((g) => `<option>${esc(g.group)}</option>`).join("")}</select><button class="btn">${I("plus")}Add</button></form></div>`}
     ${
-      d.backyard || d.notes
-        ? `<div class="card"><div class="card-h"><div><h3>${d.backyard ? "Self-supported race logistics" : "Notes"}</h3></div>${d.backyard ? '<span class="pill warn">Safety</span>' : ""}</div>
-      <div class="card-b">${d.notes ? `<p style="margin-top:0;white-space:pre-wrap">${esc(d.notes)}</p>` : ""}${d.backyard ? `<ul class="clean">${d.backyard.map((b) => `<li>${esc(b)}</li>`).join("")}</ul>` : ""}</div></div>`
+      d.logistics || d.notes
+        ? `<div class="card"><div class="card-h"><div><h3>${d.logistics ? "Self-supported race logistics" : "Notes"}</h3></div>${d.logistics ? '<span class="pill warn">Safety</span>' : ""}</div>
+      <div class="card-b">${d.notes ? `<p style="margin-top:0;white-space:pre-wrap">${esc(d.notes)}</p>` : ""}${d.logistics ? `<ul class="clean">${d.logistics.map((b) => `<li>${esc(b)}</li>`).join("")}</ul>` : ""}</div></div>`
         : ""
     }
   </div></div>`;
@@ -12072,7 +12141,8 @@
             refreshAll();
           };
         wireLevers(id, d);
-        $("#chkAdd").onsubmit = (e) => {
+        if ($("#chkAdd"))
+          $("#chkAdd").onsubmit = (e) => {
           e.preventDefault();
           if ($("#chkText").value.trim()) planDo("add_check", [id, $("#chkGroup").value, $("#chkText").value], "Added to the checklist");
         };
@@ -12130,7 +12200,7 @@
       <label class="field"><span>Race name</span><input name="name" value="${esc(f0.name)}" placeholder="e.g. Chicago Marathon" required></label>
       <label class="field"><span>Date</span><input type="date" name="date" value="${f0.date}" required></label>
       <label class="field"><span>Start time</span><input type="time" name="start" value="${f0.start || "08:00"}"></label>
-      <label class="field" id="yardsF"><span>Target yards <span class="faint" style="font-weight:400">${d.dist_unit === "mi" ? "4.17 mi" : "6.71 km"} each, one an hour</span></span><input type="number" min="1" step="1" id="yardsIn"></label>
+      <label class="field" id="yardsF"><span>Target yards <span class="faint" style="font-weight:400">${d.yard.toFixed(2)} ${d.dist_unit} each, one an hour</span></span><input type="number" min="1" step="1" id="yardsIn"></label>
       <div class="field"><span>Priority</span><div class="seg">${[
         ["A", "Goal race"],
         ["B", "Important"],
@@ -12151,8 +12221,10 @@
       <label class="field trans"><span>First transition (T1)</span><input name="t1" value="${f0.t1}" placeholder="m:ss"></label>
       <label class="field trans"><span>Later transitions (T2+)</span><input name="t2" value="${f0.t2}" placeholder="m:ss"></label>
       <label class="field"><span>Result <span class="faint" style="font-weight:400">after the race · h:mm:ss</span></span><input name="result" value="${f0.result}">
+        ${d.logged ? `<button type="button" class="btn sm" style="margin-top:6px" onclick="this.form.result.value='${d.logged.time}';this.remove()">Use ${esc(d.logged.time)} from ${esc(d.logged.what)}</button>` : ""}
         <span class="help trans">Fill in the leg splits above too and your run off the bike gets its own rank.</span></label>
       ${id ? "" : `<label class="field"><span>Repeat weekly until <span class="faint" style="font-weight:400">optional · e.g. Saturday meets</span></span><input type="date" name="repeat_until"></label>`}
+      <div class="field"><span>Self-supported</span><label class="switch"><input type="checkbox" name="self_supported" ${f0.self_supported ? "checked" : ""}><b></b><span class="small muted">No aid stations or marshals</span></label></div>
       <label class="field full"><span>Notes</span><textarea name="notes" rows="2" placeholder="Course, logistics, travel…">${esc(f0.notes)}</textarea></label>
     </div>
   </form>
@@ -12201,9 +12273,9 @@
           );
         };
         drawLegs();
-        const YARD = d.dist_unit === "mi" ? 4.16667 : 6.7056,
+        const YARD = d.yard,
           showYards = () => {
-            const on = f.preset.value === "Backyard ultra";
+            const on = f.preset.value === d.byu_preset;
             $("#yardsF").style.display = on ? "" : "none";
             if (on) $("#yardsIn").value = Math.max(1, Math.round((+legs[0]?.dist || 0) / YARD));
           };
@@ -12296,14 +12368,13 @@
       PAGES.nutrition = async (c) => {
         const d = await call("nutrition", NDATE || BOOT.today);
         NDATE = d.date;
-        const MC = { Carbs: "#ff9f0a", Protein: "#5b5bff", Fat: "#00b8a9" };
         const mk = d.macros.reduce((a, m) => a + m.kcal, 0);
         c.innerHTML = `<div class="page">
   <div class="card"><div class="card-b row wrap" style="justify-content:space-between">
     <div class="row wrap"><button class="icon-btn" id="nPrev">${I("left")}</button><input type="date" class="input" id="nDate" value="${d.date}" style="width:160px"><button class="icon-btn" id="nNext">${I("right")}</button>
       <button class="btn sm" id="nToday">Today</button><b style="margin-left:8px;font-size:15px">${esc(d.nice)}</b></div>
     <div class="row wrap"><span class="pill info">${esc(d.src)}</span><span class="pill">${d.hours} h training</span><span class="pill">Goal: ${esc(d.goal)}</span><span class="pill">Activity: ${esc(d.activity)}</span>
-      <button class="btn sm" onclick="go('profile')">${I("edit")}Settings</button></div></div></div>
+      <button class="btn sm" onclick="$('#nutSet').scrollIntoView({behavior:'smooth'})">${I("edit")}Settings</button></div></div></div>
 
   ${d.heat && d.heat.extra ? `<div class="banner mt">${I("sun")}<div class="grow"><b>${esc(d.heat.temp)}, ${esc(d.heat.sky)}.</b> ${esc(d.heat.note)}</div></div>` : ""}
   ${d.race ? `<div class="card mt" style="border-color:var(--brand)"><div class="card-b row">${I("flag")}<b>Race day: ${esc(d.race.name)}.</b><span class="muted">Your race fueling plan has the details.</span><span class="grow"></span><button class="btn sm primary" onclick="openRace(${d.race.id})">Open race plan</button></div></div>` : ""}
@@ -12327,9 +12398,9 @@
         ${
           MOBILE
             ? `<div class="row small muted wrap" style="gap:4px 14px;margin-bottom:6px">${[
-                ["Basal", d.bmr, "#64748b"],
-                ["Daily life", d.life, "#94a3b8"],
-                ["Training", d.train, "#f97316"],
+                ["Basal", d.bmr, MC.basal],
+                ["Daily life", d.life, MC.life],
+                ["Training", d.train, MC.train],
               ]
                 .filter((x) => x[1] > 0)
                 .map(([n, v, cl]) => `<span><i class="dot" style="--c:${cl}"></i> ${n} ${v}</span>`)
@@ -12337,9 +12408,9 @@
             : ""
         }
         <div class="splitbar" style="height:26px">${[
-          ["Basal metabolism", d.bmr, "#64748b"],
-          ["Daily life", d.life, "#94a3b8"],
-          ["Training", d.train, "#f97316"],
+          ["Basal metabolism", d.bmr, MC.basal],
+          ["Daily life", d.life, MC.life],
+          ["Training", d.train, MC.train],
         ]
           .filter((x) => x[1] > 0)
           .map(
@@ -12360,7 +12431,7 @@
         <div id="swOut" class="small" style="margin-top:10px"></div></div></div>
   </div>
   ${d.sessions.length ? `<div class="grid g3 mt">${d.sessions.map((s) => `<div class="card"><div class="card-h"><div class="row">${badge(s.sport)}<span class="muted small">${s.dur}</span></div></div><div class="card-b">${fuelList(s.lines) || '<span class="muted small">No special fueling needed.</span>'}</div></div>`).join("")}</div>` : ""}
-  <div class="card mt"><div class="card-h"><div><h3>Caffeine</h3><div class="sub">Training input, not medical advice · habitual intake and sensitivity set in Settings</div></div>
+  <div class="card mt"><div class="card-h"><div><h3>Caffeine</h3><div class="sub">Training input, not medical advice · habitual intake and sensitivity set below</div></div>
     <div class="row wrap"><span class="pill">${d.caffeine.habitual_mg} mg/day habitual</span><span class="pill">${esc(d.caffeine.sensitivity)} sensitivity</span></div></div>
     <div class="card-b">${
       d.caffeine.session
@@ -12372,8 +12443,11 @@
     }</div></div>
   <div class="card mt"><div class="card-h"><div><h3>Principles</h3><div class="sub">General guidance for healthy adults. Not medical advice.</div></div></div>
     <div class="card-b"><div class="principles">${d.principles.map(([t, b]) => `<div><b>${esc(t)}</b><span>${esc(b)}</span></div>`).join("")}</div></div></div>
+  <div class="card mt" id="nutSet"><div class="card-h"><div><h3>Your fuelling settings</h3><div class="sub">Goal, gut training, sweat and caffeine</div></div></div>
+    <div class="card-b">${nutForm(d, "")}</div></div>
   </div>`;
         nutWire(d);
+        wireSettings("#nutF", "Nutrition settings saved", "Targets and fuelling follow them now.");
         const shift = (n) => {
           const x = new Date(NDATE + "T00:00");
           x.setDate(x.getDate() + n);
@@ -12406,6 +12480,16 @@
       // Wellness: a 12-week "how did I feel" grid (the mean of the four ratings, since readiness itself is only
       // computed for today), an edit sheet for any day, and a range for the trend charts.
       const WL_RANGES = [[14, "14 check-ins"], [30, "30"], [0, "All"]];
+      let WL_SHOW = 30;
+      const wlMore = (d) =>
+        d.rows.length > WL_SHOW
+          ? `<div style="text-align:center;padding:10px"><button class="btn sm" data-wlmore>Show ${Math.min(30, d.rows.length - WL_SHOW)} more · ${d.rows.length - WL_SHOW} older</button></div>`
+          : "";
+      document.addEventListener("click", (e) => {
+        if (!e.target.closest("[data-wlmore]")) return;
+        WL_SHOW += 30;
+        render(true);
+      });
       const wlRange = (d) => {
         const n = store.get("wl.range", 0);
         if (n) for (const k in d.charts) d.charts[k] = d.charts[k].slice(-n);
@@ -12481,6 +12565,7 @@
       PAGES.wellness = async (c) => {
         const d = await call("wellness");
         wlRange(d);
+        const vo2 = d.charts.vo2max.some((v) => v != null);
         const t = d.rows.find((r) => r.date === d.today);
         // 1-5 buttons: tap to pick, tap the picked one again to clear (a slider can't express "not rated")
         const slider = (
@@ -12530,13 +12615,14 @@
   </div>
   ${
     d.charts.labels.length > 1
-      ? `<div class="grid g3 mt">
-    <div class="card"><div class="card-h"><h3>Body weight</h3>${legend([["Weight", "var(--brand)"]])}</div><div class="card-b"><div id="cW"></div></div></div>
+      ? `<div class="grid ${vo2 ? "g2" : "g3"} mt">
+    <div class="card"><div class="card-h"><h3>Body weight</h3>${legend([["Weight", MC.weight]])}</div><div class="card-b"><div id="cW"></div></div></div>
     <div class="card"><div class="card-h"><h3>Resting HR & HRV</h3>${legend([
-      ["RHR", "var(--bad)"],
-      ["HRV", "var(--ok)"],
+      ["RHR", MC.rhr],
+      ["HRV", MC.hrv],
     ])}</div><div class="card-b"><div id="cH"></div></div></div>
-    <div class="card"><div class="card-h"><h3>Sleep</h3>${legend([["Hours", "#8b5cf6"]])}</div><div class="card-b"><div id="cS"></div></div></div></div>`
+    <div class="card"><div class="card-h"><h3>Sleep</h3>${legend([["Hours", MC.sleep]])}</div><div class="card-b"><div id="cS"></div></div></div>
+    ${vo2 ? `<div class="card"><div class="card-h"><h3>VO2max</h3>${legend([["Watch", MC.vo2]])}</div><div class="card-b"><div id="cV"></div></div></div>` : ""}</div>`
       : ""
   }
   ${wlHeat(d)}
@@ -12544,6 +12630,7 @@
     <div class="card-b" style="padding:10px 0 4px">${
       d.rows.length && MOBILE
         ? d.rows
+            .slice(0, WL_SHOW)
             .map(
               (r) => `<div class="hrow" data-d="${r.date}"><div class="hmain"><b>${esc(r.nice)}</b>
       <span class="small muted">${[r.weight && `${r.weight} ${d.weight_unit}`, r.sleep && `${r.sleep} h sleep`, r.rhr && `RHR ${r.rhr}`, r.hrv && `HRV ${r.hrv}`].filter(Boolean).join(" · ") || "No numbers"}</span>
@@ -12559,17 +12646,18 @@
       ${r.notes ? `<span class="small faint">${esc(r.notes)}</span>` : ""}</div>
       <button class="icon-btn" data-del="${r.date}" aria-label="Delete">${I("trash")}</button></div>`,
             )
-            .join("")
+            .join("") + wlMore(d)
         : d.rows.length
-          ? `<div class="tbl-wrap" style="max-height:420px"><table class="tbl"><thead><tr><th>Date</th><th class="num">Weight</th><th class="num">Sleep</th><th class="num">RHR</th><th class="num">HRV</th><th class="num">Fatigue</th><th class="num">Soreness</th><th class="num">Stress</th><th class="num">Mood</th><th>Notes</th><th></th></tr></thead>
+          ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Date</th><th class="num">Weight</th><th class="num">Sleep</th><th class="num">RHR</th><th class="num">HRV</th><th class="num">Fatigue</th><th class="num">Soreness</th><th class="num">Stress</th><th class="num">Mood</th><th>Notes</th><th></th></tr></thead>
       <tbody>${d.rows
+        .slice(0, WL_SHOW)
         .map(
           (
             r,
           ) => `<tr data-d="${r.date}"><td><b style="font-weight:600">${esc(r.nice)}</b></td><td class="num">${r.weight}</td><td class="num">${r.sleep}</td><td class="num">${r.rhr}</td><td class="num">${r.hrv}</td><td class="num">${r.fatigue}</td><td class="num">${r.soreness}</td><td class="num">${r.stress}</td><td class="num">${r.mood}</td><td class="notes">${esc(r.notes)}</td>
       <td class="num"><button class="icon-btn" data-del="${r.date}" title="Delete">${I("trash")}</button></td></tr>`,
         )
-        .join("")}</tbody></table></div>`
+        .join("")}</tbody></table></div>${wlMore(d)}`
           : `<div class="empty">${I("heart")}<b>No check-ins yet</b>Log how you woke up to unlock readiness scores and trends.</div>`
     }</div></div>
   </div>`;
@@ -12616,7 +12704,7 @@
             lineChart($("#cW"), {
               labels: L,
               height: 200,
-              series: [{ name: "Weight", color: "#4f46e5", data: d.charts.weight, area: true }],
+              series: [{ name: "Weight", color: MC.weight, data: d.charts.weight, area: true }],
               tipfmt: (v) => v + " " + d.weight_unit,
             }),
           );
@@ -12625,8 +12713,8 @@
               labels: L,
               height: 200,
               series: [
-                { name: "RHR", color: "#dc2626", data: d.charts.rhr },
-                { name: "HRV", color: "#16a34a", data: d.charts.hrv },
+                { name: "RHR", color: MC.rhr, data: d.charts.rhr },
+                { name: "HRV", color: MC.hrv, data: d.charts.hrv },
               ],
             }),
           );
@@ -12634,11 +12722,20 @@
             lineChart($("#cS"), {
               labels: L,
               height: 200,
-              series: [{ name: "Sleep", color: "#8b5cf6", data: d.charts.sleep, area: true }],
+              series: [{ name: "Sleep", color: MC.sleep, data: d.charts.sleep, area: true }],
               yfmt: (v, dec) => +v.toFixed(dec) + "h",
               tipfmt: (v) => v + " h",
             }),
           );
+          if (vo2)
+            CHARTS.push(() =>
+              lineChart($("#cV"), {
+                labels: L,
+                height: 200,
+                series: [{ name: "VO2max", color: MC.vo2, data: d.charts.vo2max }],
+                tipfmt: (v) => v + " ml/kg/min",
+              }),
+            );
         }
       };
 
@@ -12663,8 +12760,8 @@
             .join("");
       const previewHtml = (r) => {
         const body = zoneDiff(r);
-        const race = r.race
-          ? `<div class="small" style="margin-top:6px">${esc(r.race.name)}: <s class="faint">${r.race.before}</s> → <b>${r.race.after}</b> <span style="color:var(--${r.race.diff_s <= 0 ? "ok" : "warn"})">${r.race.diff_s === 0 ? "no change" : `${Math.floor(Math.abs(r.race.diff_s) / 60)}:${String(Math.abs(r.race.diff_s) % 60).padStart(2, "0")}${r.race.diff_s < 0 ? " faster" : " slower"}`}</span></div>`
+        const race = r.race && r.race.diff_s
+          ? `<div class="small" style="margin-top:6px">${esc(r.race.name)}: <s class="faint">${r.race.before}</s> → <b>${r.race.after}</b> <span style="color:var(--${r.race.diff_s <= 0 ? "ok" : "warn"})">${Math.floor(Math.abs(r.race.diff_s) / 60)}:${String(Math.abs(r.race.diff_s) % 60).padStart(2, "0")}${r.race.diff_s < 0 ? " faster" : " slower"}</span></div>`
           : "";
         return body || race ? `<div class="small"><b>If you apply this</b></div>${body}${race}` : `<div class="small muted">Zones don't change.</div>`;
       };
@@ -12678,6 +12775,31 @@
           box.innerHTML = previewHtml(r);
           b.before(box);
         });
+      }
+      // the numbers every zone, plan pace and prediction is drawn from, edited where those zones are
+      // settings edited on the page they drive (thresholds on Zones, fuelling on Nutrition), not in Profile
+      const settingsForm = (fields, cls, id, note) => `<form class="form-grid ${cls}" id="${id}">${fields.map((f) => fieldRow(f)).join("")}
+      <div class="row" style="grid-column:1/-1;gap:8px"><span class="small muted grow">${note}</span><button class="btn primary">${I("check")}Save</button></div></form>`;
+      const thresholdForm = (d, cls) =>
+        settingsForm(d.fields, cls, "thrF", "Zones, plan paces, predictions and nutrition follow these. Retest every 6–8 weeks.");
+      const nutForm = (d, cls) =>
+        settingsForm(d.fields, cls, "nutF", "Daily targets, race fuelling and caffeine doses follow these.");
+      const wireThresholds = () => wireSettings("#thrF", "Thresholds saved", "Zones and plan paces follow them now.");
+      function wireSettings(id, title, msg) {
+        const f = $(id);
+        onSwitch(f);
+        f.onsubmit = async (e) => {
+          e.preventDefault();
+          $$(".field.err", f).forEach((x) => x.classList.remove("err"));
+          const r = await call("save_profile", formValues(f));
+          if (!r.ok) {
+            const el = $(`[data-f=${r.field}]`, f);
+            if (el) el.classList.add("err");
+            return toast("Could not save", r.error, "bad");
+          }
+          rescoreNote(r) || toast(title, msg, "ok");
+          refreshAll();
+        };
       }
       function wireTests() {
         $$("[data-apply]").forEach((b) => {
@@ -12703,7 +12825,7 @@
             if (vals().some((v) => !v.trim())) return toast("Fill in the test result first", "", "warn");
             const r = await call("apply_test", k, vals());
             if (!r.ok) return toast("Check the inputs", r.error, "bad");
-            rescoreNote(r) || toast("Profile updated", r.msg);
+            rescoreNote(r) || toast("Threshold updated", r.msg);
             refreshAll();
           };
           const sb = document.createElement("div");
@@ -12780,20 +12902,20 @@
       .join("")}</div></div>`,
     )
     .join("")}
-    <div class="card note-card"><div class="card-b"><h3 style="margin:0 0 8px;font-size:14px">Zones follow your settings</h3>
-      <div class="small" style="color:var(--text2);line-height:1.6">Groups shown here match the disciplines in your profile. Choose the heart-rate model (lactate threshold, % of max, or heart-rate reserve) in
-      <a href="#" onclick="go('profile');return false" style="color:var(--brand)">Profile & settings</a>. Plan sessions quote these numbers directly. Retest every 6–8 weeks.</div></div></div>
   </div>
+  <div class="card mt"><div class="card-h"><div><h3>Your thresholds</h3><div class="sub">Edit them here, or run a field test below and apply the result. The heart-rate model picks how the heart-rate zones are cut.</div></div></div>
+    <div class="card-b">${thresholdForm(d, "")}</div></div>
   <h3 class="section-t">Field tests</h3>
   <div class="grid g4">${tests
     .map(
       ([k, title, cl, proto, fields]) => `<div class="card test-card"><div class="card-b">
     <b class="t"><i class="dot" style="--c:${cl}"></i>${title}</b><p class="proto" style="margin-top:6px">${proto}</p>
     <div class="grid" style="gap:10px">${fields.map(([l, u, typ]) => `<label class="field"><span>${esc(l)}</span><div class="adorn"><input data-t="${k}" type="${typ}" step="any" placeholder="${typ === "text" ? u : ""}"><em>${typ === "text" ? "" : esc(u)}</em></div></label>`).join("")}</div>
-    <button class="btn" style="margin-top:12px;width:100%;justify-content:center" data-apply="${k}">Apply to profile</button></div></div>`,
+    <button class="btn" style="margin-top:12px;width:100%;justify-content:center" data-apply="${k}">Use this result</button></div></div>`,
     )
     .join("")}</div>
   </div>`;
+        wireThresholds();
         wireTests();
       };
 
@@ -12928,7 +13050,7 @@
               .join("")
           : `<div class="empty">${I("check")}<b>No habits yet</b>Add small daily wins: stretching, water, reading, lights out on time.</div>`
       }</div></div>
-    <div class="card"><div class="card-h"><div><h3>${I("moon")} Sleep</h3><div class="sub">Goal ${d.sleep.goal} h</div></div></div>
+    <div class="card"><div class="card-h"><div><h3>${I("moon")} Sleep</h3><div class="sub">Goal ${d.sleep.goal} h · bedtime counts back from when you wake</div></div></div>
       <div class="card-b"><div class="sleep-big"><span>Lights out tonight</span><b>${esc(d.sleep.bedtime)}</b><small>Start winding down at ${esc(d.sleep.winddown)}: screens away, dim lights, cool room.</small></div>
         <div class="row wrap" style="margin-top:12px;gap:8px"><span class="small muted">Up tomorrow at</span>
           <input type="time" id="wakeOnce" value="${d.sleep.wake_clock}" style="width:auto">
@@ -12939,10 +13061,11 @@
           <div class="bar" style="margin-top:6px;height:8px"><i style="width:${sleepPct}%;background:${sleepPct >= 95 ? "var(--ok)" : sleepPct >= 85 ? "var(--warn)" : "var(--bad)"}"></i></div>
           <div class="small muted" style="margin-top:6px">${d.sleep.avg >= d.sleep.goal ? "On target. Sleep is when training turns into fitness." : `About ${(d.sleep.goal - d.sleep.avg).toFixed(1)} h a night short of your goal.`}</div>`
             : '<div class="small muted" style="margin-top:12px">Log sleep in the morning check-in, or connect Apple Health on your iPhone, to track it against your goal.</div>'
-        }</div></div>
+        }
+        <form class="form-grid lifeF" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border)">${d.sleep_fields.map((f) => fieldRow(f)).join("")}
+          <div class="full"><button class="btn primary" type="submit">${I("check")}Save</button></div></form></div></div>
   </div>
-  <div class="grid g2 mt">
-    <div class="card"><div class="card-h"><div><h3>${I("clock")} Reminders</h3><div class="sub">${MOBILE ? "Sent as notifications on this phone" : "Sent as notifications by the iPhone app"}</div></div>
+    <div class="card mt"><div class="card-h"><div><h3>${I("clock")} Reminders</h3><div class="sub">${MOBILE ? "Sent as notifications on this phone" : "Sent as notifications by the iPhone app"}</div></div>
       <button class="btn sm" onclick="editReminder()">${I("plus")}Add</button></div>
       <div class="card-b" style="padding-top:8px">${
         d.reminders.length
@@ -12954,20 +13077,18 @@
               )
               .join("")
           : '<div class="small muted">Nothing yet. Try: take vitamins, pack your bag for practice, stretch before bed.</div>'
-      }</div></div>
-    <div class="card"><div class="card-h"><div><h3>${I("bolt")} Sleep & notifications</h3><div class="sub">Bedtime comes from your wake-up time and sleep goal</div></div></div>
-      <form class="card-b form-grid" id="lifeF">${d.settings.map((f) => fieldRow(f)).join("")}
+      }
+      <form class="form-grid lifeF" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border)">${d.notify_fields.map((f) => fieldRow(f)).join("")}
         <div class="full row wrap"><button class="btn primary" type="submit">${I("check")}Save</button>
-          ${MOBILE ? `<button class="btn" type="button" id="notifOn">${I("bolt")}Allow notifications</button>` : '<span class="small muted">Notifications come from the iPhone app once it syncs these settings.</span>'}</div></form></div>
-  </div>
+          ${MOBILE ? `<button class="btn" type="button" id="notifOn">${I("bolt")}Allow notifications</button>` : '<span class="small muted">Notifications come from the iPhone app once it syncs these settings.</span>'}</div></form></div></div>
   <div class="card mt"><div class="card-h"><div><h3>Quotes</h3><div class="sub">Used for the evening nudge and the quote of the day · ${d.quotes.length} saved</div></div>
     <button class="btn sm" onclick="addQuote()">${I("plus")}Add quote</button></div>
-    <div class="card-b quotes">${d.quotes
+    <details class="card-b"${d.quotes.length <= 5 ? " open" : ""}><summary class="small muted" style="cursor:pointer">Show all ${d.quotes.length}</summary><div class="quotes">${d.quotes
       .map(
         (q) => `<div class="qrow"><span>“${esc(q.text)}” <em>${esc(q.author)}</em></span>
       <button class="icon-btn" title="Delete" data-q="${q.uid}">${I("trash")}</button></div>`,
       )
-      .join("")}</div></div>
+      .join("")}</div></details></div>
   </div>`;
         const setWake = async (t) => {
           const r = await call("set_wake", d.sleep.tomorrow, t);
@@ -12975,15 +13096,16 @@
         };
         $("#wakeOnce").onchange = (e) => e.target.value && setWake(e.target.value);
         if ($("#wakeReset")) $("#wakeReset").onclick = () => setWake("");
-        const f = $("#lifeF");
-        onSwitch(f);
-        f.onsubmit = async (e) => {
-          e.preventDefault();
-          const r = await call("save_profile", formValues(f));
-          if (!r.ok) return toast("Could not save", r.error, "bad");
-          toast("Saved", MOBILE ? "Notifications rescheduled." : "Your iPhone picks this up on its next sync.");
-          render(true);
-        };
+        $$(".lifeF").forEach((f) => {
+          onSwitch(f);
+          f.onsubmit = async (e) => {
+            e.preventDefault();
+            const r = await call("save_profile", formValues(f));
+            if (!r.ok) return toast("Could not save", r.error, "bad");
+            toast("Saved", MOBILE ? "Notifications rescheduled." : "Your iPhone picks this up on its next sync.");
+            render(true);
+          };
+        });
         if ($("#notifOn"))
           $("#notifOn").onclick = async () => {
             const r = await call("notifications_enable");
@@ -13083,14 +13205,14 @@
         c.innerHTML = `<div class="page"><form id="pf"><div class="grid g2">${d.sections
           .map(
             (s) => `<div class="card"><div class="card-h"><h3>${esc(s.title)}</h3></div>
-    <div class="card-b form-grid">${s.fields.map((f) => fieldRow(f, d.all_sports)).join("")}${s.note ? `<div class="small muted" style="grid-column:1/-1">${esc(s.note)} <a href="#" onclick="go('plan');return false">Open it</a></div>` : ""}</div></div>`,
+    <div class="card-b form-grid">${s.fields.map((f) => fieldRow(f, d.all_sports)).join("")}</div></div>`,
           )
           .join("")}
     <div class="card"><div class="card-h"><div><h3>${I("shield")} Data & backups</h3><div class="sub">Everything is stored on this ${MOBILE ? "phone" : "computer"}. Saved automatically as you go.</div></div><span class="pill ok">Last saved ${esc(saved)}</span></div>
       <div class="card-b"><div class="data-grid"><div><b>${info.counts.workouts}</b><span>workouts</span></div><div><b>${info.counts.races}</b><span>races</span></div><div><b>${info.counts.wellness}</b><span>check-ins</span></div></div>
         <div class="small muted desktop-only">Version <b>${esc(BOOT.version || "")}</b> · data file: <code>${esc(info.path)}</code></div>
         <div class="small muted desktop-only" style="margin-top:6px">${info.backups} automatic backup${info.backups === 1 ? "" : "s"} (one per launch, newest 20 kept)${info.last_backup ? ` · latest <code>${esc(info.last_backup)}</code>` : ""}</div>
-        <div class="row wrap" style="margin-top:14px"><button type="button" class="btn" onclick="openSetup()">${I("refresh")}Run setup again</button><button type="button" class="btn" id="expAll">${I("down")}Export all data</button><button type="button" class="btn" id="impAll">${I("up")}Restore from export</button><button type="button" class="btn" id="rescoreBtn">${I("refresh")}Re-score bike rides</button><button type="button" class="btn desktop-only" id="openDir">${I("folder")}Open data folder</button></div></div></div>
+        <div class="row wrap" style="margin-top:14px"><button type="button" class="btn" onclick="openSetup()">${I("refresh")}Run setup again</button><button type="button" class="btn" id="expAll">${I("down")}Export all data</button><button type="button" class="btn" id="impAll">${I("up")}Restore from export</button><button type="button" class="btn desktop-only" id="openDir">${I("folder")}Open data folder</button></div></div></div>
     <div class="card" id="skinCard"></div>
     <div class="card desktop-only" id="updateCard"></div>
     <div class="card mobile-only" id="appSrcCard"></div>
@@ -13117,12 +13239,6 @@
         MOBILE
           ? (drawPhoneSync(), drawAppSource(), drawHealth(), drawErrorLog())
           : (drawHub(), drawUpdates(), drawWatchFolder());
-        $("#rescoreBtn").onclick = async () => {
-          const r = await call("rescore_workouts");
-          if (!r.n) return toast("Nothing to change", "Every bike ride with power already matches your FTP.");
-          rescoreNote({ rescored: r.n, undo: r.undo });
-          refreshAll();
-        };
         $("#expAll").onclick = async () => {
           const r = await call("export_all");
           if (!r.cancelled) toast("Data exported", r.path);
@@ -13164,12 +13280,12 @@
       };
 
       // ------------------------------------------------------------------ injuries, illness & fatigue
-      const KIND_C = { Injury: "#c4320a", Illness: "#b54708", Fatigue: "#7a5af8", Other: "#667085" };
+      const KIND_C = { Injury: "var(--bad)", Illness: "var(--warn)", Fatigue: MC.atl, Other: "var(--muted)" };
       const sevPill = (i) =>
         `<span class="pill ${i.severity >= 4 ? "bad" : i.severity >= 3 ? "warn" : ""}">${i.severity} · ${esc(i.sev_label)}</span>`;
-      let HEALTH = null;
-      PAGES.health = async (c) => {
-        const d = (HEALTH = await call("health"));
+      let ISSUES = null;
+      PAGES.issues = async (c) => {
+        const d = (ISSUES = await call("issues"));
         const card = (i) => `<div class="card mt issue" style="--c:${KIND_C[i.kind]}"><div class="card-h"><div>
       <h3><span class="badge" style="--c:${KIND_C[i.kind]}"><i></i>${i.kind}</span>${esc(i.name)}</h3>
       <div class="sub">Day ${i.days} · since ${esc(i.since)}${i.sports.length ? " · limits " + i.sports.map(esc).join(", ") : i.kind === "Illness" || i.kind === "Fatigue" ? " · affects all training" : ""}</div></div>
@@ -13297,7 +13413,7 @@
           clearTimeout(rt);
           rt = setTimeout(async () => {
             const n = Math.max(0, Math.min(42, +$("#rampDays").value || 0));
-            const h = HEALTH || (await call("health"));
+            const h = ISSUES || (await call("issues"));
             const r = await call("what_if", {
               issues: [{ id: i.id, kind: i.kind, severity: i.severity, sports: i.sports, area: i.area, start: i.start, end: h.today, ramp_days: n }],
             });
@@ -13312,12 +13428,12 @@
           await call("resolve_issue", i.id, n);
           closeModal();
           toast("Marked resolved", n ? `Training ramps back over ${n} days.` : "Full load resumes right away.");
-          HEALTH = null;
+          ISSUES = null;
           refreshAll();
         };
       }
       async function openIssue(i = {}) {
-        const d = HEALTH || (await call("health"));
+        const d = ISSUES || (await call("issues"));
         const kind0 = i.kind || "Injury",
           sev0 = i.severity || 3;
         const m = modal(
@@ -13391,8 +13507,8 @@
           if (!r.ok) return toast("Could not save", r.error, "bad");
           closeModal();
           toast(i.id ? "Issue updated" : "Issue logged", "Your training plan has been adjusted.");
-          HEALTH = null;
-          if (PAGE !== "health") go("health");
+          ISSUES = null;
+          if (PAGE !== "issues") go("issues");
           else refreshAll();
         };
         if ($("#isDel"))
@@ -13672,7 +13788,7 @@
 
       // ------------------------------------------------------------------ Apple Health (phone)
       const healthMsg = (r) =>
-        `${r.added} workout${r.added === 1 ? "" : "s"} added${r.skipped ? `, ${r.skipped} already logged` : ""}, ${r.days} day${r.days === 1 ? "" : "s"} of sleep/HR/HRV`;
+        `${r.added} workout${r.added === 1 ? "" : "s"} added${r.skipped ? `, ${r.skipped} already logged` : ""}, ${r.days} day${r.days === 1 ? "" : "s"} of sleep/HR/HRV${r.vo2 ? `, ${r.vo2} VO2max reading${r.vo2 === 1 ? "" : "s"}` : ""}`;
       window.onHealth = (r) => {
         toast("Imported from Apple Health", healthMsg(r));
         refreshAll();
@@ -13681,7 +13797,7 @@
         const st = await call("health_state"),
           el = $("#healthCard");
         if (!el) return;
-        el.innerHTML = `<div class="card-h"><div><h3>${I("heart")} Apple Health</h3><div class="sub">Imports Apple Watch and other workouts, plus resting HR, HRV, sleep and weight for your morning check-in.</div></div></div>
+        el.innerHTML = `<div class="card-h"><div><h3>${I("heart")} Apple Health</h3><div class="sub">Imports Apple Watch and other workouts, plus resting HR, HRV, sleep, weight and VO2max for your morning check-in.</div></div></div>
     <div class="card-b">${
       st.on
         ? `<div class="row wrap"><div class="grow small muted">${st.last ? "Last import " + new Date(st.last).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "Not imported yet"}.
@@ -14097,32 +14213,40 @@
           "Picks up published changes to the screens and engine without an App Store update.",
         ],
       ];
+      // theme, style and street maps are all paint, so each applies the moment it's picked instead of on Save
       function drawSkin() {
-        const cur = skin();
+        const cur = skin(),
+          seg = (id, opts, on) =>
+            `<div class="seg split" id="${id}">${opts.map(([v, n]) => `<button type="button" class="${on === v ? "on" : ""}" data-v="${v}">${esc(n)}</button>`).join("")}</div>`,
+          head = (t, top = 12) => `<div class="small muted" style="margin:${top}px 0 6px">${t}</div>`;
         $("#skinCard").innerHTML = `<div class="card-h"><div><h3>${I("sun")} Appearance</h3>
       <div class="sub">How the app is painted. Every screen, control and number stays exactly where it is.</div></div></div>
-    <div class="card-b"><div class="seg split" id="skinSeg">
-      ${[
-        ["glass", "Glass", "Tinted panels over a colour wash"],
-        ["flat", "Flat", "The plain look from before"],
-      ]
-        .map(
-          ([v, n]) => `<button type="button" class="${cur === v ? "on" : ""}" data-skin="${v}">${esc(n)}</button>`,
-        )
-        .join("")}</div>
-      <div class="small muted" style="margin-top:10px">${
-        cur === "glass"
-          ? "Panels are translucent and pick up the wash behind them."
-          : "Solid panels, square corners, no blur &mdash; the look from before the restyle."
-      }</div></div>`;
-        $$("#skinSeg [data-skin]").forEach(
-          (b) =>
-            (b.onclick = () => {
-              store.set("skin", b.dataset.skin);
-              applySkin();
-              drawSkin();
-            }),
-        );
+    <div class="card-b">${head("Theme", 0)}${seg("themeSeg", [["system", "System"], ["light", "Light"], ["dark", "Dark"]], BOOT.theme || "system")}
+      ${head("Style")}${seg("skinSeg", [["glass", "Glass"], ["flat", "Flat"]], cur)}
+      <div class="small muted" style="margin-top:6px">${cur === "glass" ? "Tinted panels that pick up the colour wash behind them." : "Solid panels, square corners, no blur."}</div>
+      ${head("Under routes")}${seg("tileSeg", [["0", "Route only"], ["1", "Street map"]], BOOT.map_tiles ? "1" : "0")}
+      <div class="small muted" style="margin-top:6px">A street map fetches OpenStreetMap tiles, which tells them roughly where you train.</div></div>`;
+        const pick = (id, fn) =>
+          $$(`#${id} [data-v]`).forEach(
+            (b) =>
+              (b.onclick = async () => {
+                await fn(b.dataset.v);
+                drawSkin();
+              }),
+          );
+        pick("themeSeg", (v) => {
+          BOOT.theme = v;
+          applyTheme();
+          return call("set_theme", v);
+        });
+        pick("skinSeg", (v) => {
+          store.set("skin", v);
+          applySkin();
+        });
+        pick("tileSeg", (v) => {
+          BOOT.map_tiles = v === "1";
+          return call("save_profile", { map_tiles: BOOT.map_tiles });
+        });
       }
 
       async function drawAppSource() {
@@ -14464,8 +14588,7 @@
         ${tile("This week", L.week_tss + " TSS", "rolling 7 days")}
         ${tile("Monotony", L.monotony || "—", "same-ness of the week", L.monotony >= 2.2)}
         ${tile("Hard days in a row", L.hard_streak, L.hard_streak >= 2 ? "stack up fast" : "nothing stacked", L.hard_streak >= 2)}
-        ${tile("Days since a day off", L.since_rest, L.since_rest >= 8 ? "take one soon" : "healthy", L.since_rest >= 8)}
-        ${tile("Fitness", L.ctl, "42-day load")}</div>
+        ${tile("Days since a day off", L.since_rest, L.since_rest >= 8 ? "take one soon" : "healthy", L.since_rest >= 8)}</div>
         <p class="small muted" style="margin:12px 0 0">Over a load ratio of about 1.5 is the spike most injuries come out of; hard days need easy days around them to count for anything.</p></div></details>
     ${
       mix
@@ -14506,6 +14629,9 @@
       ${ladderBar(e)}</div>
     <div class="v"><b>${esc(e.time)}</b><span>${esc(e.pace || "")}</span></div></button>`;
       }
+      const mcrMental = (m) => `<button class="mrk" data-key="Run:mental" style="--c:${m.rank.colour}"><div class="bd">${tierBadge(m.rank, 44)}</div>
+    <div class="g"><b>Mental</b><span>${mcrTier(m.rank)} · ${esc(mentalSub(m))}</span>${ladderBar(m.rank)}</div>
+    <div class="v"><b>${mval(m.m)}</b></div></button>`;
       function mcrThr(t) {
         return `<button class="mrk" data-key="${t.sport}:thr" style="--c:${t.colour}"><div class="bd">${tierBadge(t, 44)}</div>
     <div class="g"><b>${esc(THR_NAME[t.sport] || t.sport)}</b><span>${mcrTier(t)} · ${t.score}${t.coggan ? " · " + esc(t.coggan) : ""}</span>
@@ -14559,8 +14685,8 @@
   ${d.by_sport.length > 1 ? `<div class="mchips" id="mrkChips">${chips.map((s) => `<button class="${s === RANK_SPORT ? "on" : ""}" data-chip="${esc(s)}">${esc(s)}</button>`).join("")}</div>` : ""}
 
   ${
-    d.thresholds.length && RANK_SPORT === "All"
-      ? `<div class="msec"><h3>Engine</h3><div class="mlist">${d.thresholds.map(mcrThr).join("")}</div>
+    (d.thresholds.length || d.mental) && RANK_SPORT === "All"
+      ? `<div class="msec"><h3>Engine</h3><div class="mlist">${d.thresholds.map(mcrThr).join("")}${d.mental ? mcrMental(d.mental) : ""}</div>
     <p class="small muted mcr-note">Your bike rank is the better of FTP and your best 20, 40, 100 or 160 km ride or race. Hills and drafting move those times, so read them as a guide.</p></div>`
       : ""
   }
@@ -14644,12 +14770,11 @@
       MPAGES.nutrition = async (c) => {
         const d = await call("nutrition", NDATE || BOOT.today);
         NDATE = d.date;
-        const MC = { Carbs: "#ff9f0a", Protein: "#5b5bff", Fat: "#00b8a9" };
         const mk = d.macros.reduce((a, m) => a + m.kcal, 0) || 1;
         const spend = [
-          ["Basal", d.bmr, "#64748b"],
-          ["Daily life", d.life, "#94a3b8"],
-          ["Training", d.train, "#f97316"],
+          ["Basal", d.bmr, MC.basal],
+          ["Daily life", d.life, MC.life],
+          ["Training", d.train, MC.train],
         ].filter((x) => x[1] > 0);
         const heat = d.heat && d.heat.extra;
         c.innerHTML = `<div class="page">
@@ -14705,7 +14830,7 @@
     <div class="row" style="justify-content:space-between;align-items:baseline"><span class="small muted">Burned today</span><b>${d.tdee.toLocaleString()} kcal</b></div>
     <div class="splitbar" style="height:14px;margin-top:9px">${spend.map(([n, v, cl]) => `<div style="--c:${cl};flex:${v}" title="${n}: ${v} kcal"></div>`).join("")}</div>
     <div class="legend" style="margin-top:9px">${spend.map(([n, v, cl]) => `<span><i style="--c:${cl}"></i>${n} · ${v}</span>`).join("")}</div>
-    <div class="small muted" style="margin-top:9px">${esc(d.goal)} · activity ${esc(d.activity)} · <a href="#" onclick="go('profile');return false">Settings</a></div></div></div></div>
+    <div class="small muted" style="margin-top:9px">${esc(d.goal)} · activity ${esc(d.activity)}</div></div></div></div>
 
   <div class="msec"><h3>More</h3>
     ${mpFold(
@@ -14732,7 +14857,7 @@
       <div class="small muted" style="margin-top:10px">${esc(d.caffeine.session.basis)}</div>`
           : `<div class="small muted" style="margin-top:10px">No session today long enough (45 min+) to need a caffeine strategy.</div>`
       }
-      <div class="small muted" style="margin-top:10px">Training input, not medical advice. Habitual intake and sensitivity are set in <a href="#" onclick="go('profile');return false">Settings</a>.</div>`,
+      <div class="small muted" style="margin-top:10px">Training input, not medical advice. Habitual intake and sensitivity are under Your settings.</div>`,
     )}
     ${mpFold(
       "principles",
@@ -14740,9 +14865,11 @@
       "General guidance for healthy adults. Not medical advice.",
       `<div class="mn-principles">${d.principles.map(([t, b]) => `<div><b>${esc(t)}</b><span>${esc(b)}</span></div>`).join("")}</div>`,
     )}
+    ${mpFold("nutset", "Your settings", "Goal, gut training, sweat and caffeine", nutForm(d, "mpgrid"))}
   </div></div>`;
         mpWireFolds();
         nutWire(d);
+        wireSettings("#nutF", "Nutrition settings saved", "Targets and fuelling follow them now.");
         const shift = (n) => {
           const x = new Date(NDATE + "T00:00");
           x.setDate(x.getDate() + n);
@@ -14815,7 +14942,14 @@
       <div class="bar" style="margin-top:6px;height:8px"><i style="width:${sleepPct}%;background:${sleepC}"></i></div>
       <div class="small muted" style="margin-top:6px">${d.sleep.avg >= d.sleep.goal ? "On target. Sleep is when training turns into fitness." : `About ${(d.sleep.goal - d.sleep.avg).toFixed(1)} h a night short of your goal.`}</div>`
         : '<div class="small muted" style="margin-top:12px">Log sleep in the morning check-in, or connect Apple Health, to track it against your goal.</div>'
-    }</div></div></div>
+    }</div></div>
+    ${mpFold(
+      "lifesleep",
+      "Your usual night",
+      "Wake-up times, school or work days, the goal",
+      `<form class="form-grid lifeF" style="margin-top:12px">${d.sleep_fields.map((f) => fieldRow(f)).join("")}
+        <div class="full mn-actions"><button class="btn primary" type="submit">${I("check")}Save</button></div></form>`,
+    )}</div>
 
   <div class="msec"><h3>Reminders<a href="#" id="rAdd">+ Add</a></h3>
     ${
@@ -14827,17 +14961,17 @@
             )
             .join("")}</div>`
         : '<div class="mcard"><div class="p small muted">Nothing yet. Try: take vitamins, pack your bag for practice, stretch before bed.</div></div>'
-    }</div>
-
-  <div class="msec"><h3>More</h3>
+    }
     ${mpFold(
       "lifeset",
-      "Sleep & notifications",
-      "Bedtime comes from your wake-up time and sleep goal",
-      `<form class="form-grid" id="lifeF" style="margin-top:12px">${d.settings.map((f) => fieldRow(f)).join("")}
+      "Check-in, nudge and briefing",
+      "The reminders the app sends on its own",
+      `<form class="form-grid lifeF" style="margin-top:12px">${d.notify_fields.map((f) => fieldRow(f)).join("")}
         <div class="full mn-actions"><button class="btn primary" type="submit">${I("check")}Save</button>
           <button class="btn" type="button" id="notifOn">${I("bolt")}Allow notifications</button></div></form>`,
-    )}
+    )}</div>
+
+  <div class="msec"><h3>More</h3>
     ${mpFold(
       "quotes",
       "Quotes",
@@ -14876,15 +15010,16 @@
         };
         $("#wakeOnce").onchange = (e) => e.target.value && setWake(e.target.value);
         if ($("#wakeReset")) $("#wakeReset").onclick = () => setWake("");
-        const f = $("#lifeF");
-        onSwitch(f);
-        f.onsubmit = async (e) => {
-          e.preventDefault();
-          const r = await call("save_profile", formValues(f));
-          if (!r.ok) return toast("Could not save", r.error, "bad");
-          toast("Saved", "Notifications rescheduled.");
-          render(true);
-        };
+        $$(".lifeF").forEach((f) => {
+          onSwitch(f);
+          f.onsubmit = async (e) => {
+            e.preventDefault();
+            const r = await call("save_profile", formValues(f));
+            if (!r.ok) return toast("Could not save", r.error, "bad");
+            toast("Saved", "Notifications rescheduled.");
+            render(true);
+          };
+        });
         $("#notifOn").onclick = async () => {
           const r = await call("notifications_enable");
           r.ok
@@ -14921,7 +15056,8 @@
           $(`#wl input[name=${name}]`).value = v || "";
           $$(`[data-rate=${name}] button`).forEach((b) => b.classList.toggle("on", +b.dataset.n === +v));
         };
-        const hasCharts = d.charts.labels.length > 1;
+        const hasCharts = d.charts.labels.length > 1,
+          vo2 = d.charts.vo2max.some((v) => v != null);
         c.innerHTML = `<div class="page">
   <div class="mday"><b>${esc(when)}</b><span>${t ? "Checked in" : "Not checked in"}</span></div>
 
@@ -14976,12 +15112,13 @@
       "Resting HR & HRV",
       "Against your baseline",
       `${legend([
-        ["RHR", "var(--bad)"],
-        ["HRV", "var(--ok)"],
+        ["RHR", MC.rhr],
+        ["HRV", MC.hrv],
       ])}<div id="cH"></div>`,
       "wl-h",
     )}
-    ${mfold("Sleep", "Hours per night", '<div id="cS"></div>', "wl-s")}</div>`
+    ${mfold("Sleep", "Hours per night", '<div id="cS"></div>', "wl-s")}
+    ${vo2 ? mfold("VO2max", "From your watch", '<div id="cV"></div>', "wl-v") : ""}</div>`
       : ""
   }
 
@@ -14990,6 +15127,7 @@
     <div class="mcard">${
       d.rows.length
         ? d.rows
+            .slice(0, WL_SHOW)
             .map(
               (r) => `<div class="mw-row" data-d="${r.date}"><div class="g"><b>${esc(r.nice)}</b>
       <span class="small muted">${[r.weight && `${r.weight} ${d.weight_unit}`, r.sleep && `${r.sleep} h sleep`, r.rhr && `RHR ${r.rhr}`, r.hrv && `HRV ${r.hrv}`].filter(Boolean).join(" · ") || "No numbers"}</span>
@@ -15005,7 +15143,7 @@
       ${r.notes ? `<span class="small faint">${esc(r.notes)}</span>` : ""}</div>
       <button class="icon-btn" data-del="${r.date}" aria-label="Delete check-in">${I("trash")}</button></div>`,
             )
-            .join("")
+            .join("") + wlMore(d)
         : `<div class="empty">${I("heart")}<b>No check-ins yet</b>Log how you woke up to unlock readiness scores and trends.</div>`
     }</div></div>
   </div>`;
@@ -15055,7 +15193,7 @@
               lineChart($("#cW"), {
                 labels: L,
                 height: 190,
-                series: [{ name: "Weight", color: "#4f46e5", data: d.charts.weight, area: true }],
+                series: [{ name: "Weight", color: MC.weight, data: d.charts.weight, area: true }],
                 tipfmt: (v) => v + " " + d.weight_unit,
               }),
             "wl-h": () =>
@@ -15063,17 +15201,24 @@
                 labels: L,
                 height: 190,
                 series: [
-                  { name: "RHR", color: "#dc2626", data: d.charts.rhr },
-                  { name: "HRV", color: "#16a34a", data: d.charts.hrv },
+                  { name: "RHR", color: MC.rhr, data: d.charts.rhr },
+                  { name: "HRV", color: MC.hrv, data: d.charts.hrv },
                 ],
               }),
             "wl-s": () =>
               lineChart($("#cS"), {
                 labels: L,
                 height: 190,
-                series: [{ name: "Sleep", color: "#8b5cf6", data: d.charts.sleep, area: true }],
+                series: [{ name: "Sleep", color: MC.sleep, data: d.charts.sleep, area: true }],
                 yfmt: (v, dec) => +v.toFixed(dec) + "h",
                 tipfmt: (v) => v + " h",
+              }),
+            "wl-v": () =>
+              lineChart($("#cV"), {
+                labels: L,
+                height: 190,
+                series: [{ name: "VO2max", color: MC.vo2, data: d.charts.vo2max }],
+                tipfmt: (v) => v + " ml/kg/min",
               }),
           };
           $$("#content .mfold").forEach((f) => {
@@ -15091,9 +15236,9 @@
         }
       };
 
-      // ---- health: what is limiting you now and what to do about it first; the paperwork folded away
-      MPAGES.health = async (c) => {
-        const d = (HEALTH = await call("health"));
+      // ---- injuries & illness: what is limiting you now and what to do about it first; the paperwork folded away
+      MPAGES.issues = async (c) => {
+        const d = (ISSUES = await call("issues"));
         const all = [...d.active, ...d.past],
           byId = (id) => all.find((x) => x.id === +id);
         const issue = (i) => `<div class="mh-issue" style="--c:${KIND_C[i.kind]}">
@@ -15225,7 +15370,8 @@
       <div class="body mzbody">${zrows(g)}</div></details>`,
       )
       .join("")}
-    <button class="mnext" onclick="go('profile')" style="margin-top:10px">${I("edit")}<span class="g"><b>Zones follow your settings</b><span>Pick the heart-rate model in Profile &amp; settings</span></span>${I("right")}</button></div>
+    <details class="mfold mzfold" data-zf="t"><summary><span class="grow">Your thresholds<small>What every zone is drawn from, and the heart-rate model</small></span>${I("right", "i chev")}</summary>
+      <div class="body">${thresholdForm(d, "mpgrid")}</div></details></div>
   <div class="msec"><h3>Field tests</h3>
     ${tests
       .map(
@@ -15239,7 +15385,7 @@
         ]) => `<details class="mfold mzfold" style="--c:${cl}"><summary><span class="grow"><i class="dot" style="--c:${cl};margin-right:6px"></i>${esc(title)}<small>${esc(sub)}</small></span>${I("right", "i chev")}</summary>
       <div class="body mzbody"><p class="proto">${esc(proto)}</p>
         <div class="mzfields">${fields.map(([l, u, typ]) => `<label class="field"><span>${esc(l)}</span><div class="adorn"><input data-t="${k}" type="${typ}" step="any" inputmode="${typ === "text" ? "text" : "decimal"}" placeholder="${typ === "text" ? esc(u) : ""}"><em>${typ === "text" ? "" : esc(u)}</em></div></label>`).join("")}</div>
-        <button class="btn primary mwide" data-apply="${k}">Apply to profile</button></div></details>`,
+        <button class="btn primary mwide" data-apply="${k}">Use this result</button></div></details>`,
       )
       .join("")}</div>
   </div>`;
@@ -15248,6 +15394,7 @@
           f.open = store.get(id, f.dataset.zf === "0");
           f.addEventListener("toggle", () => store.set(id, f.open));
         });
+        wireThresholds();
         wireTests();
       };
 
@@ -15255,7 +15402,7 @@
       MPAGES.live = async (c) => {
         wireLiveOnce();
         if (!window.LiveWorkout) {
-          c.innerHTML = `<div class="page"><div class="empty">${I("bolt")}<b>Live tracking needs the app</b>Open Endurance Coach on your phone to record a run or ride with GPS splits and pace alerts. On race day, the Watch app does this without your phone at all.</div></div>`;
+          c.innerHTML = `<div class="page">${liveModeSeg()}<div class="empty">${I("bolt")}<b>Live tracking needs the app</b>Open Endurance Coach on your phone to record a run or ride with GPS splits and pace alerts.</div></div>`;
           return;
         }
         if (LIVE.state === "active") {
@@ -15318,7 +15465,7 @@
         const opts = GPS_SPORTS.filter((s) => BOOT.sports.includes(s));
         const sport = opts.includes(LIVE.sport) ? LIVE.sport : opts[0] || "Run";
         const defPace = BOOT.run_thr_pace * (BOOT.dist_unit === "mi" ? 1.609344 : 1);
-        c.innerHTML = `<div class="page mlive">
+        c.innerHTML = `<div class="page mlive">${liveModeSeg()}
     <div class="mday"><b>Start a workout</b><span>GPS distance, pace, auto splits</span></div>
     <div class="mlv-sports" id="liveSport">${(opts.length ? opts : GPS_SPORTS).map((s) => `<label style="--c:${col(s)}"><input type="radio" name="liveSport" value="${s}" ${s === sport ? "checked" : ""}><span><i class="dot" style="--c:${col(s)}"></i>${s}</span></label>`).join("")}</div>
     <div class="mcard" id="liveTargetWrap" style="margin-top:12px;${PACE_SPORTS.includes(sport) ? "" : "display:none"}"><div class="p">
@@ -15361,27 +15508,35 @@
 
       // ---- Start workout: one page for both ways to train. Free is the GPS screen above; Intervals lays a structure
       // (reps, rests, warm-up, cool-down) over the clock, with GPS distance on top when this device has it.
-      const liveMode = () => store.get("liveMode", window.LiveWorkout ? "free" : "intervals");
+      // without GPS (the desktop) there is no free workout to record: the page is the interval timer
+      const liveMode = () => (window.LiveWorkout ? store.get("liveMode", "free") : "intervals");
+      // the switch at the top of both setup screens
+      const liveModeSeg = () =>
+        !window.LiveWorkout
+          ? ""
+          : `<div class="seg" id="liveMode" style="max-width:420px;margin:0 auto 12px">${[
+          ["free", "bolt", "Free workout"],
+          ["intervals", "clock", "Intervals"],
+        ]
+          .map(
+            ([v, ic, n]) =>
+              `<label><input type="radio" name="liveMode" value="${v}" ${v === liveMode() ? "checked" : ""}><span>${I(ic)}${n}</span></label>`,
+          )
+          .join("")}</div>`;
+      // Start on a planned interval session: the timer is set up with that session's reps, rests, warm-up and cool-down
+      function startSession(timer) {
+        if (timer) {
+          IV.cfg = { ...IV_DEFAULT, ...timer, voice: IV.cfg.voice, gps: IV.cfg.gps };
+          IV.state = "setup";
+          store.set("liveMode", "intervals");
+        }
+        go("live");
+      }
       function wrapLive(gps) {
         return async (c) => {
           if (IV.state !== "setup") return ivView(c);
           if (LIVE.state === "active") return gps(c);
-          const mode = liveMode();
-          await (mode === "intervals" ? ivView(c) : gps(c));
-          const pg = c.querySelector(".page");
-          if (!pg) return;
-          pg.insertAdjacentHTML(
-            "afterbegin",
-            `<div class="seg" id="liveMode" style="max-width:420px;margin:0 auto 12px">${[
-              ["free", "bolt", "Free workout"],
-              ["intervals", "clock", "Intervals"],
-            ]
-              .map(
-                ([v, ic, n]) =>
-                  `<label><input type="radio" name="liveMode" value="${v}" ${v === mode ? "checked" : ""}><span>${I(ic)}${n}</span></label>`,
-              )
-              .join("")}</div>`,
-          );
+          await (liveMode() === "intervals" ? ivView(c) : gps(c));
           $$("#liveMode input").forEach(
             (r) =>
               (r.onchange = () => {
@@ -15394,74 +15549,6 @@
       PAGES.live = wrapLive(PAGES.live);
       MPAGES.live = wrapLive(MPAGES.live);
 
-      // ---- the mental factor (M = race VDOT minus watch VO2max) on Ranks, the dashboard, the coach and each run race.
-      // One read (`mental`) feeds every place; each page is wrapped like Live so the card lands after the page draws.
-      function mentalTrend(races) {
-        if (races.length < 2) return "";
-        const W = 260, H = 64, lo = Math.min(-10, ...races.map((r) => r.m)), hi = Math.max(2, ...races.map((r) => r.m)),
-          y = (v) => 6 + ((hi - v) / (hi - lo)) * (H - 12), bw = Math.min(26, (W - 8) / races.length - 4);
-        const bars = races
-          .map((r, i) => {
-            const x = 4 + i * ((W - 8) / races.length), top = Math.min(y(0), y(r.m)), h = Math.max(2, Math.abs(y(r.m) - y(0)));
-            return `<rect x="${x.toFixed(1)}" y="${top.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="3" style="fill:var(--brand)"><title>${esc(r.name)} · ${esc(r.date)} · ${esc(r.time)} · M ${r.m > 0 ? "+" : ""}${r.m}</title></rect>`;
-          })
-          .join("");
-        return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" preserveAspectRatio="xMinYMid meet" role="img" aria-label="Mental factor per race"><line x1="0" x2="${W}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}" style="stroke:var(--border)"/>${bars}</svg>
-          <div class="small muted">Each bar is one race, oldest first. Above the line you raced beyond your watch's VO2max.</div>`;
-      }
-      function mentalBody(d, kind) {
-        const m = d.profile,
-          sg = (v) => `${v > 0 ? "+" : v < 0 ? "−" : "±"}${Math.abs(v).toFixed(1)}`;
-        if (kind === "race")
-          return d.plan
-            ? `${d.engine ? `<div class="rd-verdict">Your engine alone says <b>${esc(d.engine.time)}</b>${d.engine.gap_s > 0 ? ` · your usual racing gap costs about <b>${esc(d.engine.gap)}</b>` : ""}</div>` : ""}
-          <ul class="clean small">${d.plan.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`
-            : "";
-        if (!m)
-          return kind === "ranks"
-            ? `<div class="small muted">Add your watch VO2max in Profile, or import your Apple Health export, and race a standard distance: your mental rank compares what you race with what your engine can do.</div>`
-            : "";
-        const r = m.rank,
-          toNext = r.next ? `${r.next} at M ${sg((r.next_at - 68) / 3.6)}` : "top of the ladder",
-          trend = m.trend == null ? "" : m.trend > 0.3 ? `improving (${sg(m.trend)})` : m.trend < -0.3 ? `slipping (${sg(m.trend)})` : "holding steady",
-          habit = m.habits[0] ? `<div class="rd-advice">${esc(m.habits[0].text)}</div>` : "";
-        const head = `<div class="row" style="gap:12px;align-items:center">${tierBadge(r, kind === "ranks" ? 56 : 44)}<div class="grow">
-          <b>${esc(r.tier)}${r.div ? " " + r.div : ""}</b> <span class="muted">· M ${sg(m.m)}${trend ? ` · ${trend}` : ""}</span>
-          <div class="small muted">Race VDOT vs watch VO2max ${m.engine}, last ${m.n} race${m.n === 1 ? "" : "s"} · ${esc(toNext)}</div></div></div>`;
-        const worth = m.worth_5k > 0 ? `<div class="small" style="margin-top:8px">Racing to your engine is worth <b>${Math.round(m.worth_5k)} s</b> over 5k: ${esc(m.now_5k)} → ${esc(m.can_5k)}.</div>` : "";
-        if (kind === "ranks") return head + worth + `<div style="margin-top:10px">${mentalTrend(m.races)}</div>` + m.habits.map((h) => `<div class="rd-advice">${esc(h.text)}</div>`).join("");
-        if (kind === "coach")
-          return m.limiter === "mind"
-            ? `<div class="small" style="margin-bottom:10px">You race at VDOT ${(m.engine + m.m).toFixed(1)} on an engine of ${m.engine}. More fitness won't show until you race closer to it, so the cheapest seconds are in how you race.</div>${head}${worth}${habit}`
-            : "";
-        return head + worth + habit;
-      }
-      async function mountMental(c, kind, rid) {
-        if (kind === "race" && rid == null) return;
-        const d = await call("mental", kind === "race" ? rid : null).catch(() => null);
-        const page = c.querySelector(".page");
-        if (!d || !page || c.querySelector(".mental-card")) return;
-        const body = mentalBody(d, kind);
-        if (!body) return;
-        const title = { ranks: "Mental", dashboard: "Mental factor", coach: "Your racing is the limiter", race: "Mental race plan" }[kind],
-          sub = { ranks: "How close you race to what your engine can do", dashboard: "Race VDOT vs your watch's VO2max", coach: "From your mental factor", race: "From how your past races went" }[kind];
-        const html = window.EC_MOBILE
-          ? `<div class="msec mental-card"><h3>${esc(title)}</h3><div class="mcard"><div class="p">${body}</div></div></div>`
-          : `<div class="card mt mental-card"><div class="card-h"><div><h3>${esc(title)}</h3><div class="sub">${esc(sub)}</div></div>${kind === "dashboard" || kind === "coach" ? `<button class="btn sm" onclick="go('ranks')">${I("medal")}Ranks</button>` : ""}</div><div class="card-b">${body}</div></div>`;
-        let after = page.querySelector(".rk-hero, .mrk-hero, .card.hero, .mhero") || page.querySelector(".card, .msec");
-        while (after && after.parentElement !== page) after = after.parentElement; // a tile in a grid: go after the grid
-        after ? after.insertAdjacentHTML("afterend", html) : page.insertAdjacentHTML("beforeend", html);
-      }
-      for (const pages of [PAGES, MPAGES])
-        for (const kind of ["ranks", "dashboard", "coach", "races"]) {
-          const draw = pages[kind];
-          if (!draw) continue;
-          pages[kind] = async (c) => {
-            const out = await draw(c);
-            mountMental(c, kind === "races" ? "race" : kind, kind === "races" ? RACEVIEW : undefined);
-            return out;
-          };
-        }
 
       // ---- phone: profile & settings. Each settings group is a fold (first one open) so the page opens as a short
       // list of headings, not 40 fields; the save bar, dirty tracking and sync/data cards behave as on desktop.
@@ -15485,13 +15572,14 @@
           s,
           i,
         ) => `<details class="mfold mpfold" data-pf="${i}"><summary><span class="grow">${esc(s.title)}<small>${s.fields.length} setting${s.fields.length === 1 ? "" : "s"}</small></span>${I("right", "i chev")}</summary>
-      <div class="body"><div class="form-grid mpgrid">${s.fields.map((f) => fieldRow(f, d.all_sports)).join("")}${s.note ? `<div class="small muted" style="grid-column:1/-1">${esc(s.note)} <a href="#" onclick="go('plan');return false">Open it</a></div>` : ""}</div></div></details>`,
+      <div class="body"><div class="form-grid mpgrid">${s.fields.map((f) => fieldRow(f, d.all_sports)).join("")}</div></div></details>`,
       )
       .join("")}</div>
+    <div class="msec"><div class="card" id="skinCard"></div></div>
     <div class="msec"><h3>Data &amp; sync</h3>
       <div class="mcard"><div class="p"><div class="data-grid"><div><b>${info.counts.workouts}</b><span>workouts</span></div><div><b>${info.counts.races}</b><span>races</span></div><div><b>${info.counts.wellness}</b><span>check-ins</span></div></div>
         <div class="small muted" style="margin-top:8px">${I("shield")} Stored on this phone, saved automatically as you go.</div>
-        <div class="mpbtns"><button type="button" class="btn" onclick="openSetup()">${I("refresh")}Run setup again</button><button type="button" class="btn" id="expAll">${I("down")}Export all data</button><button type="button" class="btn" id="impAll">${I("up")}Restore from export</button><button type="button" class="btn" id="rescoreBtn">${I("refresh")}Re-score bike rides</button></div></div></div>
+        <div class="mpbtns"><button type="button" class="btn" onclick="openSetup()">${I("refresh")}Run setup again</button><button type="button" class="btn" id="expAll">${I("down")}Export all data</button><button type="button" class="btn" id="impAll">${I("up")}Restore from export</button></div></div></div>
       <div class="card" id="syncCard" style="margin-top:10px"></div>
       <div class="card" id="appSrcCard" style="margin-top:10px"></div>
       <div class="card" id="healthCard" style="margin-top:10px"></div>
@@ -15512,16 +15600,11 @@
             e.target.closest(".switch").querySelector("span").textContent = e.target.checked ? "On" : "Off";
         };
         $("#pfReset").onclick = () => render(true);
+        drawSkin();
         drawPhoneSync();
         drawAppSource();
         drawHealth();
         drawGear();
-        $("#rescoreBtn").onclick = async () => {
-          const r = await call("rescore_workouts");
-          if (!r.n) return toast("Nothing to change", "Every bike ride with power already matches your FTP.");
-          rescoreNote({ rescored: r.n, undo: r.undo });
-          refreshAll();
-        };
         $("#expAll").onclick = async () => {
           const r = await call("export_all");
           if (!r.cancelled) toast("Data exported", r.path);
