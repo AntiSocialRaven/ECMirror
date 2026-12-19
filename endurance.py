@@ -1747,7 +1747,7 @@ def air_density(alt_m=0.0, temp_c=15.0, dew_c=None):
     return (pres - pv) / (287.058 * t) + pv / (461.495 * t)
 
 
-def ride_power(p, w):
+def ride_power(p, w, shape=False):
     """Estimated average power for an outdoor ride with no power meter, or None.
 
     Forward physics on every stretch of the stored GPS track: rolling resistance, gravity on the grade,
@@ -1758,10 +1758,11 @@ def ride_power(p, w):
     the mean of (v + w cos phi)^2 over all headings is v^2 + w^2/2, which is what a loop ridden in every
     direction pays. Without a track, it falls back to steady speed on the flat, which misses the climbing.
     With one, every track point also gets its stretch's power in "w", the slot a power meter fills, returned
-    as `track` so peaks and the power curve read it like any other ride.
+    as `track` so peaks and the power curve read it like any other ride. `shape` estimates a ride that has a
+    metered average anyway, for the stream it is missing.
     """
     dur, dist = w["dur_s"] or 0, w["dist_km"] or 0
-    if w["sport"] != "Bike" or w["indoor"] or (w["avg_w"] and not w["est_w"]) or dur <= 0 or dist <= 0:
+    if w["sport"] != "Bike" or w["indoor"] or (w["avg_w"] and not w["est_w"] and not shape) or dur <= 0 or dist <= 0:
         return None
     mass, cda, crr, eff = p["weight_kg"] + p["bike_kg"], p["cda"], p["crr"], 0.976
     wind = (w["wx_wind"] or 0) / 3.6 * WIND_AT_RIDER
@@ -2850,6 +2851,18 @@ def _best_window(splits, km):
 BEST_EFFORT_BIKE_S = [(s, lbl) for s, lbl, _ in POWER_EVENTS] + [(7200, "2 hr")]
 
 
+def ride_bests(w):
+    """{secs: W} a ride proves it can hold, for each BEST_EFFORT_BIKE_S span: its power stream's peak, or its
+    own average for any span up to its length (some stretch of it averaged at least that), whichever is more."""
+    peaks = track_peaks(w["track"])[0] if "track" in w.keys() and w["track"] else {}
+    out = {}
+    for s, _ in BEST_EFFORT_BIKE_S:
+        v = max(peaks.get(s) or 0, (w["avg_w"] or 0) if (w["dur_s"] or 0) >= s else 0)
+        if v:
+            out[s] = round(v)
+    return out
+
+
 def best_efforts_curve(rows, sport, highlight_id=None):
     """All-time best per ladder point for `sport`, plus - where highlight_id names a qualifying workout - that
     same session's own value at each point it reaches, so one recent effort can be read against its history."""
@@ -2859,11 +2872,7 @@ def best_efforts_curve(rows, sport, highlight_id=None):
         for w in rows:
             if SPORT_FAMILY.get(w["sport"], w["sport"]) != "Bike" or not w["avg_w"] or not w["dur_s"]:
                 continue
-            peaks = track_peaks(w["track"])[0] if "track" in w.keys() and w["track"] else {}
-            for s, _ in BEST_EFFORT_BIKE_S:
-                v = max(peaks.get(s) or 0, w["avg_w"] if w["dur_s"] >= s else 0)
-                if not v:
-                    continue
+            for s, v in ride_bests(w).items():
                 if bests[s] is None or v > bests[s][0]:
                     bests[s] = (v, w["date"])
                 if highlight_id and w["id"] == highlight_id:
@@ -3235,12 +3244,13 @@ def log_estimate(rows, sport, km):
 
 def power_ranks(rows, p):
     """Peak power for each ranked POWER_EVENTS duration, from every ride's power stream (a meter's, or the GPS
-    estimate's), graded as W/kg the way FTP is. Weight is today's: the log keeps no weight per ride."""
+    estimate's) or its average (ride_bests), graded as W/kg the way FTP is. Weight is today's: the log keeps no
+    weight per ride."""
     hits, kg, af = {}, p.get("weight_kg") or 0, age_factor(p.get("age", 30))
     skip = set(p.get("pr_skip") or [])
     for w in rows:
-        if SPORT_FAMILY.get(w["sport"], w["sport"]) == "Bike" and "track" in w.keys() and w["track"]:
-            for secs, watts in track_peaks(w["track"])[0].items():
+        if SPORT_FAMILY.get(w["sport"], w["sport"]) == "Bike":
+            for secs, watts in ride_bests(w).items():
                 if f"Bike:p{secs}@w{w['id']}" not in skip:
                     hits.setdefault(secs, []).append((watts, w["date"], w["id"], w["est_w"] is not None))
     out = []
@@ -8011,6 +8021,8 @@ class Api:
             pace=pace,
             elev=elev,
             dist_unit=unit("dist"),
+            power=[p.get("w") for p in track] if any(p.get("w") is not None for p in track) else None,
+            power_est=w["est_w"] is not None,
             pace_label="Speed" if sport == "Bike" else "Pace",
             pace_unit=unit("dist") + "/h" if sport == "Bike" else "/" + unit("dist"),
             pace_cap=cap,
@@ -8091,6 +8103,15 @@ class Api:
         marks avg_w as an estimate, so real power arriving later (an edit, a FIT import) replaces it and a
         changed CdA, weight or forecast re-estimates it. Re-run after anything its inputs depend on."""
         for r in self._db.execute("SELECT * FROM workouts WHERE sport='Bike' OR est_w IS NOT NULL").fetchall():
+            if r["avg_w"] and r["est_w"] is None:  # a meter's average with no stream: the estimate gives it a shape
+                t = workout_track(r)
+                e = t and not any(q.get("w") is not None for q in t) and ride_power(P, r, shape=True)
+                if e and e["track"]:
+                    k = r["avg_w"] / e["watts"]
+                    for q in e["track"]:
+                        q["w"] = round(q["w"] * k) if q.get("w") is not None else None
+                    self._db.execute("UPDATE workouts SET track=? WHERE id=?", (json.dumps(e["track"]), r["id"]))
+                continue
             e = ride_power(P, r)
             if not e and r["est_w"] is None:
                 continue

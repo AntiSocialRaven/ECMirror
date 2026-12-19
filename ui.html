@@ -9690,7 +9690,7 @@
       ${w.notes ? `<p class="small" style="margin:12px 0 0;color:var(--text2);line-height:1.55">${esc(w.notes)}</p>` : ""}
       <div id="wdRace"></div>
       <div id="wdRoute" style="margin-top:14px"></div>
-      <div id="wdPace" style="margin-top:14px"></div><div id="wdElev"></div><div id="wdDec"></div>
+      <div id="wdPace" style="margin-top:14px"></div><div id="wdPow"></div><div id="wdElev"></div><div id="wdDec"></div>
       ${
         w.splits && w.splits.length
           ? `<div class="small muted" style="margin:16px 0 6px;font-weight:600;text-transform:uppercase;letter-spacing:.06em">Splits</div>
@@ -9728,6 +9728,18 @@
           yfmt: (v) => (w.sport === "Bike" ? v.toFixed(0) : fmtPace(v)),
           tipfmt: (v) => (w.sport === "Bike" ? `${v.toFixed(1)} ${d.pace_unit}` : `${d.pace_cap && v >= d.pace_cap ? ">" : ""}${fmtPace(v)}${d.pace_unit}`),
         });
+        if (d.power)
+          lineChart($("#wdPow"), {
+            labels: d.labels,
+            series: [{ name: d.power_est ? "Power (estimated)" : "Power", color: "var(--warn)", data: d.power, area: true }],
+            height: 140,
+            zero: true,
+            group: "wd",
+            onMove: dot,
+            xfmt: (v) => `${v} ${d.dist_unit}`,
+            yfmt: (v) => v.toFixed(0),
+            tipfmt: (v) => `${d.power_est ? "~" : ""}${v.toFixed(0)} W`,
+          });
         if (d.elev)
           lineChart($("#wdElev"), {
             labels: d.labels,
