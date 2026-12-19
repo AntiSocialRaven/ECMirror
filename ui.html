@@ -9264,7 +9264,7 @@
           w,
         ) => `<tr data-id="${w.id}">${selectable ? `<td onclick="event.stopPropagation()"><input type="checkbox" class="sel" value="${w.id}"></td>` : ""}
       <td><b style="font-weight:600">${esc(w.nice)}</b></td><td>${badge(w.sport)}</td><td>${w.dur}</td><td>${esc(w.dist) || dash}</td><td>${esc(w.pace) || dash}${w.adj ? `<div class="small muted" title="Worth this pace in cool weather">≈${esc(w.adj)} cool</div>` : ""}</td>${wx ? `<td class="muted">${esc(w.cond) || dash}</td>` : ""}
-      <td class="num">${w.hr || dash}</td><td class="num">${w.w || dash}</td><td class="num">${w.rpe || dash}</td>
+      <td class="num">${w.hr || dash}</td><td class="num">${w.w || (w.est_w ? "~" + w.est_w : dash)}</td><td class="num">${w.rpe || dash}</td>
       <td class="num"><b>${w.tss}</b></td><td class="num">${w.kcal}</td>${notes ? `<td class="notes" title="${esc(w.notes)}">${esc(w.notes)}</td>` : ""}</tr>`,
       )
       .join("")}</tbody></table></div>`;
@@ -9657,8 +9657,9 @@
           gear = (LOG.gear || []).find((g) => g.id === w.edit.gear_id);
         modal(
           `<div class="modal-h"><div class="row">${badge(w.sport)}<div><h3>${esc(w.nice)}</h3><div class="small muted">${esc(w.cond || "")}</div></div></div><button class="icon-btn" data-close>${I("x")}</button></div>
-    <div class="modal-b"><div class="milegrid">${stat("Duration", w.dur)}${stat("Distance", w.dist)}${stat("Pace / speed", w.pace)}${stat("Avg HR", w.hr && w.hr + " bpm")}${stat("Power", w.w && w.w + " W")}${stat("Training load", w.tss && w.tss + " TSS")}${stat("Energy", w.kcal && w.kcal + " kcal")}${stat("Effort", w.rpe && w.rpe + " / 10")}${stat("Gear", gear && gear.name)}</div>
+    <div class="modal-b"><div class="milegrid">${stat("Duration", w.dur)}${stat("Distance", w.dist)}${stat("Pace / speed", w.pace)}${stat("Avg HR", w.hr && w.hr + " bpm")}${stat("Power", w.w ? w.w + " W" : w.est_w && "~" + w.est_w + " W est.")}${stat("Training load", w.tss && w.tss + " TSS")}${stat("Energy", w.kcal && w.kcal + " kcal")}${stat("Effort", w.rpe && w.rpe + " / 10")}${stat("Gear", gear && gear.name)}</div>
       ${(LOG.gear || []).some((g) => g.sports.includes(w.sport)) ? `<label class="field" style="margin-top:12px;max-width:260px"><span>Gear</span><select id="wdGear"><option value="">None</option>${(LOG.gear || []).filter((g) => g.sports.includes(w.sport)).map((g) => `<option value="${g.id}" ${g.id === w.edit.gear_id ? "selected" : ""}>${esc(g.name)}</option>`).join("")}</select></label>` : ""}
+      ${w.est_note ? `<p class="small muted" style="margin:12px 0 0;line-height:1.55">${esc(w.est_note)}</p>` : ""}
       ${w.notes ? `<p class="small" style="margin:12px 0 0;color:var(--text2);line-height:1.55">${esc(w.notes)}</p>` : ""}
       <div id="wdRace"></div>
       <div id="wdRoute" style="margin-top:14px"></div>
@@ -9720,7 +9721,7 @@
         modal(
           `<div class="modal-h"><div><h3>Compare</h3><div class="small muted">${esc(a.nice)} against ${esc(b.nice)}</div></div><button class="icon-btn" data-close>${I("x")}</button></div>
     <div class="modal-b"><table class="tbl"><thead><tr><th></th><th>${badge(a.sport)} ${esc(a.nice)}</th><th>${badge(b.sport)} ${esc(b.nice)}</th></tr></thead><tbody>
-      ${row("Duration", (w) => w.dur)}${row("Distance", (w) => w.dist)}${row("Pace / speed", (w) => w.pace)}${row("Avg HR", (w) => w.hr)}${row("Power", (w) => w.w)}${row("TSS", (w) => w.tss)}${row("RPE", (w) => w.rpe)}</tbody></table>
+      ${row("Duration", (w) => w.dur)}${row("Distance", (w) => w.dist)}${row("Pace / speed", (w) => w.pace)}${row("Avg HR", (w) => w.hr)}${row("Power", (w) => w.w || (w.est_w && "~" + w.est_w))}${row("TSS", (w) => w.tss)}${row("RPE", (w) => w.rpe)}</tbody></table>
       <div id="cmpChart" style="margin-top:14px"></div></div>
     <div class="modal-f"><span class="grow"></span><button class="btn primary" data-close>Close</button></div>`,
           { width: 720 },

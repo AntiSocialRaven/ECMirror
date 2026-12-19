@@ -385,6 +385,7 @@ DEFAULTS = dict(
     recent_race_km=0.0,
     recent_race_s=0.0,
     cda=0.30,
+    crr=0.004,
     bike_kg=10.0,
     plan_start=dt.date.today().isoformat(),
     weekly_hours=7.0,
@@ -1366,6 +1367,7 @@ PROFILE_META = {
     "recent_race_km": ("Recent run race distance", "dist", "0 = none; anchors run predictions"),
     "recent_race_s": ("Recent run race time", "time", "h:mm:ss"),
     "cda": ("Bike CdA", "float", "m² · 0.25 aero bars – 0.35 hoods"),
+    "crr": ("Tyre rolling resistance", "float", "Crr · 0.003 race tyres – 0.008 gravel"),
     "bike_kg": ("Bike + kit weight", "weight", ""),
     "plan_start": ("Plan start", "date", ""),
     "weekly_hours": ("Current weekly hours", "float", "h"),
@@ -1459,7 +1461,7 @@ NUTRITION_KEYS = ["goal", "activity", "protein_gkg", "gut_carbs", "gel_carbs", "
                   "caffeine_sensitivity"]
 PROFILE_SECTIONS = [
     ("Athlete", ["name", "units", "sex", "age", "weight_kg", "height_cm", "sports"]),
-    ("Bike equipment", ["cda", "bike_kg"]),
+    ("Bike equipment", ["cda", "crr", "bike_kg"]),
 ]
 
 CHECK_ITEMS = {
@@ -1705,6 +1707,78 @@ def bike_speed(watts, mass, cda, crr=0.004, rho=1.2, eff=0.975):
     return lo
 
 
+G = 9.80665
+WIND_AT_RIDER = 0.6  # 10 m forecast wind -> ~1 m rider height: log wind profile over open country (z0 ~3 cm)
+
+
+def air_density(alt_m=0.0, temp_c=15.0, dew_c=None):
+    """kg/m^3 from altitude (standard-atmosphere pressure), temperature and humidity (dew point -> vapour
+    pressure, Magnus). Humid air is lighter: water vapour (18 g/mol) displaces nitrogen and oxygen (~29)."""
+    pres = 101325 * (1 - 2.25577e-5 * max(-400.0, alt_m)) ** 5.25588
+    t = temp_c + 273.15
+    pv = 0.0 if dew_c is None else 610.78 * 10 ** (7.5 * dew_c / (dew_c + 237.3))
+    return (pres - pv) / (287.058 * t) + pv / (461.495 * t)
+
+
+def ride_power(p, w):
+    """Estimated average power for an outdoor ride with no power meter, or None.
+
+    Forward physics on every stretch of the stored GPS track: rolling resistance, gravity on the grade,
+    aerodynamic drag and the change in kinetic energy, over drivetrain efficiency. A stretch whose sum goes
+    negative is coasting or braking, so it counts as 0 W rather than paying back the climbs. Air density
+    comes from the track's altitude and the temperature and dew point stamped on the ride. Wind speed is
+    known but not its direction relative to each stretch, so drag uses the heading-averaged airspeed:
+    the mean of (v + w cos phi)^2 over all headings is v^2 + w^2/2, which is what a loop ridden in every
+    direction pays. Without a track, it falls back to steady speed on the flat, which misses the climbing.
+    """
+    dur, dist = w["dur_s"] or 0, w["dist_km"] or 0
+    if w["sport"] != "Bike" or w["indoor"] or w["avg_w"] or dur <= 0 or dist <= 0:
+        return None
+    mass, cda, crr, eff = p["weight_kg"] + p["bike_kg"], p["cda"], p["crr"], 0.976
+    wind = (w["wx_wind"] or 0) / 3.6 * WIND_AT_RIDER
+    temp = w["wx_temp"] if w["wx_temp"] is not None else 15.0
+    pts = [q for q in (workout_track(w) or []) if q.get("dist_m") is not None and q.get("t_s") is not None]
+    eles = [q["ele_m"] for q in pts if q.get("ele_m") is not None]
+    rho = air_density(sum(eles) / len(eles) if eles else 0.0, temp, w["wx_dew"])
+    drag = lambda v: 0.5 * rho * cda * (v * v + wind * wind / 2) * v
+    if len(pts) < 10:
+        v = dist * 1000 / dur
+        parts = dict(roll=crr * mass * G * v, aero=drag(v), climb=0.0, accel=0.0)
+        basis = "average speed on the flat (no GPS track)"
+    else:
+        if len(eles) == len(pts):  # a 3-point moving average: GPS altitude jitter otherwise reads as climbing
+            sm = [sum(eles[max(0, i - 1) : i + 2]) / len(eles[max(0, i - 1) : i + 2]) for i in range(len(eles))]
+        else:
+            sm = [0.0] * len(pts)
+        parts, moving, v0 = dict(roll=0.0, aero=0.0, climb=0.0, accel=0.0), 0.0, None
+        for a, b, ea, eb in zip(pts, pts[1:], sm, sm[1:]):
+            t, d = b["t_s"] - a["t_s"], b["dist_m"] - a["dist_m"]
+            if t <= 0 or d / t < 1.0:  # stopped or auto-paused: not moving time
+                v0 = None
+                continue
+            v = d / t
+            th = math.atan(max(-0.25, min(0.25, (eb - ea) / d)))
+            f = dict(
+                roll=crr * mass * G * math.cos(th) * v,
+                aero=drag(v),
+                climb=mass * G * math.sin(th) * v,
+                accel=0.5 * mass * (v * v - v0 * v0) / t if v0 is not None else 0.0,
+            )
+            if sum(f.values()) > 0:
+                for k in parts:
+                    parts[k] += f[k] * t
+            moving, v0 = moving + t, v
+        if moving < 60:
+            return None
+        parts = {k: x / moving for k, x in parts.items()}
+        basis = "GPS track" + ("" if eles else " (no elevation, so no climbing)")
+    watts = sum(parts.values()) / eff
+    if watts <= 0:
+        return None
+    return dict(watts=round(watts), rho=round(rho, 3), wind_kmh=round((w["wx_wind"] or 0)), basis=basis,
+                parts={k: round(x / eff) for k, x in parts.items()})
+
+
 def riegel(d1, t1, d2, k=1.06):
     t = t1 * (d2 / d1) ** k
     if d2 > 42.195:  # ponytail: Riegel is optimistic past the marathon; mild extra decay until an ultra model is needed
@@ -1786,7 +1860,24 @@ def run_anchor(p, km=None):
 YARD_KM = 6.7056  # a backyard-ultra yard: 4.1667 mi (100 mi / 24), started every hour on the hour
 BYU_PRESET = "Backyard ultra"
 BYU_WORDS = re.compile(r"backyard ultra|\bbyu\b|last (?:wo)?(?:man|person|one) standing", re.I)  # old races only
-BYU_NIGHT = (19, 7)  # ponytail: fixed 7 pm-7 am night; use sunset/sunrise at the race's location if it matters
+BYU_NIGHT = (19, 7)  # the night when there's no home location to work sunset out from
+
+
+def sun_times(day, lat, lon):
+    """Local sunrise and sunset on `day` in minutes after midnight (NOAA's solar equations), or None when the sun
+    doesn't rise or set. Clock times are in this device's time zone, the one race start times are typed in."""
+    g = 2 * math.pi / 365 * (day.timetuple().tm_yday - 1)
+    eq = 229.18 * (0.000075 + 0.001868 * math.cos(g) - 0.032077 * math.sin(g) - 0.014615 * math.cos(2 * g)
+                   - 0.040849 * math.sin(2 * g))
+    de = (0.006918 - 0.399912 * math.cos(g) + 0.070257 * math.sin(g) - 0.006758 * math.cos(2 * g)
+          + 0.000907 * math.sin(2 * g) - 0.002697 * math.cos(3 * g) + 0.00148 * math.sin(3 * g))
+    la = math.radians(lat)
+    x = math.cos(math.radians(90.833)) / (math.cos(la) * math.cos(de)) - math.tan(la) * math.tan(de)
+    if abs(x) > 1:
+        return None
+    ha = math.degrees(math.acos(x))
+    tz = dt.datetime.combine(day, dt.time(12)).astimezone().utcoffset().total_seconds() / 60
+    return 720 - 4 * (lon + ha) - eq + tz, 720 - 4 * (lon - ha) - eq + tz
 
 
 def byu_yards(race):
@@ -1801,25 +1892,49 @@ def byu_yards(race):
 def byu_plan(p, race, cont_s, yards):
     """A backyard ultra yard by yard. `cont_s` is one yard's share of running the whole distance steadily (the normal
     prediction); yards go a quarter slower than that, 45-54 min, so every hour leaves a real break, and 3 min slower
-    in the dark. Caffeine waits for the night: a dose every third night yard, at most CAFFEINE_CAP_MG per 24 yards."""
+    in the dark. A yard is dark if any of it runs after sunset or before sunrise at home. Caffeine waits for the night
+    and stays under caffeine_cap() per 24 yards: a dose every third night yard."""
     run = min(54 * 60, max(45 * 60, cont_s * 1.25))
     night_run = min(56 * 60, run + 180)
     try:
         h0, m0 = clock(race.get("start") or "07:00")
     except ValueError:
         h0, m0 = 7, 0
+    try:
+        day0 = dt.date.fromisoformat(race["date"])
+    except (KeyError, TypeError, ValueError):
+        day0 = None
+    sun = {}
+
+    def dark(k):
+        mins = h0 * 60 + m0 + (k - 1) * 60
+        m = mins % 1440
+        if day0 and p.get("home_place"):  # ponytail: home's sun; a race far from home would need its own location
+            day = day0 + dt.timedelta(days=mins // 1440)
+            if day not in sun:
+                sun[day] = sun_times(day, p["home_lat"], p["home_lon"])
+            if sun[day]:
+                return m < sun[day][0] or m + run / 60 > sun[day][1]
+        return m // 60 >= BYU_NIGHT[0] or m // 60 < BYU_NIGHT[1]
+
     carbs = min(90, max(45, p["gut_carbs"]))
     fluid = min(p["sweat_rate"] * 0.6 * (1.25 if race.get("temp_c", 18) >= 24 else 1), 1.0)  # easy pace sweats less
     dose = max(25, min(100, round(1.5 * p["weight_kg"] / 25) * 25))
-    rows, left, since, was_night, caf_total = [], CAFFEINE_CAP_MG, 0, None, 0  # first dose ~3 h into the dark
+    cap = caffeine_cap(p)
+    # The first dose comes 3 h into the dark. When the cap allows only a dose or two, they wait until they can cover
+    # the pre-dawn low, which is where sleep loss bites hardest.
+    first = max(3, sum(map(dark, range(1, 25))) - 6 - 3 * (int(cap // dose) - 1))
+    rows, left, since, need, was_night, caf_total = [], cap, 0, first, None, 0
     for k in range(1, yards + 1):
         mins = h0 * 60 + m0 + (k - 1) * 60
-        night = mins // 60 % 24 >= BYU_NIGHT[0] or mins // 60 % 24 < BYU_NIGHT[1]
+        night = dark(k)
         if (k - 1) % 24 == 0:
-            left = CAFFEINE_CAP_MG
+            left = cap
+        if night and was_night is False:
+            since, need = 0, first
         r, cf = night_run if night else run, 0
-        if night and since >= 3 and left >= dose:
-            cf, left, since = dose, left - dose, 0
+        if night and since >= need and left >= dose:
+            cf, left, since, need = dose, left - dose, 0, 3
             caf_total += cf
         since += night  # only night yards count towards the next dose
         note = []
@@ -1894,7 +2009,7 @@ def predict(p, race, ctl, tsb=None):
                 IF = min(1.05, h**-0.16) * (0.92 if run_after else 1) + fit  # ~1.0 @1h, 0.84 @3h, 0.77 @5h
                 watts = eff_ftp(p) * IF
                 # ponytail: flat physics + ~15% of climbing potential energy lost (~1.3 min/100 m); GPX sim would be exact
-                secs = (km * 1000 / bike_speed(watts, mass, p["cda"]) + mass * 9.81 * elev * 0.15 / watts) * (
+                secs = (km * 1000 / bike_speed(watts, mass, p["cda"], p["crr"]) + mass * 9.81 * elev * 0.15 / watts) * (
                     1 + heat / 2
                 )
                 h = secs / 3600
@@ -3251,7 +3366,7 @@ def sched_duration(p, sc):
     if pace:
         return km * (pace[0] + pace[1]) / 2
     if sc["sport"] == "Bike":
-        return km * 1000 / bike_speed(p["ftp"] * IF, p["weight_kg"] + p["bike_kg"], p["cda"])
+        return km * 1000 / bike_speed(p["ftp"] * IF, p["weight_kg"] + p["bike_kg"], p["cda"], p["crr"])
     if sc["sport"] == "Swim":
         return km * 10 * (p["css"] + 8)
     return 0.0
@@ -3290,6 +3405,7 @@ def wx_during(wx, start, end):
         rain=val("precipitation_probability", max, 0),
         mm=val("precipitation", sum, 0),
         wind=val("wind_speed_10m", max, 0),
+        wind_avg=val("wind_speed_10m", lambda v: sum(v) / len(v)),
         gust=val("wind_gusts_10m", max, 0),
         uv=val("uv_index", max, 0),
         dark=0 in col("is_day"),
@@ -5528,13 +5644,19 @@ CAFFEINE_MG_PER_KG = {"low": 6.0, "normal": 4.5, "high": 3.0}  # sensitivity -> 
 CAFFEINE_CAP_MG = 400.0  # FDA/EFSA generally-safe daily ceiling for a healthy adult - a dose never exceeds this
 
 
+def caffeine_cap(p):
+    """Most caffeine in a day: the adult 400 mg, or Health Canada's suggested 2.5 mg/kg for anyone under 18."""
+    return CAFFEINE_CAP_MG if (p.get("age") or 30) >= 18 else min(CAFFEINE_CAP_MG, 2.5 * p["weight_kg"])
+
+
 def caffeine_dose(p, dur_s):
     """Pre-session caffeine, scaled to body weight and split across long events. Not medical advice."""
     kg = p["weight_kg"]
     sens = p.get("caffeine_sensitivity") or "normal"
     mgkg = CAFFEINE_MG_PER_KG.get(sens, 4.5)
     raw = kg * mgkg
-    total = min(raw, CAFFEINE_CAP_MG)
+    cap = caffeine_cap(p)
+    total = min(raw, cap)
     h = (dur_s or 0) / 3600
     if h >= 3:  # split so the second half still has it on board, rather than one big jittery hit
         pre = round(total * 0.6 / 5) * 5
@@ -5549,11 +5671,13 @@ def caffeine_dose(p, dur_s):
         mg_per_kg=round(total / kg, 1),
         sensitivity=sens,
         splits=splits,
-        capped=raw > CAFFEINE_CAP_MG + 1e-6,
+        capped=raw > cap + 1e-6,
         basis=(
             f"{mgkg:.1f} mg/kg (within the usual 3-6 mg/kg sports-nutrition range for your {sens} sensitivity), "
-            f"capped at {CAFFEINE_CAP_MG:.0f} mg - above that the side-effect risk (jitters, GI upset, racing heart) "
-            "rises faster than any further performance benefit."
+            f"capped at {cap:.0f} mg - "
+            + ("Health Canada's suggested daily ceiling for under-18s (2.5 mg/kg)." if cap < CAFFEINE_CAP_MG else
+               "above that the side-effect risk (jitters, GI upset, racing heart) rises faster than any further "
+               "performance benefit.")
         ),
     )
 
@@ -5618,8 +5742,10 @@ def race_fueling(p, race, pred):
         if deload["needed"] and (days_out is None or 0 < days_out <= deload["days"] + 1):
             tl.append((f"{deload['days']} days out", "Caffeine deload", deload["note"]))
     if byu:
-        tl.append(("Start", "No caffeine yet", f"Save it for the night: {byu['dose']} mg every third night yard, "
-                                                "marked in the yard plan."))
+        when = "once, in the small hours" if byu["caffeine_mg"] <= byu["dose"] else "every third night yard"
+        tl.append(("Start", "No caffeine yet",
+                   f"Save it for the night: {byu['dose']} mg {when}, marked in the yard plan." if byu["caffeine_mg"]
+                   else "None planned: the race ends before the small hours."))
     else:
         tl.append(
             (
@@ -6413,6 +6539,8 @@ def open_db(path=DB_PATH):
         ("gear_id", "INTEGER"),
         ("track", "TEXT"),  # downsampled GPS profile (dist/time/elevation), set only by live GPS sessions
         ("elapsed_s", "REAL"),  # wall-clock time for a live session, when auto-pause makes it differ from dur_s
+        ("wx_wind", "REAL"),  # mean 10 m wind during the session, km/h
+        ("est_w", "REAL"),  # physics-estimated average power for a ride with no power meter (ride_power)
     ):
         if col not in [c[1] for c in db.execute("PRAGMA table_info(workouts)")]:
             db.execute(f"ALTER TABLE workouts ADD COLUMN {col} {typ}")
@@ -6806,6 +6934,7 @@ def _bests_after(fn):
         before = self._bests()
         r = fn(self, *a)
         if isinstance(r, dict) and r.get("ok"):
+            self._estimate_rides()
             r["new_bests"] = self._new_bests(before)
         return r
 
@@ -6865,6 +6994,7 @@ class Api:
                 self._rescore_power("Re-scored rides to your FTP")
                 self._db.execute("INSERT OR REPLACE INTO kv VALUES('power_rescored', '1')")
                 self._db.commit()
+            self._estimate_rides()
 
     # ---- internals
     def _workouts(self):
@@ -7103,6 +7233,19 @@ class Api:
     def _sports(self):
         return [s for s in ALL_SPORTS if s in P["sports"]] or ["Run"]
 
+    @staticmethod
+    def _est_note(w):
+        """How the estimated power was arrived at, for the workout detail."""
+        e = w["est_w"] and ride_power(P, w)
+        if not e:
+            return ""
+        pr = e["parts"]
+        split = ", ".join(f"{n} {pr[k]} W" for k, n in (("aero", "air"), ("roll", "rolling"), ("climb", "climbing"))
+                          if pr[k] > 0)
+        return (f"Estimated from the {e['basis']}: {split}. Air {e['rho']} kg/m³"
+                + (f", wind {e['wind_kmh']} km/h" if e["wind_kmh"] else "")
+                + f". CdA {P['cda']}, Crr {P['crr']}, {P['weight_kg'] + P['bike_kg']:.0f} kg with bike.")
+
     def _wrow(self, w):
         d, dur, s = w["dist_km"] or 0, w["dur_s"] or 0, w["sport"]
         if d and s == "Swim":
@@ -7139,6 +7282,8 @@ class Api:
             pace=pace,
             hr=_f(w["avg_hr"]),
             w=_f(w["avg_w"]),
+            est_w=_f(w["est_w"]),
+            est_note=self._est_note(w),
             rpe=_f(w["rpe"]),
             tss=_f(w["tss"]),
             kcal=_f(w["kcal"]),
@@ -7530,6 +7675,7 @@ class Api:
             return dict(ok=False, error="Unknown setting")
         P[key] = float(value)
         self._save()
+        self._estimate_rides()  # weight, CdA and Crr move the estimate
         done = self._rescore_power() if key == "ftp" else None
         return dict(ok=True, rescored=done["n"] if done else 0, undo=done["undo"] if done else None)
 
@@ -7600,7 +7746,7 @@ class Api:
             reshaped = was and (abs((was["dur_s"] or 0) - rec[2]) > 1 or abs((was["dist_km"] or 0) - rec[3]) > 0.005)
             self._db.execute(
                 "UPDATE workouts SET date=?,sport=?,dur_s=?,dist_km=?,rpe=?,avg_hr=?,avg_w=?,tss=?,kcal=?,"
-                "notes=?,indoor=?,gear_id=?,wx_temp=NULL,wx_dew=NULL,wx_code=NULL"
+                "notes=?,indoor=?,gear_id=?,wx_temp=NULL,wx_dew=NULL,wx_code=NULL,wx_wind=NULL"
                 + (",splits=NULL" if reshaped else "")
                 + " WHERE id=?",
                 rec + (indoor, gear_id, int(f["id"])),
@@ -7773,6 +7919,7 @@ class Api:
     def _rescore_power(self, label="Re-scored rides for the new FTP"):
         """Bike/Brick TSS is stored when a ride is saved, so a changed FTP leaves old rides scored against the old
         one. Recompute the ones scored from power. Returns dict(n, undo), or None if nothing moved."""
+        self._estimate_rides()
         rows = [dict(r) for r in self._db.execute(
             "SELECT * FROM workouts WHERE sport IN ('Bike','Brick') AND avg_w>0 AND dur_s>0")]
         moved = []
@@ -7786,6 +7933,24 @@ class Api:
         self._db.executemany("UPDATE workouts SET tss=? WHERE id=?", [(new, r["id"]) for r, new in moved])
         self._db.commit()
         return dict(n=len(moved), undo=token)
+
+    def _estimate_rides(self):
+        """Keep est_w (ride_power) current on every outdoor ride without a power meter, and score the ones with
+        no heart rate from it. Real power and heart rate both outrank the estimate; it outranks RPE, which is
+        a guess about the same effort the physics measures. Re-run after anything its inputs depend on."""
+        for r in self._db.execute("SELECT * FROM workouts WHERE sport='Bike' OR est_w IS NOT NULL").fetchall():
+            e = ride_power(P, r)
+            est = e["watts"] if e else None
+            upd = dict(est_w=est)
+            if not r["avg_w"] and not r["avg_hr"]:
+                upd["tss"] = estimate_tss(P, r["sport"], r["dur_s"], r["dist_km"] or 0, r["rpe"], None, est)
+                upd["kcal"] = estimate_kcal(P, r["sport"], r["dur_s"], r["dist_km"] or 0, est, upd["tss"])
+            if all(r[k] == v for k, v in upd.items()):
+                continue
+            self._db.execute(
+                f"UPDATE workouts SET {', '.join(k + '=?' for k in upd)} WHERE id=?", (*upd.values(), r["id"])
+            )
+        self._db.commit()
 
     @_locked
     def delete_workouts(self, ids):
@@ -10721,10 +10886,12 @@ class Api:
             c = wx_during(self._wx, start, start + dt.timedelta(seconds=w["dur_s"] or 3600))
             if c and c["dew"] is not None:
                 self._db.execute(
-                    "UPDATE workouts SET wx_temp=?, wx_dew=?, wx_code=? WHERE id=?",
-                    (round(c["temp_max"], 1), round(c["dew"], 1), c["code"], w["id"]),
+                    "UPDATE workouts SET wx_temp=?, wx_dew=?, wx_code=?, wx_wind=? WHERE id=?",
+                    (round(c["temp_max"], 1), round(c["dew"], 1), c["code"], c["wind_avg"], w["id"]),
                 )
                 n += 1
+        if n:
+            self._estimate_rides()
         self._db.commit()
         return n
 
@@ -11172,6 +11339,7 @@ class Api:
             return dict(ok=False, error=str(e) or "Check the inputs")
         P.update(upd)
         self._save()
+        self._estimate_rides()  # weight, CdA and Crr move the estimate
         done = self._rescore_power() if "ftp" in upd else None
         show = {
             "ftp": lambda x: f"FTP {x:.0f} W",
@@ -11282,6 +11450,7 @@ class Api:
         P.update(upd)
         P["units"] = vals.get("units", P["units"])
         self._save()
+        self._estimate_rides()  # weight, CdA and Crr move the estimate
         done = self._rescore_power() if "ftp" in upd else None
         return dict(ok=True, rescored=done["n"] if done else 0, undo=done["undo"] if done else None)
 
