@@ -9,6 +9,7 @@ backed up to backups/ on every launch.
 
 import csv
 import datetime as dt
+import functools
 import glob
 import hashlib
 import json
@@ -503,6 +504,12 @@ REF_TIMES = {
     # 59 / 56.8 / 51.5 / 49 km/h for 20 / 40 / 100 / 160 km, women at the hour-record ratio. Pure time-trial speeds.
     # ponytail: a road race is drafted, hilly or both, so a good result there reads low (or high, in a peloton)
     # against these; the page says so. Course-adjusting would need elevation and wind per ride.
+    # Short bike efforts: track world records - flying 200 m (Lavreysen), standing 1 km (Hoogland), 4 km pursuit
+    # (Ganna) - and 10 km on the hour-record curve; women at the same hour-record ratio as the rest.
+    ("Bike", "200m"): (9.088, 10.23),
+    ("Bike", "1k"): (55.433, 62.38),
+    ("Bike", "4k"): (239.64, 269.69),
+    ("Bike", "10k"): (604.0, 679.7),
     ("Bike", "20k"): (1220.0, 1373.0),
     ("Bike", "40k"): (2535.0, 2854.0),
     ("Bike", "100k"): (6990.0, 7868.0),
@@ -520,10 +527,26 @@ RECORD_EVENTS = [  # sport, key, label, km - the distances a best effort is hunt
     ("Swim", "400m", "400 m", 0.4),
     ("Swim", "1500m", "1500 m", 1.5),
     ("Row", "2k", "2 km", 2.0),
+    ("Bike", "200m", "200 m sprint", 0.2),
+    ("Bike", "1k", "1 km", 1.0),
+    ("Bike", "4k", "4 km", 4.0),
+    ("Bike", "10k", "10 km ride", 10.0),
     ("Bike", "20k", "20 km ride", 20.0),
     ("Bike", "40k", "40 km ride", 40.0),
     ("Bike", "100k", "100 km ride", 100.0),
     ("Bike", "160k", "160 km ride", 160.0),
+]
+
+# Peak power, graded as W/kg against the top row of the Coggan power profile (5 s, 1 min, 5 min, FTP); 20 min is
+# FTP / 0.95 and 60 min is the FTP row itself. (secs, label, (men W/kg, women W/kg)); None = shown, not ranked.
+POWER_EVENTS = [
+    (5, "5 s", (24.04, 19.42)),
+    (15, "15 s", None),
+    (30, "30 s", None),
+    (60, "1 min", (11.50, 9.29)),
+    (300, "5 min", (7.60, 6.61)),
+    (1200, "20 min", (6.78, 5.99)),
+    (3600, "60 min", (6.44, 5.69)),
 ]
 
 # Threshold references: world-class sustainable output. Run = the one-hour run records (21.33 km / 18.93 km) as
@@ -1229,6 +1252,9 @@ COPY = {
     "pr.source.logged": "Logged session",
     "pr.source.adjusted": "Logged as {logged}, adjusted",
     "pr.source.block": "Best block of a longer session",
+    "pr.source.power": "Power meter",
+    "pr.source.est_power": "Estimated from GPS",
+    "pr.unclaimed.power": "Ride with a power meter, or outdoors with GPS, to set a {label} best",
     "pr.source.pace": "Average pace of a {dist} session",
     "pr.source.profile": "Profile benchmark race",
     "pr.trend.none": "Not enough dated history here yet to project a trend",
@@ -1730,29 +1756,36 @@ def ride_power(p, w):
     known but not its direction relative to each stretch, so drag uses the heading-averaged airspeed:
     the mean of (v + w cos phi)^2 over all headings is v^2 + w^2/2, which is what a loop ridden in every
     direction pays. Without a track, it falls back to steady speed on the flat, which misses the climbing.
+    With one, every track point also gets its stretch's power in "w", the slot a power meter fills, returned
+    as `track` so peaks and the power curve read it like any other ride.
     """
     dur, dist = w["dur_s"] or 0, w["dist_km"] or 0
-    if w["sport"] != "Bike" or w["indoor"] or w["avg_w"] or dur <= 0 or dist <= 0:
+    if w["sport"] != "Bike" or w["indoor"] or (w["avg_w"] and not w["est_w"]) or dur <= 0 or dist <= 0:
         return None
     mass, cda, crr, eff = p["weight_kg"] + p["bike_kg"], p["cda"], p["crr"], 0.976
     wind = (w["wx_wind"] or 0) / 3.6 * WIND_AT_RIDER
     temp = w["wx_temp"] if w["wx_temp"] is not None else 15.0
-    pts = [q for q in (workout_track(w) or []) if q.get("dist_m") is not None and q.get("t_s") is not None]
+    track = workout_track(w) or []
+    pts = [q for q in track if q.get("dist_m") is not None and q.get("t_s") is not None]
     eles = [q["ele_m"] for q in pts if q.get("ele_m") is not None]
     rho = air_density(sum(eles) / len(eles) if eles else 0.0, temp, w["wx_dew"])
     drag = lambda v: 0.5 * rho * cda * (v * v + wind * wind / 2) * v
     if len(pts) < 10:
         v = dist * 1000 / dur
         parts = dict(roll=crr * mass * G * v, aero=drag(v), climb=0.0, accel=0.0)
-        basis = "average speed on the flat (no GPS track)"
+        basis, track = "average speed on the flat (no GPS track)", None
     else:
         if len(eles) == len(pts):  # a 3-point moving average: GPS altitude jitter otherwise reads as climbing
             sm = [sum(eles[max(0, i - 1) : i + 2]) / len(eles[max(0, i - 1) : i + 2]) for i in range(len(eles))]
         else:
             sm = [0.0] * len(pts)
         parts, moving, v0 = dict(roll=0.0, aero=0.0, climb=0.0, accel=0.0), 0.0, None
+        for q in track:
+            q.pop("w", None)
+        pts[0]["w"] = 0
         for a, b, ea, eb in zip(pts, pts[1:], sm, sm[1:]):
             t, d = b["t_s"] - a["t_s"], b["dist_m"] - a["dist_m"]
+            b["w"] = 0
             if t <= 0 or d / t < 1.0:  # stopped or auto-paused: not moving time
                 v0 = None
                 continue
@@ -1765,6 +1798,7 @@ def ride_power(p, w):
                 accel=0.5 * mass * (v * v - v0 * v0) / t if v0 is not None else 0.0,
             )
             if sum(f.values()) > 0:
+                b["w"] = round(sum(f.values()) / eff)
                 for k in parts:
                     parts[k] += f[k] * t
             moving, v0 = moving + t, v
@@ -1776,7 +1810,7 @@ def ride_power(p, w):
     if watts <= 0:
         return None
     return dict(watts=round(watts), rho=round(rho, 3), wind_kmh=round((w["wx_wind"] or 0)), basis=basis,
-                parts={k: round(x / eff) for k, x in parts.items()})
+                parts={k: round(x / eff) for k, x in parts.items()}, track=track)
 
 
 def riegel(d1, t1, d2, k=1.06):
@@ -2229,12 +2263,69 @@ def ftp_equivalent(watts, dur_s):
 TRACK_POINTS = 240  # downsample target: plenty for a profile chart, light enough to sync and export
 
 
+def best_span(xs, ys, span, sign=1, ok=None):
+    """(rate, i, j) for the window xs[j] - xs[i] >= span with the best (ys[j] - ys[i]) / (xs[j] - xs[i]): highest
+    when sign is 1, lowest when -1. xs must be ascending. On sparse samples the window overshoots `span`, which
+    gives a floor - some `span`-long stretch inside it was at least that good - never an overstatement."""
+    best, j = None, 0
+    for i in range(len(xs)):
+        j = max(j, i + 1)
+        while j < len(xs) and xs[j] - xs[i] < span:
+            j += 1
+        if j >= len(xs):
+            break
+        dx = xs[j] - xs[i]
+        if dx <= 0 or (ok and not ok(i, j)):
+            continue
+        r = (ys[j] - ys[i]) / dx
+        if best is None or r * sign > best[0] * sign:
+            best = (r, i, j)
+    return best
+
+
+def _work(pts):
+    """Cumulative joules at each point, a point's "w" being the mean power over the stretch that ends at it."""
+    e, out = 0.0, [0.0]
+    for a, b in zip(pts, pts[1:]):
+        e += (b.get("w") or 0) * (b["t_s"] - a["t_s"])
+        out.append(e)
+    return out
+
+
+SPRINT_KM = [km for sp, _, _, km in RECORD_EVENTS if sp == "Bike" and km <= 10]
+
+
+def _peak_windows(pts):
+    """(power peaks {secs: W}, distance peaks {km: secs}, indices bounding each) for a track."""
+    ts, ds, idx = [p["t_s"] for p in pts], [p["dist_m"] for p in pts], set()
+    pw, pd = {}, {}
+    if any(p.get("w") is not None for p in pts):
+        work = _work(pts)
+        for secs, _, _ in POWER_EVENTS:
+            b = best_span(ts, work, secs)
+            if b and b[0] > 0:
+                pw[secs] = round(b[0])
+                idx |= {b[1], b[2]}
+    eles = [p.get("ele_m") for p in pts]
+    # ponytail: a sprint down a hill isn't a sprint. Allow ~1% net drop plus GPS altitude noise; a wind-assisted
+    # flat one still counts, there's no way to see the wind per stretch.
+    flat = lambda i, j: eles[i] is None or eles[j] is None or eles[i] - eles[j] <= 0.01 * (ds[j] - ds[i]) + 2
+    for km in SPRINT_KM:
+        b = best_span(ds, ts, km * 1000, -1, flat)
+        if b and b[0] > 0:
+            pd[km] = round(b[0] * km * 1000, 2)
+            idx |= {b[1], b[2]}
+    return pw, pd, idx
+
+
 def downsample_track(points, target=TRACK_POINTS):
     """Thin a raw GPS track to ~`target` evenly-spaced points, keeping the first and last.
 
     Each point is {t_s, dist_m, ele_m} (ele_m optional). The raw stream from a GPS sensor is one fix per
     second or so - fine for live ticking, far more than a post-hoc profile chart needs, and this database
-    syncs between devices and exports to a file, so it isn't stored as-is.
+    syncs between devices and exports to a file, so it isn't stored as-is. The ends of the best sprint and
+    power windows are kept too, and a kept point's power becomes the mean of the stretch it now ends, so
+    track_peaks reads the same peaks off the stored track that the raw stream held.
     """
     pts = sorted((p for p in points if p.get("t_s") is not None), key=lambda p: p["t_s"])
     last = {}
@@ -2248,8 +2339,23 @@ def downsample_track(points, target=TRACK_POINTS):
     if len(pts) <= target:
         return pts
     step = (len(pts) - 1) / (target - 1)
-    idx = sorted({round(i * step) for i in range(target)})
+    idx = sorted({round(i * step) for i in range(target)} | _peak_windows(pts)[2])
+    if any(p.get("w") is not None for p in pts):
+        work = _work(pts)
+        for a, b in zip(idx, idx[1:]):
+            dt_ = pts[b]["t_s"] - pts[a]["t_s"]
+            pts[b]["w"] = round((work[b] - work[a]) / dt_, 1) if dt_ > 0 else pts[b].get("w")
     return [pts[i] for i in idx]
+
+
+@functools.lru_cache(maxsize=4096)
+def track_peaks(raw):
+    """({secs: best mean W}, {km: best secs}) from a stored track's JSON. Cached: ranks read it for every ride."""
+    pts = [p for p in json.loads(raw or "[]") if p.get("t_s") is not None and p.get("dist_m") is not None]
+    if len(pts) < 2:
+        return {}, {}
+    pw, pd, _ = _peak_windows(pts)
+    return pw, pd
 
 
 def workout_track(w):
@@ -2742,15 +2848,9 @@ def _best_window(splits, km):
 # Best-efforts curve (feature 46): the fastest pace or strongest power the athlete has ever held for roughly a
 # given span. Running keeps real splits, so it reuses the exact distances the Records page already grades
 # (RECORD_EVENTS) through _best_window, rather than a second, arbitrary scale - the app never shows two
-# different "fastest 5K"s. Cycling gets no power stream from anything that feeds this app, only one average
-# per ride, so its ladder is time instead: a ride's own average stands in for any shorter stretch of itself,
-# because some sub-window of any ride must average at least the ride's own average (the average would be
-# wrong otherwise) - a floor, never an overstatement. It starts at 5 minutes because anything shorter would
-# need real per-second power, which isn't stored.
-BEST_EFFORT_BIKE_S = [
-    (300, "5 min"), (600, "10 min"), (1200, "20 min"), (1800, "30 min"), (3600, "60 min"), (5400, "90 min"),
-    (7200, "2 hr"),
-]
+# different "fastest 5K"s. Cycling reads the peaks of each ride's power stream (track_peaks), and a ride's own
+# average stands in for any span up to its length, because some stretch of it must average at least that.
+BEST_EFFORT_BIKE_S = [(s, lbl) for s, lbl, _ in POWER_EVENTS] + [(7200, "2 hr")]
 
 
 def best_efforts_curve(rows, sport, highlight_id=None):
@@ -2762,13 +2862,15 @@ def best_efforts_curve(rows, sport, highlight_id=None):
         for w in rows:
             if SPORT_FAMILY.get(w["sport"], w["sport"]) != "Bike" or not w["avg_w"] or not w["dur_s"]:
                 continue
+            peaks = track_peaks(w["track"])[0] if "track" in w.keys() and w["track"] else {}
             for s, _ in BEST_EFFORT_BIKE_S:
-                if w["dur_s"] < s:
+                v = max(peaks.get(s) or 0, w["avg_w"] if w["dur_s"] >= s else 0)
+                if not v:
                     continue
-                if bests[s] is None or w["avg_w"] > bests[s][0]:
-                    bests[s] = (w["avg_w"], w["date"])
+                if bests[s] is None or v > bests[s][0]:
+                    bests[s] = (v, w["date"])
                 if highlight_id and w["id"] == highlight_id:
-                    mine[s] = w["avg_w"]
+                    mine[s] = v
         return [
             dict(label=lbl, s=s, km=None, value=bests[s][0] if bests[s] else None,
                  date=bests[s][1] if bests[s] else None, mine=mine[s])
@@ -2842,6 +2944,10 @@ def _efforts(rows, races, p):
             hard = (w["rpe"] or 0) >= 8
             splits = json.loads(w["splits"]) if w["splits"] else None
             t = None
+            if sport == "Bike" and "track" in w.keys() and w["track"]:  # the fastest stretch of the GPS track
+                peak = track_peaks(w["track"])[1].get(km)
+                if peak:
+                    add((sport, key), peak, w["date"], say("pr.source.block"), wid)
             if splits and d >= km:
                 t = _best_window(splits, km)
                 if t:
@@ -2992,8 +3098,9 @@ def _steps(ref, p, sport, km):
     return steps
 
 
-def _thr_steps(p, sport):
-    """Like _steps, for an Engine row: the FTP (W/kg and watts), threshold pace or swim speed each division needs."""
+def _thr_steps(p, sport, ref=None):
+    """Like _steps, for an Engine row: the FTP (W/kg and watts), threshold pace or swim speed each division needs.
+    `ref` swaps the world-class W/kg for a peak-power duration's."""
     af = age_factor(p.get("age", 30))
     steps = []
     for name, lo, hi, _, colour in reversed(TIERS):
@@ -3002,7 +3109,7 @@ def _thr_steps(p, sport):
         for div, k in ([("", 0)] if hi is None else [("I", 2), ("II", 1), ("III", 0)]):
             at = lo if hi is None else lo + (hi - lo) * k / 3
             if sport == "Bike":
-                wkg = at / 100 * ref_for(p, ("Bike", "thr")) * af
+                wkg = at / 100 * (ref or ref_for(p, ("Bike", "thr"))) * af
                 time, pace = f"{wkg:.2f} W/kg", (f"{wkg * p['weight_kg']:.0f} W" if p.get("weight_kg") else "")
             else:
                 secs = ref_for(p, (sport, "thr")) / (at / 100) / af
@@ -3130,6 +3237,37 @@ def log_estimate(rows, sport, km):
     return best
 
 
+def power_ranks(rows, p):
+    """Peak power for each ranked POWER_EVENTS duration, from every ride's power stream (a meter's, or the GPS
+    estimate's), graded as W/kg the way FTP is. Weight is today's: the log keeps no weight per ride."""
+    hits, kg, af = {}, p.get("weight_kg") or 0, age_factor(p.get("age", 30))
+    for w in rows:
+        if SPORT_FAMILY.get(w["sport"], w["sport"]) == "Bike" and "track" in w.keys() and w["track"]:
+            for secs, watts in track_peaks(w["track"])[0].items():
+                hits.setdefault(secs, []).append((watts, w["date"], w["id"], w["est_w"] is not None))
+    out = []
+    for secs, label, refs in POWER_EVENTS:
+        if not refs:
+            continue
+        ref, key, h = refs[1] if _female(p) else refs[0], f"p{secs}", sorted(hits.get(secs, []), reverse=True)
+        row = dict(sport="Bike", key=key, label=f"{label} power", steps=_thr_steps(p, "Bike", ref))
+        if not h or not kg:
+            out.append(dict(row, have=False, score=0, hint=say("pr.unclaimed.power", label=label)))
+            continue
+        watts, date, wid, est = h[0]
+        t = tier_of(watts / kg / af / ref * 100)
+        goal = t["next_at"] / 100 * ref * af * kg if t["next_at"] else None
+        prev = next((x[0] for x in h[1:] if x[0] < watts), None)
+        out.append(dict(
+            row, have=True, time=f"{watts:.0f} W", pace=f"{watts / kg:.2f} W/kg", date=date, wid=wid, count=len(h),
+            source=say("pr.source.est_power" if est else "pr.source.power"), prev=f"{prev:.0f} W" if prev else "",
+            gain=f"{watts - prev:.0f} W" if prev else "", to_next=f"{goal - watts:.0f} W" if goal else "",
+            next_time=f"{goal:.0f} W" if goal else "", trend=None, age_graded=af != 1.0,
+            open=tier_of(round(watts / kg / ref * 100, 1)), **t,
+        ))
+    return out
+
+
 def records(rows, races, p):
     """Ranked personal bests - single sport, multisport and off the bike - the threshold ranks and milestones."""
     found, near, out = *_efforts(rows, races, p), []
@@ -3223,6 +3361,7 @@ def records(rows, races, p):
         events=out,
         multi=multi,
         off_bike=off,
+        power=power_ranks(rows, p),
         thresholds=thr,
         milestones=milestones(rows),
         by_sport=[dict(sport=s, **tier_of(best[s])) for s in mine],
@@ -7738,7 +7877,7 @@ class Api:
             # GPS splits describe the session that was recorded. Correcting a note or a heart rate leaves them
             # true; changing how far or how long it was does not, and stale splits would go on feeding best
             # efforts for a workout that no longer exists.
-            was = self._db.execute("SELECT dur_s, dist_km FROM workouts WHERE id=?", (int(f["id"]),)).fetchone()
+            was = self._db.execute("SELECT dur_s, dist_km, est_w FROM workouts WHERE id=?", (int(f["id"]),)).fetchone()
             if was and leg_dist_ui(rec[1], was["dist_km"] or 0) == str(f.get("dist") or "").strip():
                 # the box still holds the number we put in it, rounded for display. Re-parsing that would shave
                 # a few metres off every time the notes were touched, so keep what was actually recorded.
@@ -7748,6 +7887,8 @@ class Api:
                 "UPDATE workouts SET date=?,sport=?,dur_s=?,dist_km=?,rpe=?,avg_hr=?,avg_w=?,tss=?,kcal=?,"
                 "notes=?,indoor=?,gear_id=?,wx_temp=NULL,wx_dew=NULL,wx_code=NULL,wx_wind=NULL"
                 + (",splits=NULL" if reshaped else "")
+                # the power box still showing the estimate keeps it an estimate; anything else typed there is real
+                + (",est_w=NULL" if was and was["est_w"] is not None and _f(was["est_w"]) != _f(rec[6]) else "")
                 + " WHERE id=?",
                 rec + (indoor, gear_id, int(f["id"])),
             )
@@ -7935,16 +8076,19 @@ class Api:
         return dict(n=len(moved), undo=token)
 
     def _estimate_rides(self):
-        """Keep est_w (ride_power) current on every outdoor ride without a power meter, and score the ones with
-        no heart rate from it. Real power and heart rate both outrank the estimate; it outranks RPE, which is
-        a guess about the same effort the physics measures. Re-run after anything its inputs depend on."""
+        """Fill the power slot - avg_w and every track point's "w" - on each outdoor ride with no power meter,
+        from ride_power, and score it from that power like any other ride. est_w holds the same number and
+        marks avg_w as an estimate, so real power arriving later (an edit, a FIT import) replaces it and a
+        changed CdA, weight or forecast re-estimates it. Re-run after anything its inputs depend on."""
         for r in self._db.execute("SELECT * FROM workouts WHERE sport='Bike' OR est_w IS NOT NULL").fetchall():
             e = ride_power(P, r)
+            if not e and r["est_w"] is None:
+                continue
             est = e["watts"] if e else None
-            upd = dict(est_w=est)
-            if not r["avg_w"] and not r["avg_hr"]:
-                upd["tss"] = estimate_tss(P, r["sport"], r["dur_s"], r["dist_km"] or 0, r["rpe"], None, est)
-                upd["kcal"] = estimate_kcal(P, r["sport"], r["dur_s"], r["dist_km"] or 0, est, upd["tss"])
+            track = e["track"] if e else [{k: v for k, v in q.items() if k != "w"} for q in workout_track(r) or []]
+            upd = dict(est_w=est, avg_w=est, track=json.dumps(track) if track else r["track"])
+            upd["tss"] = estimate_tss(P, r["sport"], r["dur_s"], r["dist_km"] or 0, r["rpe"], r["avg_hr"], est)
+            upd["kcal"] = estimate_kcal(P, r["sport"], r["dur_s"], r["dist_km"] or 0, est, upd["tss"])
             if all(r[k] == v for k, v in upd.items()):
                 continue
             self._db.execute(
@@ -8113,7 +8257,13 @@ class Api:
 
     def _fill_missing(self, w, a):
         """Copy onto workout row `w` what incoming activity `a` has and it lacks. Returns 1 if anything changed."""
-        fill = {k: a[k] for k in ("avg_hr", "avg_w", "elapsed_s") if w.get(k) is None and a.get(k)}
+        fill = {}
+        if w.get("est_w") is not None and a.get("avg_w"):  # a real power meter replaces the estimate
+            bare = [{k: v for k, v in q.items() if k != "w"} for q in json.loads(w["track"] or "[]")]
+            keep = a.get("track") or bare
+            fill = dict(est_w=None, track=json.dumps(keep) if keep else None)
+            w = dict(w, avg_w=None, track=fill["track"])
+        fill.update({k: a[k] for k in ("avg_hr", "avg_w", "elapsed_s") if w.get(k) is None and a.get(k)})
         auto = (w.get("notes") or "").startswith(("Apple Health", "Imported"))
         if auto and a.get("notes") and not a["notes"].startswith(("Apple Health", "Imported")):
             fill["notes"] = a["notes"]  # a Strava name ("Gobble Wobble") beats a generated one

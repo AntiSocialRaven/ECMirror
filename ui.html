@@ -7925,7 +7925,7 @@
     ${
       d.thresholds.some((t) => t.sport === "Bike" && show(t.sport))
         ? `<div class="small muted" style="margin-top:10px">${I("info")}
-      Your bike rank is the better of FTP and your best 20, 40, 100 or 160 km ride or race. Course, wind and drafting
+      Your bike rank is the better of FTP and your best timed ride or race, 200 m to 160 km. Course, wind and drafting
       move those times, so a hilly or sheltered result is a guide, not a stopwatch.</div>`
         : ""
     }
@@ -7955,6 +7955,14 @@
       : ""
   }
 
+  ${
+    d.power.length && show("Bike")
+      ? `<div class="card mt"><div class="card-h"><div><h3>${badge("Bike")} Power</h3>
+    <div class="sub">Peak power for each duration as W/kg, graded on the Coggan power profile &mdash; from a power meter, or estimated from GPS outdoors</div></div></div>
+    <div class="card-b">${prGrid(d.power)}</div></div>`
+      : ""
+  }
+
   ${groups
     .filter(show)
     .map(
@@ -7968,8 +7976,8 @@
   ${["Run", "Bike"]
     .filter((s) => groups.includes(s) && show(s))
     .map(
-      (s) => `<div class="card mt"><div class="card-h"><div><h3>${s === "Bike" ? "Best power by ride length" : "Best paces"}</h3>
-    <div class="sub">${s === "Bike" ? "Your highest average power over a single ride at least this long" : "Your fastest pace for each distance you've ever held it"}</div></div></div>
+      (s) => `<div class="card mt"><div class="card-h"><div><h3>${s === "Bike" ? "Power curve" : "Best paces"}</h3>
+    <div class="sub">${s === "Bike" ? "Your highest average power for each duration, from every ride's power stream" : "Your fastest pace for each distance you've ever held it"}</div></div></div>
     <div class="card-b"><div id="beCurve-${s}" class="small muted">Loading&hellip;</div></div></div>`,
     )
     .join("")}
@@ -8034,16 +8042,15 @@
         if (!be || !be.points.some((p) => p.value != null)) {
           el.innerHTML = `<div class="small muted">${
             be && be.metric === "power"
-              ? "Log a ride with power data to begin building this curve."
+              ? "Ride with a power meter, or outdoors with GPS, to begin building this curve."
               : "Log a run with GPS splits to begin building this curve."
           }</div>`;
           return;
         }
         const isPower = be.metric === "power";
-        // every duration comes from a whole-ride average, so one ride (or several equal ones) draws a flat line
-        // that says nothing; wait for rides that differ before drawing a curve
+        // rides with no stream only give their whole-ride average, which draws a flat line that says nothing
         if (isPower && new Set(be.points.filter((p) => p.value != null).map((p) => p.value)).size < 2) {
-          el.innerHTML = `<div class="small muted">One power ride so far, so there is no curve to draw. Log rides of different lengths with power and this fills in.</div>`;
+          el.innerHTML = `<div class="small muted">Not enough power data for a curve yet. A ride with a power stream (a meter, or a GPS track outdoors) fills it in.</div>`;
           return;
         }
         lineChart(el, {
@@ -8058,7 +8065,7 @@
           tipfmt: (v) => (isPower ? `${v.toFixed(0)} W` : `${fmtPace(v)}${be.pace_unit}`),
         });
       }
-      const rankRows = () => [...RANKS.events, ...RANKS.multi, ...RANKS.off_bike, ...RANKS.thresholds];
+      const rankRows = () => [...RANKS.events, ...RANKS.multi, ...RANKS.off_bike, ...RANKS.power, ...RANKS.thresholds];
       const sportChip = (s) =>
         `<div class="sportchip">${tierBadge(s, 30)}<div><b>${esc(s.sport)}</b><span>${esc(s.tier)}${s.div ? " " + s.div : ""} · ${s.score}</span></div></div>`;
 
@@ -8076,13 +8083,14 @@
         : ""
     }`;
       }
+      const isPow = (e) => /^p\d/.test(e.key);
       function prRow(e, i = 0) {
         return `<button class="pr" style="--n:${i}" data-key="${e.sport}:${e.key}">
     <div class="hd">${sportIcon(e.sport)}<b>${esc(e.label)}</b></div><div class="chip-go">${tierChip(e)}${I("right", "i chev")}</div>
     <div class="t">${esc(e.time)}</div><div class="rt">${esc(e.pace || "")}</div>
     ${ladder(e, e.to_next ? (/^0:0?0$/.test(e.to_next) ? "under a second to " : `${e.to_next} to `) : "", 24)}
     <div class="sub">${[
-      e.gain ? `<span class="pr-gain">${esc(e.gain)} faster than before</span>` : "",
+      e.gain ? `<span class="pr-gain">${esc(e.gain)} ${isPow(e) ? "more" : "faster"} than before</span>` : "",
       e.date ? esc(shortDate(e.date)) : "",
       e.training ? `<span title="No race or hard session at this distance yet: race it or run it hard to claim the rank">From training</span>` : esc(e.source),
     ]
@@ -8236,7 +8244,7 @@
           ],
           ["Source", e.training ? `${e.source} (from training: no race or hard session at this distance yet)` : e.source],
           ["Qualifying efforts", `${e.count}`],
-          ...(e.prev ? [["Previous best", `${e.prev} (${e.gain} slower)`]] : []),
+          ...(e.prev ? [["Previous best", `${e.prev} (${e.gain} ${isPow(e) ? "less" : "slower"})`]] : []),
           ...(e.next_time ? [[`${e.next} needs`, `${e.next_time}${e.to_next ? ` · ${e.to_next} to find` : ""}`]] : []),
           ...(e.trend ? [[`Reaching ${e.next}`, e.trend]] : []),
           ...(e.age_graded
@@ -8247,7 +8255,9 @@
           .join("")}
         </div>
         <div class="small muted mt">${
-          { Run: "run", Swim: "swim", Bike: "ride" }[e.sport]
+          isPow(e)
+            ? "Beating this means a higher average power over this long inside any ride, from a power meter or a GPS estimate."
+            : { Run: "run", Swim: "swim", Bike: "ride" }[e.sport]
             ? `Beating this means a faster logged session, a race result, or a faster block inside a longer ${{ Run: "run", Swim: "swim", Bike: "ride" }[e.sport]} &mdash; all three count.`
             : "Beating this means a faster finish in a logged race of this distance."
         }</div>
@@ -8447,7 +8457,7 @@
         standard <b>age-graded percentage</b>, so these are the classes it has always meant.</p>
       <ul class="small muted" style="margin:0;padding-left:18px;display:grid;gap:4px">
         <li><b>Run</b> &mdash; your time against the world record for the distance (track for the mile, 5K and 10K; road for the half and marathon).</li>
-        <li><b>Bike</b> &mdash; the better of two: FTP in watts per kilo on the Coggan power profile (its categories, Cat 5 up to world class, line up with these tiers), or your best 20, 40, 100 or 160 km ride or race against hour-record pace for the distance. The second is for riders who are faster than their FTP says.</li>
+        <li><b>Bike</b> &mdash; the better of two: FTP in watts per kilo on the Coggan power profile (its categories, Cat 5 up to world class, line up with these tiers), or your best ride or race from a 200 m sprint to 160 km against track and hour-record pace for the distance. The second is for riders who are faster than their FTP says.</li>
         <li><b>Swim</b> &mdash; your time against the long-course freestyle world record, and CSS against world-record 1500 pace.</li>
         <li><b>Multisport</b> &mdash; your finish time against the world-best time for that distance. Courses vary far more than tracks do, so these are a guide.</li>
         <li><b>Off the bike</b> &mdash; a run split from a multisport race, against world-class triathlon run splits rather than track records.</li>
@@ -9264,7 +9274,7 @@
           w,
         ) => `<tr data-id="${w.id}">${selectable ? `<td onclick="event.stopPropagation()"><input type="checkbox" class="sel" value="${w.id}"></td>` : ""}
       <td><b style="font-weight:600">${esc(w.nice)}</b></td><td>${badge(w.sport)}</td><td>${w.dur}</td><td>${esc(w.dist) || dash}</td><td>${esc(w.pace) || dash}${w.adj ? `<div class="small muted" title="Worth this pace in cool weather">≈${esc(w.adj)} cool</div>` : ""}</td>${wx ? `<td class="muted">${esc(w.cond) || dash}</td>` : ""}
-      <td class="num">${w.hr || dash}</td><td class="num">${w.w || (w.est_w ? "~" + w.est_w : dash)}</td><td class="num">${w.rpe || dash}</td>
+      <td class="num">${w.hr || dash}</td><td class="num">${w.w ? (w.est_w ? "~" : "") + w.w : dash}</td><td class="num">${w.rpe || dash}</td>
       <td class="num"><b>${w.tss}</b></td><td class="num">${w.kcal}</td>${notes ? `<td class="notes" title="${esc(w.notes)}">${esc(w.notes)}</td>` : ""}</tr>`,
       )
       .join("")}</tbody></table></div>`;
@@ -9657,7 +9667,7 @@
           gear = (LOG.gear || []).find((g) => g.id === w.edit.gear_id);
         modal(
           `<div class="modal-h"><div class="row">${badge(w.sport)}<div><h3>${esc(w.nice)}</h3><div class="small muted">${esc(w.cond || "")}</div></div></div><button class="icon-btn" data-close>${I("x")}</button></div>
-    <div class="modal-b"><div class="milegrid">${stat("Duration", w.dur)}${stat("Distance", w.dist)}${stat("Pace / speed", w.pace)}${stat("Avg HR", w.hr && w.hr + " bpm")}${stat("Power", w.w ? w.w + " W" : w.est_w && "~" + w.est_w + " W est.")}${stat("Training load", w.tss && w.tss + " TSS")}${stat("Energy", w.kcal && w.kcal + " kcal")}${stat("Effort", w.rpe && w.rpe + " / 10")}${stat("Gear", gear && gear.name)}</div>
+    <div class="modal-b"><div class="milegrid">${stat("Duration", w.dur)}${stat("Distance", w.dist)}${stat("Pace / speed", w.pace)}${stat("Avg HR", w.hr && w.hr + " bpm")}${stat("Power", w.w && (w.est_w ? "~" + w.w + " W est." : w.w + " W"))}${stat("Training load", w.tss && w.tss + " TSS")}${stat("Energy", w.kcal && w.kcal + " kcal")}${stat("Effort", w.rpe && w.rpe + " / 10")}${stat("Gear", gear && gear.name)}</div>
       ${(LOG.gear || []).some((g) => g.sports.includes(w.sport)) ? `<label class="field" style="margin-top:12px;max-width:260px"><span>Gear</span><select id="wdGear"><option value="">None</option>${(LOG.gear || []).filter((g) => g.sports.includes(w.sport)).map((g) => `<option value="${g.id}" ${g.id === w.edit.gear_id ? "selected" : ""}>${esc(g.name)}</option>`).join("")}</select></label>` : ""}
       ${w.est_note ? `<p class="small muted" style="margin:12px 0 0;line-height:1.55">${esc(w.est_note)}</p>` : ""}
       ${w.notes ? `<p class="small" style="margin:12px 0 0;color:var(--text2);line-height:1.55">${esc(w.notes)}</p>` : ""}
@@ -9721,7 +9731,7 @@
         modal(
           `<div class="modal-h"><div><h3>Compare</h3><div class="small muted">${esc(a.nice)} against ${esc(b.nice)}</div></div><button class="icon-btn" data-close>${I("x")}</button></div>
     <div class="modal-b"><table class="tbl"><thead><tr><th></th><th>${badge(a.sport)} ${esc(a.nice)}</th><th>${badge(b.sport)} ${esc(b.nice)}</th></tr></thead><tbody>
-      ${row("Duration", (w) => w.dur)}${row("Distance", (w) => w.dist)}${row("Pace / speed", (w) => w.pace)}${row("Avg HR", (w) => w.hr)}${row("Power", (w) => w.w || (w.est_w && "~" + w.est_w))}${row("TSS", (w) => w.tss)}${row("RPE", (w) => w.rpe)}</tbody></table>
+      ${row("Duration", (w) => w.dur)}${row("Distance", (w) => w.dist)}${row("Pace / speed", (w) => w.pace)}${row("Avg HR", (w) => w.hr)}${row("Power", (w) => w.w && (w.est_w ? "~" : "") + w.w)}${row("TSS", (w) => w.tss)}${row("RPE", (w) => w.rpe)}</tbody></table>
       <div id="cmpChart" style="margin-top:14px"></div></div>
     <div class="modal-f"><span class="grow"></span><button class="btn primary" data-close>Close</button></div>`,
           { width: 720 },
@@ -14626,7 +14636,7 @@
           return `<button class="mrk none" data-key="${e.sport}:${e.key}" title="${esc(e.hint)}"><div class="bd mrk-empty">${sportIcon(e.sport)}</div>
     <div class="g"><b>${esc(e.label)}</b><span>Not done yet &middot; tap for the times</span></div><span class="faint">&rsaquo;</span></button>`;
         return `<button class="mrk" data-key="${e.sport}:${e.key}" style="--c:${e.colour}"><div class="bd">${tierBadge(e, 44)}</div>
-    <div class="g"><b>${esc(e.label)}</b><span>${mcrTier(e)} · ${e.score}${e.gain ? ` · <i class="pr-gain">${esc(e.gain)} faster</i>` : ""}</span>
+    <div class="g"><b>${esc(e.label)}</b><span>${mcrTier(e)} · ${e.score}${e.gain ? ` · <i class="pr-gain">${esc(e.gain)} ${isPow(e) ? "more" : "faster"}</i>` : ""}</span>
       ${ladderBar(e)}</div>
     <div class="v"><b>${esc(e.time)}</b><span>${esc(e.pace || "")}</span></div></button>`;
       }
@@ -14688,7 +14698,7 @@
   ${
     (d.thresholds.length || d.mental) && RANK_SPORT === "All"
       ? `<div class="msec"><h3>Engine</h3><div class="mlist">${d.thresholds.map(mcrThr).join("")}${d.mental ? mcrMental(d.mental) : ""}</div>
-    <p class="small muted mcr-note">Your bike rank is the better of FTP and your best 20, 40, 100 or 160 km ride or race. Hills and drafting move those times, so read them as a guide.</p></div>`
+    <p class="small muted mcr-note">Your bike rank is the better of FTP and your best timed ride or race, 200 m to 160 km. Hills and drafting move those times, so read them as a guide.</p></div>`
       : ""
   }
 
@@ -14698,6 +14708,9 @@
     <p class="small muted mcr-note">Courses differ far more than a track does, so read these as a guide, not a stopwatch.</p></div>`
       : ""
   }
+
+  ${d.power.length && show("Bike") ? `<div class="msec"><h3>Power</h3><div class="mlist">${d.power.map(mcrRow).join("")}</div>
+    <p class="small muted mcr-note">Peak power as W/kg on the Coggan power profile, from a meter or a GPS estimate outdoors.</p></div>` : ""}
 
   ${d.off_bike.length && RANK_SPORT === "All" ? `<div class="msec"><h3>Off the bike</h3><div class="mlist">${d.off_bike.map(mcrRow).join("")}</div></div>` : ""}
 
@@ -14715,8 +14728,8 @@
   ${["Run", "Bike"]
     .filter((s) => groups.includes(s) && show(s))
     .map(
-      (s) => `<div class="msec"><h3>${s === "Bike" ? "Best power by ride length" : "Best paces"}</h3><div class="mcard"><div class="p">
-    <p class="small muted" style="margin:0 0 8px">${s === "Bike" ? "Your highest average power over a single ride at least this long" : "Your fastest pace for each distance you've ever held it"}</p>
+      (s) => `<div class="msec"><h3>${s === "Bike" ? "Power curve" : "Best paces"}</h3><div class="mcard"><div class="p">
+    <p class="small muted" style="margin:0 0 8px">${s === "Bike" ? "Your highest average power for each duration, from every ride's power stream" : "Your fastest pace for each distance you've ever held it"}</p>
     <div id="beCurve-${s}" class="small muted">Loading&hellip;</div></div></div></div>`,
     )
     .join("")}
