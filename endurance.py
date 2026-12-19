@@ -6545,7 +6545,7 @@ def _route_points(gpx, t0):
     """A workout-route GPX -> track points {t_s, dist_m, ele_m, lat, lon} relative to epoch `t0`."""
     if not gpx:
         return None
-    out, prev, dist = [], None, 0.0
+    fixes = []
     for e in ET.fromstring(gpx).iter():
         if _tag(e) != "trkpt":
             continue
@@ -6555,12 +6555,20 @@ def _route_points(gpx, t0):
                 tm = dt.datetime.fromisoformat(c.text.strip().replace("Z", "+00:00")).timestamp()
             elif _tag(c) == "ele":
                 ele = float(c.text)
-        here = (float(e.get("lat")), float(e.get("lon")))
-        if tm is None:
-            continue
+        if tm is not None:
+            fixes.append((tm, float(e.get("lat")), float(e.get("lon")), ele))
+    return route_track(fixes, t0)
+
+
+def route_track(fixes, t0):
+    """GPS fixes [(epoch_s, lat, lon, ele or None)] -> track points {t_s, dist_m, ele_m, lat, lon} from epoch `t0`.
+    The Health export's GPX and the phone's HealthKit route both arrive as this."""
+    out, prev, dist = [], None, 0.0
+    for tm, la, lo, ele in sorted(fixes, key=lambda f: f[0]):
+        here = (la, lo)
         dist += _haversine(prev, here) * 1000 if prev else 0
         prev = here
-        out.append(dict(t_s=tm - t0, dist_m=dist, lat=round(here[0], 5), lon=round(here[1], 5),
+        out.append(dict(t_s=tm - t0, dist_m=dist, lat=round(la, 5), lon=round(lo, 5),
                         **({"ele_m": ele} if ele is not None else {})))
     return out if len(out) >= 2 else None
 
@@ -6617,6 +6625,7 @@ def health_to_data(workouts, samples):
         if float(w["duration"]) < 30 and not w.get("totalDistance"):
             continue
         start = iso(w["startDate"])
+        route = route_track(w.get("route") or [], start.timestamp())  # [[t, lat, lon, ele]] from LiveWorkout.routes
         acts.append(
             dict(
                 date=start.date().isoformat(),
@@ -6626,6 +6635,7 @@ def health_to_data(workouts, samples):
                 dist_km=(w.get("totalDistance") or 0) / 1000,
                 avg_hr=w.get("avgHr") or None,
                 avg_w=None,
+                track=downsample_track(route) if route else None,
                 notes=f"Apple Health · {w.get('sourceName') or 'Workout'}",
             )
         )
@@ -8102,7 +8112,14 @@ class Api:
         from ride_power, and score it from that power like any other ride. est_w holds the same number and
         marks avg_w as an estimate, so real power arriving later (an edit, a FIT import) replaces it and a
         changed CdA, weight or forecast re-estimates it. Re-run after anything its inputs depend on."""
-        for r in self._db.execute("SELECT * FROM workouts WHERE sport='Bike' OR est_w IS NOT NULL").fetchall():
+        for row in self._db.execute("SELECT * FROM workouts WHERE sport='Bike' OR est_w IS NOT NULL").fetchall():
+            r = row
+            if r["avg_w"] and r["est_w"] is None and r["sport"] == "Bike":
+                # a device on an engine from before est_w keeps the estimate but not the column, and its edits sync
+                # back without it, so an estimate turns up looking like a meter's. Recognise our own number.
+                guesses = (ride_power(P, dict(r, track=None), shape=True), ride_power(P, r, shape=True))
+                if any(g and abs(g["watts"] - r["avg_w"]) <= 1 for g in guesses):
+                    r = dict(r, est_w=r["avg_w"])
             if r["avg_w"] and r["est_w"] is None:  # a meter's average with no stream: the estimate gives it a shape
                 t = workout_track(r)
                 e = t and not any(q.get("w") is not None for q in t) and ride_power(P, r, shape=True)
@@ -8120,7 +8137,7 @@ class Api:
             upd = dict(est_w=est, avg_w=est, track=json.dumps(track) if track else r["track"])
             upd["tss"] = estimate_tss(P, r["sport"], r["dur_s"], r["dist_km"] or 0, r["rpe"], r["avg_hr"], est)
             upd["kcal"] = estimate_kcal(P, r["sport"], r["dur_s"], r["dist_km"] or 0, est, upd["tss"])
-            if all(r[k] == v for k, v in upd.items()):
+            if all(row[k] == v for k, v in upd.items()):
                 continue
             self._db.execute(
                 f"UPDATE workouts SET {', '.join(k + '=?' for k in upd)} WHERE id=?", (*upd.values(), r["id"])
@@ -8242,6 +8259,8 @@ class Api:
             except Exception as e:  # one bad file shouldn't stop the batch
                 bad.append(f"{os.path.basename(p)}: {e}")
         added, dups, filled = self._import_activities(acts)
+        if filled:  # a file that only completed an existing ride (its GPS track, say) still moves its power
+            self._estimate_rides()
         return dict(ok=added, skipped=len(dups), dups=dups[:8], bad=bad, filled=filled, **(health or {}))
 
     def _import_activities(self, acts):
@@ -11266,7 +11285,9 @@ class Api:
     @_locked
     def import_health(self, workouts, samples):
         acts, _ = health_to_data(workouts or [], [])
-        added, dups, _ = self._import_activities(acts)
+        added, dups, filled = self._import_activities(acts)
+        if added or filled:  # a ride's route arrives here, and with it the power estimate's shape
+            self._estimate_rides()
         return dict(ok=True, added=added, skipped=len(dups), **self._health_daily(samples or []))
 
     def _health_daily(self, samples):
