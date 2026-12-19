@@ -409,6 +409,7 @@ DEFAULTS = dict(
     auto_adapt=True,
     plan_race="",
     plan_goal="",
+    pr_skip=[],  # "Sport:key@ident" results the athlete keeps out of a PR (pr_ident)
     goal="maintain",
     activity="light",
     protein_gkg=0.0,
@@ -2263,7 +2264,7 @@ def ftp_equivalent(watts, dur_s):
 TRACK_POINTS = 240  # downsample target: plenty for a profile chart, light enough to sync and export
 
 
-def best_span(xs, ys, span, sign=1, ok=None):
+def best_span(xs, ys, span, sign=1):
     """(rate, i, j) for the window xs[j] - xs[i] >= span with the best (ys[j] - ys[i]) / (xs[j] - xs[i]): highest
     when sign is 1, lowest when -1. xs must be ascending. On sparse samples the window overshoots `span`, which
     gives a floor - some `span`-long stretch inside it was at least that good - never an overstatement."""
@@ -2275,7 +2276,7 @@ def best_span(xs, ys, span, sign=1, ok=None):
         if j >= len(xs):
             break
         dx = xs[j] - xs[i]
-        if dx <= 0 or (ok and not ok(i, j)):
+        if dx <= 0:
             continue
         r = (ys[j] - ys[i]) / dx
         if best is None or r * sign > best[0] * sign:
@@ -2306,12 +2307,8 @@ def _peak_windows(pts):
             if b and b[0] > 0:
                 pw[secs] = round(b[0])
                 idx |= {b[1], b[2]}
-    eles = [p.get("ele_m") for p in pts]
-    # ponytail: a sprint down a hill isn't a sprint. Allow ~1% net drop plus GPS altitude noise; a wind-assisted
-    # flat one still counts, there's no way to see the wind per stretch.
-    flat = lambda i, j: eles[i] is None or eles[j] is None or eles[i] - eles[j] <= 0.01 * (ds[j] - ds[i]) + 2
     for km in SPRINT_KM:
-        b = best_span(ds, ts, km * 1000, -1, flat)
+        b = best_span(ds, ts, km * 1000, -1)
         if b and b[0] > 0:
             pd[km] = round(b[0] * km * 1000, 2)
             idx |= {b[1], b[2]}
@@ -2929,11 +2926,11 @@ def _scale(secs, have_km, want_km):
 
 
 def _efforts(rows, races, p):
-    """Every qualifying effort as {(sport, key): [(secs, date, source, workout id, real)]}, plus the sessions that
+    """Every qualifying effort as {(sport, key): [(secs, date, source, workout id)]}, plus the sessions that
     came close enough to have been meant as that distance but fell outside the window, so the page can say why.
-    `real` is a race, a hard session (RPE 8+) or a measured block: an easy run's average pace is not a best."""
+    Any recording counts; one the athlete doesn't trust is kept out by hand (Api.exclude_pr), not by a rule."""
     found, near = {}, {}
-    add = lambda k, secs, date, src, wid=0, real=True: found.setdefault(k, []).append((secs, date, src, wid, real))
+    add = lambda k, secs, date, src, wid=0: found.setdefault(k, []).append((secs, date, src, wid))
     rk, rs = p.get("recent_race_km") or 0, p.get("recent_race_s") or 0
     for sport, key, label, km in RECORD_EVENTS:
         for w in rows:
@@ -2941,7 +2938,6 @@ def _efforts(rows, races, p):
                 continue
             d = w["dist_km"] or 0
             wid = w["id"] if "id" in w.keys() else 0
-            hard = (w["rpe"] or 0) >= 8
             splits = json.loads(w["splits"]) if w["splits"] else None
             t = None
             if sport == "Bike" and "track" in w.keys() and w["track"]:  # the fastest stretch of the GPS track
@@ -2957,7 +2953,7 @@ def _efforts(rows, races, p):
                 # shorter the distance: a safe floor, never an overstatement, so it counts until real splits show
                 # something quicker. No upper cap - a 5K PR lifts the mile and 2 mile too, not just the next step
                 src = say("pr.source.pace", dist=leg_label(sport, d))
-                add((sport, key), w["dur_s"] * km / d, w["date"], src, wid, hard)
+                add((sport, key), w["dur_s"] * km / d, w["date"], src, wid)
             if d and counts_as(d, km, sport):  # logged as that distance: the clean case
                 adj = _scale(w["dur_s"], d, km)
                 add(
@@ -2970,7 +2966,6 @@ def _efforts(rows, races, p):
                         else say("pr.source.adjusted", logged=leg_label(sport, d))
                     ),
                     wid,
-                    hard,
                 )
             elif d and km * 0.8 <= d <= km * 1.35:
                 near.setdefault((sport, key), []).append((w["date"], d, w["dur_s"]))
@@ -3181,6 +3176,7 @@ def _ranked(hits, ref, p, label, **extra):
         date=date,
         source=src,
         wid=rest[0] if rest else 0,
+        skip_id=pr_ident(ranked[0]),
         count=len(hits),
         prev=hms(prev) if prev else "",
         gain=hms(prev - secs) if prev and prev > secs else "",
@@ -3241,10 +3237,12 @@ def power_ranks(rows, p):
     """Peak power for each ranked POWER_EVENTS duration, from every ride's power stream (a meter's, or the GPS
     estimate's), graded as W/kg the way FTP is. Weight is today's: the log keeps no weight per ride."""
     hits, kg, af = {}, p.get("weight_kg") or 0, age_factor(p.get("age", 30))
+    skip = set(p.get("pr_skip") or [])
     for w in rows:
         if SPORT_FAMILY.get(w["sport"], w["sport"]) == "Bike" and "track" in w.keys() and w["track"]:
             for secs, watts in track_peaks(w["track"])[0].items():
-                hits.setdefault(secs, []).append((watts, w["date"], w["id"], w["est_w"] is not None))
+                if f"Bike:p{secs}@w{w['id']}" not in skip:
+                    hits.setdefault(secs, []).append((watts, w["date"], w["id"], w["est_w"] is not None))
     out = []
     for secs, label, refs in POWER_EVENTS:
         if not refs:
@@ -3260,6 +3258,7 @@ def power_ranks(rows, p):
         prev = next((x[0] for x in h[1:] if x[0] < watts), None)
         out.append(dict(
             row, have=True, time=f"{watts:.0f} W", pace=f"{watts / kg:.2f} W/kg", date=date, wid=wid, count=len(h),
+            skip_id=f"w{wid}",
             source=say("pr.source.est_power" if est else "pr.source.power"), prev=f"{prev:.0f} W" if prev else "",
             gain=f"{watts - prev:.0f} W" if prev else "", to_next=f"{goal - watts:.0f} W" if goal else "",
             next_time=f"{goal:.0f} W" if goal else "", trend=None, age_graded=af != 1.0,
@@ -3268,11 +3267,23 @@ def power_ranks(rows, p):
     return out
 
 
+def pr_ident(hit):
+    """What names one result for an exclusion: its workout, or for a race or the profile benchmark, date and name."""
+    secs, date, src, *rest = hit
+    return f"w{rest[0]}" if rest and rest[0] else f"{date}|{src}"
+
+
+def _kept(p, rk, hits):
+    """`hits` for the event `rk` ("Sport:key") without the ones the athlete excluded."""
+    skip = set(p.get("pr_skip") or [])
+    return [h for h in hits or [] if f"{rk}@{pr_ident(h)}" not in skip]
+
+
 def records(rows, races, p):
     """Ranked personal bests - single sport, multisport and off the bike - the threshold ranks and milestones."""
     found, near, out = *_efforts(rows, races, p), []
     for sport, key, label, km in RECORD_EVENTS:
-        hits = found.get((sport, key))
+        hits = _kept(p, f"{sport}:{key}", found.get((sport, key)))
         if not hits:
             if sport in p.get("sports", []):
                 miss = near.get((sport, key))
@@ -3289,28 +3300,25 @@ def records(rows, races, p):
                     )
                 )
             continue
-        real = [h for h in hits if h[4]]
         out.append(
             _ranked(
-                real or hits,
+                hits,
                 ref_for(p, (sport, key)),
                 p,
                 label,
                 sport=sport,
                 key=key,
                 km=km,
-                pace=event_pace(sport, min(real or hits)[0], km),
-                training=not real,  # nothing raced or run hard at this distance yet: a floor from training
+                pace=event_pace(sport, min(hits)[0], km),
             )
         )
     multi_hits, off_hits = _multi_efforts(races)
     multi, focus = [], _my_focus(p, races)
     for key, label, preset, ref in MULTI_EVENTS:
         kind = race_kind(dict(legs=[dict(sport=s, km=k) for s, k in PRESETS[preset][1]]))
-        if key in multi_hits:
-            multi.append(
-                _ranked(multi_hits[key], ref[1] if _female(p) else ref[0], p, label, sport=kind, key=key, course=True)
-            )
+        hits = _kept(p, f"{kind}:{key}", multi_hits.get(key))
+        if hits:
+            multi.append(_ranked(hits, ref[1] if _female(p) else ref[0], p, label, sport=kind, key=key, course=True))
         elif race_focus([s for s, _ in PRESETS[preset][1]]) in focus:
             multi.append(
                 dict(
@@ -3334,7 +3342,8 @@ def records(rows, races, p):
             km=km,
             pace=fd("pace", min(hits)[0] / km),
         )
-        for km, hits in sorted(off_hits.items())
+        for km, hits in sorted((km, _kept(p, f"Brick:ob{km}", h)) for km, h in off_hits.items())
+        if hits
     ]
     thr = []
     for sport, val, shown, detail in _threshold_metrics(p):
@@ -3374,6 +3383,7 @@ def records(rows, races, p):
             else None
         ),
         bricks=brick_summary(rows),
+        excluded=len(p.get("pr_skip") or []),
         sex="F" if _female(p) else "M",
         age=int(p.get("age", 30) or 30),
         age_factor=round(age_factor(p.get("age", 30)), 3),
@@ -11408,12 +11418,28 @@ class Api:
         return out
 
     @_locked
+    def exclude_pr(self, key, ident):
+        """Keep one result out of the PR for event `key` ("Sport:key"). The session stays in the log."""
+        k = f"{key}@{ident}"
+        if k not in P["pr_skip"]:
+            P["pr_skip"] = P["pr_skip"] + [k]
+            self._save()
+        return dict(ok=True)
+
+    @_locked
+    def restore_prs(self):
+        """Let every excluded result count again."""
+        n, P["pr_skip"] = len(P["pr_skip"]), []
+        self._save()
+        return dict(ok=True, n=n)
+
+    @_locked
     def pr_history(self, sport, key):
         """Read-only: every dated effort at an event and the running best, for the step chart in its detail."""
         rows, races = self._workouts(), self._races(forecast=False)
         found, _ = _efforts(rows, races, P)
         multi, _off = _multi_efforts(races)
-        hits = found.get((sport, key)) or multi.get(key) or []
+        hits = _kept(P, f"{sport}:{key}", found.get((sport, key)) or multi.get(key))
         hits = sorted((h for h in hits if h[1]), key=lambda h: (h[1], h[0]))
         by_day = {}
         for secs, date, *_ in hits:

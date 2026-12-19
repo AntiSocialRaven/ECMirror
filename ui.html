@@ -7859,6 +7859,16 @@
       };
 
       let RANKS = null;
+      // results the athlete kept out of a PR, with the one way to bring them all back
+      const exclNote = (d) =>
+        d.excluded
+          ? `<div style="margin-top:10px"><button class="btn sm" onclick="restorePrs()">${I("undo")}${d.excluded} result${d.excluded === 1 ? "" : "s"} excluded from PRs &middot; restore</button></div>`
+          : "";
+      async function restorePrs() {
+        const x = await call("restore_prs");
+        toast("Results restored", `${x.n} excluded result${x.n === 1 ? "" : "s"} count toward your PRs again.`);
+        render();
+      }
       // which discipline the Ranks page is filtered to; shared by the desktop and phone renderers
       let RANK_SPORT = "All";
       PAGES.ranks = async (c) => {
@@ -7900,7 +7910,7 @@
       ...(rr ? [disc(rr, "Race day", col("Triathlon"), "race", `${rr.label} · ${rr.score}`)] : []),
     ].join("")}</div>
     <div class="small muted rk-foot">Graded against fixed world-class standards for a ${d.sex === "F" ? "woman" : "man"} of ${d.age}
-      (age factor ${d.age_factor}) &mdash; never against other people.</div>`
+      (age factor ${d.age_factor}) &mdash; never against other people.</div>${exclNote(d)}`
         : `<div class="empty" style="padding:20px">${I("medal")}<b>No ranks yet</b>Log a workout or a race result and your bests get graded.</div>
     <div class="row wrap" style="gap:10px;justify-content:center"><button class="btn sm" onclick="openEstimator()">${I("clock")}Estimate a time</button></div>`
     }
@@ -8092,7 +8102,7 @@
     <div class="sub">${[
       e.gain ? `<span class="pr-gain">${esc(e.gain)} ${isPow(e) ? "more" : "faster"} than before</span>` : "",
       e.date ? esc(shortDate(e.date)) : "",
-      e.training ? `<span title="No race or hard session at this distance yet: race it or run it hard to claim the rank">From training</span>` : esc(e.source),
+      esc(e.source),
     ]
       .filter(Boolean)
       .join(" &middot; ")}</div></button>`;
@@ -8242,7 +8252,7 @@
                 })
               : "from your profile",
           ],
-          ["Source", e.training ? `${e.source} (from training: no race or hard session at this distance yet)` : e.source],
+          ["Source", e.source],
           ["Qualifying efforts", `${e.count}`],
           ...(e.prev ? [["Previous best", `${e.prev} (${e.gain} ${isPow(e) ? "less" : "slower"})`]] : []),
           ...(e.next_time ? [[`${e.next} needs`, `${e.next_time}${e.to_next ? ` · ${e.to_next} to find` : ""}`]] : []),
@@ -8265,11 +8275,18 @@
       <div id="prSteps" hidden>${stepsTable(e)}</div>
       <div id="prHist" class="mt"></div>
     </div>
-    <div class="modal-f"><span class="grow"></span><button class="btn" data-close>Close</button>
+    <div class="modal-f">${e.skip_id ? `<button class="btn" id="prSkip" title="The session stays in your log; it just stops counting for this PR">${I("x")}Exclude from this PR</button>` : ""}<span class="grow"></span><button class="btn" data-close>Close</button>
       ${e.wid ? `<button class="btn primary" id="prWk">${I("bolt")}Open that workout</button>` : `<button class="btn primary" onclick="closeModal();go('log')">Open training log</button>`}</div>`,
           { width: 600 },
         );
         if ($("#prWk")) $("#prWk").onclick = () => (closeModal(), openWorkoutId(e.wid));
+        if ($("#prSkip"))
+          $("#prSkip").onclick = async () => {
+            await call("exclude_pr", key, e.skip_id);
+            closeModal();
+            toast("Excluded from this PR", "The session stays in your log. Restore it from the bottom of Ranks.");
+            render();
+          };
         call("pr_history", e.sport, e.key).then((hd) => {
           const pts = hd.points;
           if (!pts || pts.length < 2 || !$("#prHist")) return;
@@ -14659,7 +14676,7 @@
         const show = (s) => RANK_SPORT === "All" || RANK_SPORT === s;
         const chips = ["All", ...d.by_sport.map((s) => s.sport)];
         c.innerHTML = `<div class="page">
-  <div class="mday"><b>Your ranks</b><span>Graded for a ${d.sex === "F" ? "woman" : "man"} of ${d.age}</span></div>
+  <div class="mday"><b>Your ranks</b><span>Graded for a ${d.sex === "F" ? "woman" : "man"} of ${d.age}</span></div>${exclNote(d)}
 
   ${
     o
