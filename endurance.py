@@ -1770,7 +1770,11 @@ def ride_power(p, w, shape=False):
     wind = (w["wx_wind"] or 0) / 3.6 * WIND_AT_RIDER
     temp = w["wx_temp"] if w["wx_temp"] is not None else 15.0
     track = workout_track(w) or []
-    pts = [q for q in track if q.get("dist_m") is not None and q.get("t_s") is not None]
+    every = [q for q in track if q.get("dist_m") is not None and q.get("t_s") is not None]
+    pts = every[:1]
+    for q in every[1:]:  # 1 s GPS speed jitter differentiates into phantom sprints: estimate over >= EST_STEP_S steps
+        if q["t_s"] - pts[-1]["t_s"] >= EST_STEP_S or q is every[-1]:
+            pts.append(q)
     eles = [q["ele_m"] for q in pts if q.get("ele_m") is not None]
     rho = air_density(sum(eles) / len(eles) if eles else 0.0, temp, w["wx_dew"])
     drag = lambda v: 0.5 * rho * cda * (v * v + wind * wind / 2) * v
@@ -1806,6 +1810,10 @@ def ride_power(p, w, shape=False):
                 for k in parts:
                     parts[k] += f[k] * t
             moving, v0 = moving + t, v
+        nxt = None
+        for q in reversed(every):  # a skipped fix carries the mean of the step it falls in
+            nxt = q["w"] if "w" in q else nxt
+            q["w"] = nxt
         if moving < 60:
             return None
         parts = {k: x / moving for k, x in parts.items()}
@@ -2264,7 +2272,9 @@ def ftp_equivalent(watts, dur_s):
     return watts / min(1.05, max(0.25, (max(dur_s, 300) / 3600) ** -0.16))
 
 
-TRACK_POINTS = 240  # downsample target: plenty for a profile chart, light enough to sync and export
+EST_STEP_S = 10  # shortest step the ride-power estimate differentiates GPS speed and elevation over
+TRACK_POINTS = 6000  # stored resolution: 1 s fixes for 100 min, ~2 s for a 3 h ride. The FIT export and the short power
+VIEW_POINTS = 400  # ranks need the detail; charts and decoupling read a thinned copy, where 1 s GPS noise averages out
 
 
 def best_span(xs, ys, span, sign=1):
@@ -2389,8 +2399,8 @@ def workout_decoupling(w):
     sport = w["sport"] if w is not None else None
     if sport not in ("Run", "Bike", "Walk", "Hike"):
         return dict(ok=False, reason="Only scored for steady runs, walks, hikes and rides")
-    track = workout_track(w)
-    if not track or len(track) < 8:
+    track = downsample_track(workout_track(w) or [], VIEW_POINTS)
+    if len(track) < 8:
         return dict(ok=False, reason="No GPS track recorded for this session")
     dur = (track[-1].get("t_s") or 0) - (track[0].get("t_s") or 0)
     if dur < DECOUPLE_MIN_S:
@@ -6237,6 +6247,68 @@ def _parse_fit(path):
     return sport, start, dur, dist, hrs, watts, track
 
 
+_FIT_OUT = dict(Run=1, Bike=2, Swim=5, Walk=11, Ski=12, Row=15, Hike=17, Paddle=19, Strength=10)
+_FIT_INDOOR = dict(Run=1, Bike=6, Swim=17)  # treadmill, indoor_cycling, lap_swimming
+
+
+def write_fit(w, track, power=True):
+    """A workout row + its track -> the bytes of a FIT activity file (file_id, records, lap, session, activity).
+    `power` False leaves watts out: an estimate written into a FIT reads as a power meter's to Strava."""
+    import struct
+
+    try:
+        start = dt.datetime.fromisoformat(w["start"]) if w["start"] else None
+    except ValueError:
+        start = None
+    start = start or dt.datetime.fromisoformat(w["date"] + "T12:00")
+    t0 = int(start.timestamp()) - FIT_EPOCH
+    dur, dist = w["dur_s"] or 0, (w["dist_km"] or 0) * 1000
+    out, defs = bytearray(), {}  # (global, layout) -> local message type
+
+    def msg(glob, fields):  # fields: [(num, fmt, value)]; a definition goes out the first time a layout is seen
+        key = (glob, tuple((n, f) for n, f, _ in fields))
+        if key not in defs:
+            local = len(defs) % 16
+            defs.pop(next((k for k, v in defs.items() if v == local), None), None)
+            defs[key] = local
+            out.extend(struct.pack("<BBBHB", 0x40 | local, 0, 0, glob, len(fields)))
+            for n, f in key[1]:
+                out.extend(struct.pack("<BBB", n, struct.calcsize("<" + f), FIT_BASE[f]))
+        out.append(defs[key])
+        out.extend(struct.pack("<" + "".join(f for _, f, _ in fields), *(v for _, _, v in fields)))
+
+    sport = _FIT_OUT.get(w["sport"], 0)
+    sub = _FIT_INDOOR.get(w["sport"], 0) if w["indoor"] else 0
+    end = t0 + int(w["elapsed_s"] or dur)
+    msg(0, [(0, "B", 4), (1, "H", 255), (2, "H", 0), (4, "I", t0)])
+    for p in track or []:
+        fs = [(253, "I", t0 + int(round(p["t_s"]))), (5, "I", int(p["dist_m"] * 100))]
+        if p.get("lat") is not None:
+            fs += [(0, "i", int(p["lat"] / 180 * 2**31)), (1, "i", int(p["lon"] / 180 * 2**31))]
+        if p.get("ele_m") is not None:
+            fs.append((2, "H", max(0, min(0xFFFE, int((p["ele_m"] + 500) * 5)))))
+        if p.get("hr") is not None:
+            fs.append((3, "B", min(254, int(p["hr"]))))
+        if power and p.get("w") is not None:
+            fs.append((7, "H", min(0xFFFE, int(p["w"]))))
+        msg(20, fs)
+    totals = [(2, "I", t0), (7, "I", int((w["elapsed_s"] or dur) * 1000)), (8, "I", int(dur * 1000)),
+              (9, "I", int(dist * 100)), (11, "H", int(w["kcal"] or 0))]
+    msg(19, [(253, "I", end), (0, "B", 9), (1, "B", 1), *totals, (25, "B", sport)])
+    extra = [(16, "B", int(w["avg_hr"]))] if w["avg_hr"] else []
+    extra += [(20, "H", int(w["avg_w"]))] if power and w["avg_w"] else []
+    msg(18, [(253, "I", end), (0, "B", 8), (1, "B", 1), *totals, (5, "B", sport), (6, "B", sub),
+                 (25, "H", 0), (26, "H", 1), *extra])
+    msg(34, [(253, "I", end), (0, "I", int(dur * 1000)), (1, "H", 1), (2, "B", 0), (3, "B", 26), (4, "B", 1)])
+    head = struct.pack("<BBHI4s", 14, 0x20, 2132, len(out), b".FIT")
+    head += struct.pack("<H", _fit_crc(head))
+    body = head + bytes(out)
+    return body + struct.pack("<H", _fit_crc(body))
+
+
+FIT_BASE = dict(B=0x02, H=0x84, I=0x86, i=0x85)  # uint8, uint16, uint32, sint32 (enums share uint8's layout)
+
+
 def parse_activity(path):
     """FIT, TCX or GPX -> dict(date, sport, dur_s, dist_km, avg_hr, avg_w, track)."""
     hrs, watts, track = [], [], None
@@ -8030,7 +8102,7 @@ class Api:
         """Pace (or speed, for Bike) and elevation against distance, for the profile chart - built from the
         stored GPS track via workout_track, the shared accessor other features should use too."""
         w = self._db.execute("SELECT * FROM workouts WHERE id=?", (int(id),)).fetchone()
-        track = workout_track(w) if w else None
+        track = downsample_track(workout_track(w) or [], VIEW_POINTS) if w else None
         if not track or len(track) < 2:
             return None
         sport = w["sport"]
@@ -8357,7 +8429,10 @@ class Api:
         if auto and a.get("notes") and not a["notes"].startswith(("Apple Health", "Imported")):
             fill["notes"] = a["notes"]  # a Strava name ("Gobble Wobble") beats a generated one
         track = json.loads(w["track"]) if w.get("track") else None
-        if a.get("stream") and track and any(p.get(k) is None for p in track for k in ("hr", "w")):
+        metered = track and w.get("est_w") is None and any(p.get("w") is not None for p in track)
+        if track and not metered and len(a.get("track") or []) > len(track) * 1.5:
+            fill["track"] = json.dumps(a["track"])  # a track stored thin by an older version, now sent in full
+        elif a.get("stream") and track and any(p.get(k) is None for p in track for k in ("hr", "w")):
             # ponytail: a stored track has no absolute clock, so the Apple workout's own start anchors it; devices
             # usually start within seconds of each other. Store an epoch on tracks if HR must line up to the second.
             before = json.dumps(track)
@@ -8465,6 +8540,30 @@ class Api:
         wr.writerow(rows[0].keys() if rows else ["date"])
         wr.writerows([tuple(r) for r in rows])
         return dict(n=len(rows), text=buf.getvalue())
+
+    @_locked
+    def export_fit_data(self, id):
+        """One workout as a FIT file, base64 so it crosses the bridge. An estimated power stream is left out."""
+        import base64
+
+        w = self._db.execute("SELECT * FROM workouts WHERE id=?", (int(id),)).fetchone()
+        if not w:
+            return dict(ok=False, error="No such workout")
+        data = write_fit(w, workout_track(w), power=w["est_w"] is None)
+        return dict(ok=True, name=f"{w['date']}-{w['sport'].lower()}.fit", b64=base64.b64encode(data).decode())
+
+    def export_fit(self, id):
+        import base64
+
+        r = self.export_fit_data(id)
+        if not r["ok"]:
+            return r
+        path = self._save_dialog(r["name"], ("FIT activity (*.fit)",))
+        if not path:
+            return dict(ok=True, cancelled=True)
+        with open(path, "wb") as fh:
+            fh.write(base64.b64decode(r["b64"]))
+        return dict(ok=True, path=path)
 
     # ---- plan
     @_locked

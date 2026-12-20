@@ -9697,10 +9697,16 @@
       <div class="reclist">${w.splits.map((sp, i) => `<div><span class="small muted" style="width:28px">${i + 1}</span><span class="grow">${mmss(sp.dur_s)}</span><b>${esc(sp.pace)}</b></div>`).join("")}</div>`
           : ""
       }</div>
-    <div class="modal-f"><button class="btn danger" id="wdDel">${I("trash")}Delete</button><span class="grow"></span><button class="btn" id="wdEdit">${I("edit")}Edit</button><button class="btn primary" data-close>Close</button></div>`,
+    <div class="modal-f"><button class="btn danger" id="wdDel">${I("trash")}Delete</button><span class="grow"></span>${w.id ? `<button class="btn" id="wdFit">${I("down")}Export .fit</button>` : ""}<button class="btn" id="wdEdit">${I("edit")}Edit</button><button class="btn primary" data-close>Close</button></div>`,
           { width: 720 },
         );
         $("#wdEdit").onclick = () => openWorkout(w);
+        if ($("#wdFit"))
+          $("#wdFit").onclick = async () => {
+            const r = await call("export_fit", w.id);
+            if (!r.ok) return toast("Could not export", r.error, "bad");
+            if (!r.cancelled) toast("Exported .fit", w.est_w ? `${r.path} · estimated power left out` : r.path, "ok");
+          };
         $("#wdDel").onclick = async () => {
           closeModal();
           deleted(await call("delete_workouts", [w.id]), `${w.sport.toLowerCase()} on ${w.nice}`);
