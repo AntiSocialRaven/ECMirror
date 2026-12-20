@@ -130,7 +130,9 @@ STRAVA_DATE_FORMATS = (
 SPORT_FAMILY = {"Brick": "Bike"}
 
 # Apple Health workout types -> app sports. `transition` (triathlon T1/T2) is skipped; unknown types become Other.
-HEALTH_COLS = ("rhr", "hrv", "sleep_h", "weight_kg", "vo2max")  # wellness fields an Apple Health import can fill
+# overnight readings the watch takes while you sleep -> wellness column; early signs of illness or poor recovery
+NIGHT_KINDS = dict(respiratoryRate="resp", oxygenSaturation="spo2", appleSleepingWristTemperature="wrist_c")
+HEALTH_COLS = ("rhr", "hrv", "sleep_h", "weight_kg", "vo2max", *NIGHT_KINDS.values())  # an Apple Health import fills
 HEALTH_SPORTS = {
     **dict.fromkeys(["running", "runningTreadmill", "trackAndField", "wheelchairRunPace"], "Run"),
     **dict.fromkeys(["cycling", "bikingStationary", "handCycling"], "Bike"),
@@ -6625,7 +6627,15 @@ def health_to_data(workouts, samples):
         if float(w["duration"]) < 30 and not w.get("totalDistance"):
             continue
         start = iso(w["startDate"])
-        route = route_track(w.get("route") or [], start.timestamp())  # [[t, lat, lon, ele]] from LiveWorkout.routes
+        t0 = start.timestamp()
+        # the bridge adds what HealthKit records during the workout: route [[t, lat, lon, ele]], hr and power [[t, v]]
+        stream = sorted([(t, "hr", v) for t, v in w.get("hr") or []] + [(t, "w", v) for t, v in w.get("power") or []])
+        watts = [v for _, k, v in stream if k == "w"]
+        route = route_track(w.get("route") or [], t0)
+        meta = w.get("metadata") or {}
+        indoor = bool(re.search("Stationary|Treadmill|Pool|Machine", w.get("workoutType") or "")) or str(
+            meta.get("HKIndoorWorkout", "")
+        ).lower() in ("1", "true", "yes")
         acts.append(
             dict(
                 date=start.date().isoformat(),
@@ -6634,8 +6644,12 @@ def health_to_data(workouts, samples):
                 dur_s=float(w["duration"]),
                 dist_km=(w.get("totalDistance") or 0) / 1000,
                 avg_hr=w.get("avgHr") or None,
-                avg_w=None,
-                track=downsample_track(route) if route else None,
+                avg_w=round(sum(watts) / len(watts)) if watts else None,
+                kcal=round(w["totalEnergyBurned"]) if w.get("totalEnergyBurned") else None,
+                indoor=indoor,
+                track=downsample_track(stream_onto(route, stream, t0)) if route else None,
+                stream=stream,
+                t0=t0,
                 notes=f"Apple Health · {w.get('sourceName') or 'Workout'}",
             )
         )
@@ -6649,6 +6663,13 @@ def health_to_data(workouts, samples):
                 src[x.get("sourceName", "")] = src.get(x.get("sourceName", ""), 0) + float(x["value"])
         elif kind in ("restingHeartRate", "heartRateVariability", "weight", "vo2Max"):
             per.setdefault(d, {}).setdefault(kind, []).append(float(x["value"]))
+        elif kind in NIGHT_KINDS:
+            # breathing and oxygen are only comparable asleep: keep 8 pm-10 am, filed under the morning it ends
+            night = iso(x["endDate"]) + dt.timedelta(hours=4)
+            if night.hour < 14:
+                v = float(x["value"])
+                v = v * 100 if kind == "oxygenSaturation" and v <= 1 else v  # a fraction on some sources
+                per.setdefault(night.date().isoformat(), {}).setdefault(kind, []).append(v)
     daily = {}
     for d in set(per) | set(sleep):
         v = per.get(d, {})
@@ -6659,6 +6680,7 @@ def health_to_data(workouts, samples):
             weight_kg=v["weight"][-1] if v.get("weight") else None,
             sleep_h=round(max(sleep[d].values()) / 60, 2) if d in sleep else None,
             vo2max=mean("vo2Max"),
+            **{col: mean(kind) for kind, col in NIGHT_KINDS.items()},
         )
     return acts, daily
 
@@ -6697,8 +6719,9 @@ def open_db(path=DB_PATH):
             db.execute(f"ALTER TABLE wellness ADD COLUMN {col} INTEGER")
     if "hsrc" not in have:  # which of HEALTH_COLS were last written by a Health import (vs typed in)
         db.execute("ALTER TABLE wellness ADD COLUMN hsrc TEXT")
-    if "vo2max" not in have:
-        db.execute("ALTER TABLE wellness ADD COLUMN vo2max REAL")
+    for col in ("vo2max", *NIGHT_KINDS.values()):
+        if col not in have:
+            db.execute(f"ALTER TABLE wellness ADD COLUMN {col} REAL")
     for col, typ in (
         ("wx_temp", "REAL"),
         ("wx_dew", "REAL"),
@@ -7015,7 +7038,7 @@ def save_profile(db, touch=True):
 def readiness(rows, tsb, issues=()):
     """rows: wellness rows newest first; issues: health issues active today."""
     # a day with only a weight or VO2max reading is not a check-in: it says nothing about how the body feels
-    felt = ("rhr", "hrv", "sleep_h", "soreness", "stress", "fatigue")
+    felt = ("rhr", "hrv", "sleep_h", "soreness", "stress", "fatigue", *NIGHT_KINDS.values())
     rows = [r for r in rows if any(r[k] is not None for k in felt)]
     yesterday = (dt.date.today() - dt.timedelta(days=1)).isoformat()
     if rows and rows[0]["date"] < yesterday:
@@ -7035,7 +7058,8 @@ def readiness(rows, tsb, issues=()):
             )
         ]
     t, prev = rows[0], rows[1:8]
-    avg = lambda k: (lambda v: sum(v) / len(v) if v else None)([r[k] for r in prev if r[k]])
+    get = lambda r, k: r[k] if k in r.keys() else None  # an old database's rows lack the overnight columns
+    avg = lambda k: (lambda v: sum(v) / len(v) if v else None)([get(r, k) for r in prev if get(r, k)])
     score, notes = 100, []
     ra, ha = avg("rhr"), avg("hrv")
     if t["rhr"] and ra and t["rhr"] > ra + 5:
@@ -7044,6 +7068,17 @@ def readiness(rows, tsb, issues=()):
     if t["hrv"] and ha and t["hrv"] < ha * 0.9:
         score -= 20
         notes.append(f"HRV {t['hrv']:.0f} below {ha:.0f} avg")
+    # each of these tends to move a day or two before you feel ill; the margins sit above normal night-to-night noise
+    rr, tc, ox = get(t, "resp"), get(t, "wrist_c"), get(t, "spo2")
+    if rr and avg("resp") and rr > avg("resp") + 1.5:
+        score -= 15
+        notes.append(f"Breathing {rr:.1f}/min asleep vs {avg('resp'):.1f} usual - an early sign of illness")
+    if tc and avg("wrist_c") and tc > avg("wrist_c") + 0.5:
+        score -= 15
+        notes.append(f"Wrist temperature +{tc - avg('wrist_c'):.1f}°C overnight - often the first sign of getting ill")
+    if ox and ox < 94 and (not avg("spo2") or ox < avg("spo2") - 2):
+        score -= 10
+        notes.append(f"Blood oxygen {ox:.0f}% overnight, lower than usual")
     if t["sleep_h"]:
         if t["sleep_h"] < 6:
             score -= 15
@@ -8278,7 +8313,7 @@ class Api:
                 )
                 continue
             tss = estimate_tss(P, a["sport"], a["dur_s"], a["dist_km"], None, a["avg_hr"], a["avg_w"])
-            kcal = estimate_kcal(P, a["sport"], a["dur_s"], a["dist_km"], a["avg_w"], tss)
+            kcal = a.get("kcal") or estimate_kcal(P, a["sport"], a["dur_s"], a["dist_km"], a["avg_w"], tss)
             splits = self._take_watch_splits(a.get("start")) if a.get("start") else None
             self._db.execute(
                 "INSERT INTO workouts(date,start,sport,dur_s,dist_km,rpe,avg_hr,avg_w,tss,kcal,notes,indoor,splits"
@@ -10084,6 +10119,8 @@ class Api:
                 warn=pct < -1,
             )
         val = lambda v, k=None: (float(to_ui(k, v)) if k else round(v, 1)) if v is not None else None
+        temps = [r["wrist_c"] for r in rows[:30] if r["wrist_c"]]
+        wrist_base = sum(temps) / len(temps) if len(temps) >= 3 else None  # the watch reports change from your norm
         return dict(
             rows=[
                 dict(
@@ -10098,6 +10135,9 @@ class Api:
                     fatigue=o(r["fatigue"]),
                     mood=o(r["mood"]),
                     vo2max=o(r["vo2max"]),
+                    resp=o(r["resp"]),
+                    spo2=o(r["spo2"] and round(r["spo2"])),
+                    wrist=o(round(r["wrist_c"] - wrist_base, 1) if r["wrist_c"] and wrist_base else None),
                     notes=r["notes"] or "",
                 )
                 for r in rows
@@ -10114,6 +10154,8 @@ class Api:
                 sleep=[val(r["sleep_h"]) for r in asc],
                 fatigue=[val(r["fatigue"]) for r in asc],
                 vo2max=[val(r["vo2max"]) for r in asc],
+                resp=[val(r["resp"]) for r in asc],
+                wrist=[val(r["wrist_c"] - wrist_base) if r["wrist_c"] and wrist_base else None for r in asc],
             ),
             signals=fatigue_signals(rows, series, today),
             today=today.isoformat(),
@@ -10145,8 +10187,9 @@ class Api:
             return dict(ok=False, error=str(e))
         latest = max([r["date"] for r in self._wellness()] + [""])
         old = self._db.execute("SELECT * FROM wellness WHERE date=?", (v["date"],)).fetchone()
-        kinds["vo2max"] = "float"  # not on the form: the watch measures it, so a saved check-in keeps the reading
-        v["vo2max"] = old["vo2max"] if old else None
+        for k in ("vo2max", *NIGHT_KINDS.values()):  # not on the form: the watch measures them, so a save keeps them
+            kinds[k] = "float"
+            v[k] = old[k] if old else None
         # saving the check-in re-submits whatever the form showed; a Health value left unchanged stays Health's
         same = lambda c: old[c] is not None and v[c] is not None and abs(old[c] - v[c]) < 0.05
         keep = [c for c in (old["hsrc"] or "").split(",") if c in HEALTH_COLS and same(c)] if old else []

@@ -12602,6 +12602,21 @@
             }),
         );
       };
+      // what the watch read overnight; wrist temperature is shown as the change from your own recent nights
+      const wlNight = (r) => [
+        r.resp !== "" && `${r.resp} br/min`,
+        r.spo2 !== "" && `SpO₂ ${r.spo2}%`,
+        r.wrist !== "" && `${r.wrist > 0 ? "+" : ""}${r.wrist}° wrist`,
+      ];
+      const wlHasNight = (d) => d.charts.resp.some((v) => v != null) || d.charts.wrist.some((v) => v != null);
+      const wlNightCharts = (d, L, height) => {
+        if (d.charts.resp.some((v) => v != null))
+          lineChart($("#cR"), { labels: L, height, series: [{ name: "Breathing", color: MC.hrv, data: d.charts.resp }], tipfmt: (v) => v + " br/min" });
+        if (d.charts.wrist.some((v) => v != null))
+          lineChart($("#cT"), { labels: L, height, series: [{ name: "Wrist temp", color: MC.rhr, data: d.charts.wrist }], tipfmt: (v) => (v > 0 ? "+" : "") + v + "°C vs usual" });
+      };
+      const wlNightBody = (d) =>
+        `${d.charts.resp.some((v) => v != null) ? '<div class="small muted">Breathing rate asleep</div><div id="cR"></div>' : ""}${d.charts.wrist.some((v) => v != null) ? '<div class="small muted" style="margin-top:10px">Wrist temperature vs your usual</div><div id="cT"></div>' : ""}`;
       PAGES.wellness = async (c) => {
         const d = await call("wellness");
         wlRange(d);
@@ -12655,14 +12670,15 @@
   </div>
   ${
     d.charts.labels.length > 1
-      ? `<div class="grid ${vo2 ? "g2" : "g3"} mt">
+      ? `<div class="grid ${(3 + vo2 + wlHasNight(d)) % 2 ? "g3" : "g2"} mt">
     <div class="card"><div class="card-h"><h3>Body weight</h3>${legend([["Weight", MC.weight]])}</div><div class="card-b"><div id="cW"></div></div></div>
     <div class="card"><div class="card-h"><h3>Resting HR & HRV</h3>${legend([
       ["RHR", MC.rhr],
       ["HRV", MC.hrv],
     ])}</div><div class="card-b"><div id="cH"></div></div></div>
     <div class="card"><div class="card-h"><h3>Sleep</h3>${legend([["Hours", MC.sleep]])}</div><div class="card-b"><div id="cS"></div></div></div>
-    ${vo2 ? `<div class="card"><div class="card-h"><h3>VO2max</h3>${legend([["Watch", MC.vo2]])}</div><div class="card-b"><div id="cV"></div></div></div>` : ""}</div>`
+    ${vo2 ? `<div class="card"><div class="card-h"><h3>VO2max</h3>${legend([["Watch", MC.vo2]])}</div><div class="card-b"><div id="cV"></div></div></div>` : ""}
+    ${wlHasNight(d) ? `<div class="card"><div class="card-h"><h3>Overnight</h3></div><div class="card-b">${wlNightBody(d)}</div></div>` : ""}</div>`
       : ""
   }
   ${wlHeat(d)}
@@ -12673,7 +12689,7 @@
             .slice(0, WL_SHOW)
             .map(
               (r) => `<div class="hrow" data-d="${r.date}"><div class="hmain"><b>${esc(r.nice)}</b>
-      <span class="small muted">${[r.weight && `${r.weight} ${d.weight_unit}`, r.sleep && `${r.sleep} h sleep`, r.rhr && `RHR ${r.rhr}`, r.hrv && `HRV ${r.hrv}`].filter(Boolean).join(" · ") || "No numbers"}</span>
+      <span class="small muted">${[r.weight && `${r.weight} ${d.weight_unit}`, r.sleep && `${r.sleep} h sleep`, r.rhr && `RHR ${r.rhr}`, r.hrv && `HRV ${r.hrv}`, ...wlNight(r)].filter(Boolean).join(" · ") || "No numbers"}</span>
       <div class="rate-dots">${[
         ["Fatigue", r.fatigue],
         ["Sore", r.soreness],
@@ -12688,13 +12704,13 @@
             )
             .join("") + wlMore(d)
         : d.rows.length
-          ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Date</th><th class="num">Weight</th><th class="num">Sleep</th><th class="num">RHR</th><th class="num">HRV</th><th class="num">Fatigue</th><th class="num">Soreness</th><th class="num">Stress</th><th class="num">Mood</th><th>Notes</th><th></th></tr></thead>
+          ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Date</th><th class="num">Weight</th><th class="num">Sleep</th><th class="num">RHR</th><th class="num">HRV</th><th>Overnight</th><th class="num">Fatigue</th><th class="num">Soreness</th><th class="num">Stress</th><th class="num">Mood</th><th>Notes</th><th></th></tr></thead>
       <tbody>${d.rows
         .slice(0, WL_SHOW)
         .map(
           (
             r,
-          ) => `<tr data-d="${r.date}"><td><b style="font-weight:600">${esc(r.nice)}</b></td><td class="num">${r.weight}</td><td class="num">${r.sleep}</td><td class="num">${r.rhr}</td><td class="num">${r.hrv}</td><td class="num">${r.fatigue}</td><td class="num">${r.soreness}</td><td class="num">${r.stress}</td><td class="num">${r.mood}</td><td class="notes">${esc(r.notes)}</td>
+          ) => `<tr data-d="${r.date}"><td><b style="font-weight:600">${esc(r.nice)}</b></td><td class="num">${r.weight}</td><td class="num">${r.sleep}</td><td class="num">${r.rhr}</td><td class="num">${r.hrv}</td><td class="small muted">${wlNight(r).join(" · ")}</td><td class="num">${r.fatigue}</td><td class="num">${r.soreness}</td><td class="num">${r.stress}</td><td class="num">${r.mood}</td><td class="notes">${esc(r.notes)}</td>
       <td class="num"><button class="icon-btn" data-del="${r.date}" title="Delete">${I("trash")}</button></td></tr>`,
         )
         .join("")}</tbody></table></div>${wlMore(d)}`
@@ -12776,6 +12792,7 @@
                 tipfmt: (v) => v + " ml/kg/min",
               }),
             );
+          if (wlHasNight(d)) CHARTS.push(() => wlNightCharts(d, L, 140));
         }
       };
 
@@ -15161,7 +15178,8 @@
       "wl-h",
     )}
     ${mfold("Sleep", "Hours per night", '<div id="cS"></div>', "wl-s")}
-    ${vo2 ? mfold("VO2max", "From your watch", '<div id="cV"></div>', "wl-v") : ""}</div>`
+    ${vo2 ? mfold("VO2max", "From your watch", '<div id="cV"></div>', "wl-v") : ""}
+    ${wlHasNight(d) ? mfold("Overnight", "Breathing and wrist temperature", wlNightBody(d), "wl-n") : ""}</div>`
       : ""
   }
 
@@ -15173,7 +15191,7 @@
             .slice(0, WL_SHOW)
             .map(
               (r) => `<div class="mw-row" data-d="${r.date}"><div class="g"><b>${esc(r.nice)}</b>
-      <span class="small muted">${[r.weight && `${r.weight} ${d.weight_unit}`, r.sleep && `${r.sleep} h sleep`, r.rhr && `RHR ${r.rhr}`, r.hrv && `HRV ${r.hrv}`].filter(Boolean).join(" · ") || "No numbers"}</span>
+      <span class="small muted">${[r.weight && `${r.weight} ${d.weight_unit}`, r.sleep && `${r.sleep} h sleep`, r.rhr && `RHR ${r.rhr}`, r.hrv && `HRV ${r.hrv}`, ...wlNight(r)].filter(Boolean).join(" · ") || "No numbers"}</span>
       <span class="mw-dots">${[
         ["Fatigue", r.fatigue],
         ["Soreness", r.soreness],
@@ -15263,6 +15281,7 @@
                 series: [{ name: "VO2max", color: MC.vo2, data: d.charts.vo2max }],
                 tipfmt: (v) => v + " ml/kg/min",
               }),
+            "wl-n": () => wlNightCharts(d, L, 150),
           };
           $$("#content .mfold").forEach((f) => {
             const id = f.dataset.fold,
