@@ -2853,13 +2853,17 @@ def _best_window(splits, km):
 BEST_EFFORT_BIKE_S = [(s, lbl) for s, lbl, _ in POWER_EVENTS] + [(7200, "2 hr")]
 
 
+AVG_FLOOR_S = 1200  # shortest span a ride's average may fill without a power stream (see ride_bests)
+
+
 def ride_bests(w):
     """{secs: W} a ride proves it can hold, for each BEST_EFFORT_BIKE_S span: its power stream's peak, or its
-    own average for any span up to its length (some stretch of it averaged at least that), whichever is more."""
+    own average for a span up to its length, whichever is more. The average only stands in from AVG_FLOOR_S up: it
+    is a true floor for a 5 s sprint too, but a 77 W ride graded as your sprint is a rank no one recognises."""
     peaks = track_peaks(w["track"])[0] if "track" in w.keys() and w["track"] else {}
     out = {}
     for s, _ in BEST_EFFORT_BIKE_S:
-        v = max(peaks.get(s) or 0, (w["avg_w"] or 0) if (w["dur_s"] or 0) >= s else 0)
+        v = max(peaks.get(s) or 0, (w["avg_w"] or 0) if AVG_FLOOR_S <= s <= (w["dur_s"] or 0) else 0)
         if v:
             out[s] = round(v)
     return out
