@@ -2222,6 +2222,23 @@ def ref_for(p, key):
     return pair[1] if str(p.get("sex", "M")).upper().startswith("F") else pair[0]
 
 
+# score -> % of people who train and race that it beats. ponytail: a fixed curve read off age-grade spreads (a parkrun
+# or road-race field centres near 50-55%, 70% is "regional class", 80% "national"); a no-server app has no field of
+# its own to rank against. Bike power and the engine scores share the ladder, so they share the curve.
+BETTER_THAN = ((0, 0), (30, 5), (40, 15), (50, 45), (55, 62), (60, 75), (65, 86), (70, 93), (75, 97), (80, 99),
+               (85, 99.7), (90, 99.95), (100, 99.99))
+
+
+def better_than(score):
+    lo = BETTER_THAN[0]
+    for hi in BETTER_THAN:
+        if score <= hi[0]:
+            x = lo[1] + (hi[1] - lo[1]) * ((score - lo[0]) / (hi[0] - lo[0]) if hi[0] > lo[0] else 1)
+            return round(x, 2 if x >= 99.9 else 1 if x >= 99 else 0)
+        lo = hi
+    return BETTER_THAN[-1][1]
+
+
 def tier_of(score):
     """Tier, division and progress to the next tier for a 0-100 score."""
     for i, (name, lo, hi, label, colour) in enumerate(TIERS):
@@ -2234,6 +2251,7 @@ def tier_of(score):
                 cls=label,
                 colour=colour,
                 score=round(score, 1),
+                better=better_than(score),
                 pct=round(frac * 100),
                 next=nxt[0] if nxt else "",
                 next_at=nxt[1] if nxt else None,

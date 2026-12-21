@@ -7884,12 +7884,13 @@
         const show = (s) => all || RANK_SPORT === s;
         const engine = d.thresholds.filter((t) => show(t.sport)).map((t, i) => thrRow(t, i));
         if (d.mental && show("Run")) engine.push(mentalRow(d.mental, engine.length));
+        const beats = (t) => `better than ${t.better}%`;
         const gapTo = (t) => (t.next ? `${(t.next_at - t.score).toFixed(1)} to ${t.next}` : "top of the ladder");
         const disc = (t, label, dot, key, sub) => `<button class="rk-d" data-rk="${esc(key)}" style="--c:${t.colour}">
       ${tierBadge(t, 48)}
       <span class="rk-dt"><span class="rk-dl">${dot ? `<i class="dot" style="--c:${dot}"></i>` : ""}${esc(label)}</span>
         <b>${esc(t.tier)}${t.div ? " " + t.div : ""}</b>
-        <span class="rk-dm">${sub ? esc(sub) : `${t.score} &middot; ${esc(gapTo(t))}`}</span>
+        <span class="rk-dm">${sub ? esc(sub) : `${t.score} &middot; ${beats(t)} &middot; ${esc(gapTo(t))}`}</span>
         <i class="rk-mini"><i style="width:${Math.max(3, t.pct || 0)}%"></i></i></span></button>`;
         c.innerHTML = `<div class="page">
   <div class="card rk-hero" style="--c:${o ? o.colour : "var(--muted)"}">
@@ -7900,7 +7901,7 @@
       <div class="rk-id" onclick="rankLadder()" title="See the whole ladder">
         <div class="rk-eyebrow">Overall rank &middot; ${d.by_sport.length} discipline${d.by_sport.length === 1 ? "" : "s"}</div>
         <div class="rk-name">${esc(o.tier)}${o.div ? `<em>${o.div}</em>` : ""}</div>
-        <div class="rk-score"><b>${o.score}</b><span>/ 100</span>${o.next ? `<span class="rk-next">${esc(gapTo(o))}</span>` : ""}</div></div>
+        <div class="rk-score"><b>${o.score}</b><span>/ 100 &middot; ${beats(o)} of athletes</span>${o.next ? `<span class="rk-next">${esc(gapTo(o))}</span>` : ""}</div></div>
       <div class="rk-acts">
         <button class="btn sm" onclick="rankLadder()">${I("medal")}Rank ladder</button>
         <button class="btn sm" onclick="openEstimator()">${I("clock")}Estimate a time</button></div></div>
@@ -7910,7 +7911,7 @@
       ...(rr ? [disc(rr, "Race day", col("Triathlon"), "race", `${rr.label} · ${rr.score}`)] : []),
     ].join("")}</div>
     <div class="small muted rk-foot">Graded against fixed world-class standards for a ${d.sex === "F" ? "woman" : "man"} of ${d.age}
-      (age factor ${d.age_factor}) &mdash; never against other people.</div>${exclNote(d)}`
+      (age factor ${d.age_factor}). &ldquo;Better than&rdquo; is read off typical race fields, not a live comparison.</div>${exclNote(d)}`
         : `<div class="empty" style="padding:20px">${I("medal")}<b>No ranks yet</b>Log a workout or a race result and your bests get graded.</div>
     <div class="row wrap" style="gap:10px;justify-content:center"><button class="btn sm" onclick="openEstimator()">${I("clock")}Estimate a time</button></div>`
     }
@@ -8242,6 +8243,7 @@
         <div class="rank-facts">
         ${[
           [e.age_graded ? "Age-graded score" : "Score", `${e.score} / 100`],
+          ["Better than", `${e.better}% of people who train and race`],
           [
             "Set",
             e.date
@@ -8450,7 +8452,7 @@
         o
           ? `<div class="rank-hero">${tierBadge(o, 58)}<div class="who">
           <div class="tier">${esc(o.tier)}${o.div ? `<em>${o.div}</em>` : ""}</div>
-          <div class="cls">${o.cls ? esc(o.cls) + " &middot; " : ""}${o.score} out of 100</div></div></div>
+          <div class="cls">${o.cls ? esc(o.cls) + " &middot; " : ""}${o.score} out of 100 &middot; better than ${o.better}%</div></div></div>
         ${ladder(o)}`
           : ""
       }
@@ -14688,7 +14690,7 @@
           return `<button class="mrk none" data-key="${e.sport}:${e.key}" title="${esc(e.hint)}"><div class="bd mrk-empty">${sportIcon(e.sport)}</div>
     <div class="g"><b>${esc(e.label)}</b><span>Not done yet &middot; tap for the times</span></div><span class="faint">&rsaquo;</span></button>`;
         return `<button class="mrk" data-key="${e.sport}:${e.key}" style="--c:${e.colour}"><div class="bd">${tierBadge(e, 44)}</div>
-    <div class="g"><b>${esc(e.label)}</b><span>${mcrTier(e)} · ${e.score}${e.gain ? ` · <i class="pr-gain">${esc(e.gain)} ${isPow(e) ? "more" : "faster"}</i>` : ""}</span>
+    <div class="g"><b>${esc(e.label)}</b><span>${mcrTier(e)} · ${e.score} · beats ${e.better}%${e.gain ? ` · <i class="pr-gain">${esc(e.gain)} ${isPow(e) ? "more" : "faster"}</i>` : ""}</span>
       ${ladderBar(e)}</div>
     <div class="v"><b>${esc(e.time)}</b><span>${esc(e.pace || "")}</span></div></button>`;
       }
@@ -14697,7 +14699,7 @@
     <div class="v"><b>${mval(m.m)}</b></div></button>`;
       function mcrThr(t) {
         return `<button class="mrk" data-key="${t.sport}:thr" style="--c:${t.colour}"><div class="bd">${tierBadge(t, 44)}</div>
-    <div class="g"><b>${esc(THR_NAME[t.sport] || t.sport)}</b><span>${mcrTier(t)} · ${t.score}${t.coggan ? " · " + esc(t.coggan) : ""}</span>
+    <div class="g"><b>${esc(THR_NAME[t.sport] || t.sport)}</b><span>${mcrTier(t)} · ${t.score} · beats ${t.better}%${t.coggan ? " · " + esc(t.coggan) : ""}</span>
       ${ladderBar(t)}</div>
     <div class="v"><b>${esc(t.value)}</b></div></button>`;
       }
@@ -14718,7 +14720,7 @@
       ? `<button class="mhero mrk-hero" style="--c:${o.colour}" onclick="rankLadder()">
     <div class="hb">${tierBadge(o, 84)}</div>
     <div class="hw"><span class="small muted">Overall rank</span><h2>${esc(o.tier)}${o.div ? `<em>${o.div}</em>` : ""}</h2>
-      <p>${o.cls ? esc(o.cls) + " · " : ""}${o.score} / 100</p></div>
+      <p>${o.cls ? esc(o.cls) + " · " : ""}${o.score} / 100 · better than ${o.better}%</p></div>
     <div class="hl">${ladder(o)}</div>
     <div class="hf small muted">${I("medal")}See the whole ladder ${I("right")}</div></button>`
       : `<div class="mhero" style="--c:var(--muted)"><div class="top">${I("medal")}<span class="small muted">No ranks yet</span></div>
@@ -14802,7 +14804,7 @@
       : ""
   }
 
-  <div class="small muted" style="margin:14px 2px 0">Age factor ${d.age_factor}. Compared against fixed world-class standards stored in the app, never against other people.</div>
+  <div class="small muted" style="margin:14px 2px 0">Age factor ${d.age_factor}. Compared against fixed world-class standards stored in the app. &ldquo;Better than&rdquo; is read off typical race fields, not a live comparison.</div>
   </div>`;
         mcrWireFolds();
         $$("#content .mrk[data-key]").forEach((b) => (b.onclick = () => prDetail(b.dataset.key)));
