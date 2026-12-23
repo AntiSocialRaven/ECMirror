@@ -12838,8 +12838,9 @@
         };
       }
       const DARK = matchMedia("(prefers-color-scheme: dark)");
-      const isDark = () => BOOT.theme === "dark" || (BOOT.theme !== "light" && DARK.matches);
+      const isDark = (t = BOOT.theme) => t === "dark" || (t !== "light" && DARK.matches);
       function applyTheme() {
+        store.set("theme", BOOT.theme);
         document.documentElement.dataset.theme = isDark() ? "dark" : "light";
         $("#themeBtn").innerHTML = isDark() ? I("sun") : I("moon");
         $("#themeBtn").title = isDark() ? "Switch to light theme" : "Switch to dark theme";
@@ -12853,6 +12854,11 @@
       };
       // paint only, so it stays on this device rather than travelling with the profile
       const skin = () => store.get("skin", "terrain");
+      // the phone's loader mounts this page without running what is in its head, so the script up there that paints the
+      // saved style before the first frame never runs on a phone: every launch looked like the choice was not saved
+      document.documentElement.dataset.skin = skin();
+      // light or dark is kept by the engine, which on a phone takes seconds to start: until then, what it was last time
+      document.documentElement.dataset.theme = isDark(store.get("theme", "light")) ? "dark" : "light";
       function applySkin() {
         document.documentElement.dataset.skin = skin();
         CHARTS.forEach((f) => f());
