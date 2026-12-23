@@ -3422,6 +3422,25 @@ def _rank_trend(hits, goal_secs):
     return say("pr.trend.eta", date=f"{eta:%b} {eta.day}{year}")
 
 
+def only_average(hit):
+    """Whether a result is just the average pace of a longer session: true as a lower bound, but nobody went for it."""
+    return hit[2].startswith(say("pr.source.pace", dist="|").split("|")[0])
+
+
+def next_step(steps, score, now, power=False):
+    """The next division up and what it takes: `gap` in time or watts, `pct` as a share of the result it starts from."""
+    up = next((x for x in reversed(steps) if x["at"] > score), None)
+    if not up:
+        return None
+    need = now * up["at"] / score if power else now * score / up["at"]
+    gap = need - now if power else now - need
+    if gap <= 0:
+        return None
+    return dict(tier=up["tier"], div=up["div"], colour=up["colour"], need=f"{need:.0f} W" if power else hms(need),
+                gap=f"{max(1, math.ceil(gap))} W" if power else hms(max(1, math.ceil(gap))), pct=gap / now,
+                pace="" if power else up["pace"])
+
+
 def _ranked(hits, ref, p, label, **extra):
     """One ranked row from a list of (secs, date, source): the best, what it beat, and what the next tier costs.
 
@@ -3430,16 +3449,21 @@ def _ranked(hits, ref, p, label, **extra):
     """
     ranked = sorted(hits)
     secs, date, src, *rest = ranked[0]
-    prev = ranked[1][0] if len(ranked) > 1 else None
+    prev = next((h[0] for h in ranked[1:] if not only_average(h)), None)
     af = age_factor(p.get("age", 30), _female(p))
     t = tier_of(ref / max(1.0, secs * af) * 100)
     goal = ref / (t["next_at"] / 100) / af if t["next_at"] else None
     km = extra.get("km")
     steps = _steps(ref, p, extra["sport"], km)
+    floor = only_average(ranked[0])
+    if floor:  # an average that beat another average is not progress anyone made
+        prev = None
     return dict(
         label=label,
         have=True,
         steps=steps,
+        floor=floor,
+        step=next_step(steps, ref / max(1.0, secs * af) * 100, secs),
         secs=secs,
         time=hms(secs),
         date=date,
@@ -3533,9 +3557,11 @@ def power_ranks(rows, p):
         watts, date, wid, est = h[0]
         t = tier_of(watts / kg / af / ref * 100)
         goal = t["next_at"] / 100 * ref * af * kg if t["next_at"] else None
-        prev = next((x[0] for x in h[1:] if x[0] < watts), None)
+        # the same watts from the same ride over a longer time: its average, not a peak
+        floor = any(x[0] == watts and x[2] == wid for s2 in hits if s2 > secs for x in hits[s2])
+        prev = next((x[0] for x in h[1:] if x[0] < watts), None) if not floor else None
         out.append(dict(
-            row, have=True, time=f"{watts:.0f} W", pace=f"{watts / kg:.2f} W/kg", date=date, wid=wid, count=len(h),
+            row, floor=floor, step=next_step(row["steps"], watts / kg / af / ref * 100, watts, True), have=True, time=f"{watts:.0f} W", pace=f"{watts / kg:.2f} W/kg", date=date, wid=wid, count=len(h),
             skip_id=f"w{wid}",
             source=say("pr.source.est_power" if est else "pr.source.power"), prev=f"{prev:.0f} W" if prev else "",
             gain=f"{watts - prev:.0f} W" if prev else "", to_next=f"{goal - watts:.0f} W" if goal else "",
@@ -3668,6 +3694,74 @@ def records(rows, races, p):
         age_factor=round(age_factor(p.get("age", 30), _female(p)), 3),
         tiers=[dict(tier=n, at=lo, cls=lab, colour=c) for n, lo, _, lab, c in TIERS],
     )
+
+
+def rank_reach(r, p, ctl, n=3):
+    """The few results worth going after. `close`: a real result a small step from its next division, nearest first and a
+    new tier before a new division. `untested`: a distance only ever covered inside something longer, where the athlete's
+    other results say a real go would rank higher than what stands there."""
+    close, untested = [], []
+    for e in r["events"] + r["power"]:
+        base = dict(sport=e["sport"], key=e["key"], label=e["label"], km=e.get("km"))
+        if e.get("have") and not e["floor"]:
+            st = e["step"]
+            if st:
+                new = st["tier"] != e["tier"]
+                close.append((st["pct"] * (0.6 if new else 1), dict(
+                    base, kind="close", now=e["time"], tier=st["tier"], div=st["div"], colour=st["colour"],
+                    need=st["need"], gap=st["gap"], pace=st["pace"], new=new)))
+            continue
+        guess = None
+        if not e.get("have"):
+            continue  # a distance never covered at all is a project, not something within reach
+        if e["sport"] == "Run" and e.get("km") and any(x.get("have") and not x["floor"] for x in r["events"]
+                                                       if x["sport"] == "Run"):
+            guess = run_estimate(p, e["km"], ctl)[0]
+            score = grade_time(p, ("Run", e["key"]), guess)
+        elif e["key"] in ("p1200", "p3600") and p.get("ftp") and p.get("weight_kg"):
+            guess = p["ftp"] / (0.95 if e["key"] == "p1200" else 1)
+            ref = next(x[2] for x in POWER_EVENTS if x[0] == int(e["key"][1:]))[1 if _female(p) else 0]
+            score = guess / p["weight_kg"] / age_factor(p.get("age", 30), _female(p)) / ref * 100
+        if guess and score > e["score"] + 2.3:  # a division or so better than what is on record
+            t = tier_of(score)
+            untested.append((e["score"] - score, dict(
+                base, kind="untested", now=e.get("time") or "", tier=t["tier"], div=t["div"], colour=t["colour"],
+                need=f"{guess:.0f} W" if e["key"][0] == "p" else hms(guess), gap="", pace="", new=True)))
+    close.sort(key=lambda c: c[0])
+    close = [x for i, (far, x) in enumerate(close) if far <= 0.05 or i == 0]  # and the nearest one, however far
+    seen, first, more = set(), [], []  # the nearest of each discipline, before a second one from the same
+    for x in close:
+        (more if x["sport"] in seen else first).append(x)
+        seen.add(x["sport"])
+    rest = [min(untested, key=lambda c: c[0])[1]] if untested else []
+    return ((first + more)[:n - len(rest)] + rest)[:n]
+
+
+def rank_climbed(rows, races, p, today, weeks=52):
+    """How each discipline's rank was climbed by results: [[date, score, event], ...] with an entry each time the best
+    score rose, the first being where it stood when the year began."""
+    since = (today - dt.timedelta(weeks=weeks)).isoformat()
+    names = {(sp, k): ev_label(sp, lab, km) for sp, k, lab, km in RECORD_EVENTS}
+    af, by = age_factor(p.get("age", 30), _female(p)), {}
+    for key, hits in _efforts(rows, races, p)[0].items():
+        ref = ref_for(p, key)
+        for h in _kept(p, f"{key[0]}:{key[1]}", hits):
+            if h[1]:
+                by.setdefault(key[0], []).append((h[1], ref / max(1.0, h[0] * af) * 100, names[key]))
+    out = []
+    for sport in ("Swim", "Bike", "Run", "Row"):
+        best, pts = 0.0, []
+        for date, score, name in sorted(by.get(sport, []), key=lambda x: (x[0], -x[1])):
+            if score > best + 0.05:
+                best = score
+                row = [max(date, since), round(score, 1), name]
+                if pts and pts[-1][0] == row[0]:
+                    pts[-1] = row
+                else:
+                    pts.append(row)
+        if pts:
+            out.append(dict(sport=sport, pts=pts))
+    return out
 
 
 def _female(p):
@@ -14837,7 +14931,9 @@ class Api:
     @_locked
     def records(self):
         rows, races = self._workouts(), self._races(forecast=False)
-        return dict(records(rows, races, P), mental=mental_profile(rows, P, self._vo2(), run_race_dates(races)))
+        r, today = records(rows, races, P), dt.date.today()
+        return dict(r, mental=mental_profile(rows, P, self._vo2(), run_race_dates(races)), today=today.isoformat(),
+                    reach=rank_reach(r, P, self._series()[-1][1]), climbed=rank_climbed(rows, races, P, today))
 
     def _bests(self):
         r = records(self._workouts(), self._races(forecast=False), P)

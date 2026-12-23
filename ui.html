@@ -8177,7 +8177,7 @@
         font-weight: 800;
       }
       /* two inks and a slipped plate: a hard outline, and its shadow a little off register */
-      html[data-skin="roadbook"][data-theme] body :is(.card, .climb, .bib, .modal, .mcard, .mstat, .mnext, .mhero, .mfold, .mlv-metrics > div, .whatif, .coachstrip) {
+      html[data-skin="roadbook"][data-theme] body :is(.card, .climb, .bib, .modal, .mcard, .mstat, .mnext, .mrk, .mhero, .mfold, .mlv-metrics > div, .whatif, .coachstrip) {
         border: 2px solid var(--ink);
         border-radius: var(--r);
         backdrop-filter: none;
@@ -9283,6 +9283,9 @@
         border-top: 1px solid var(--border);
         color: var(--text2);
       }
+      .cl-read span:empty {
+        display: none;
+      }
       .survey .cl-read i {
         display: inline-block;
         width: 10px;
@@ -9346,6 +9349,198 @@
       }
       .survey .zb line {
         stroke: color-mix(in srgb, var(--c) 45%, var(--panel));
+      }
+      .survey .rb rect {
+        fill: color-mix(in srgb, var(--c) 13%, var(--panel));
+      }
+      .survey .rb text {
+        font-size: var(--fs-xs);
+        fill: color-mix(in srgb, var(--c) 45%, var(--text));
+        opacity: 0.75;
+      }
+      .survey .rp {
+        cursor: pointer;
+      }
+      .survey .rp .hit {
+        fill: transparent;
+      }
+      .survey .rp:hover .hit,
+      .survey .rp:focus-visible .hit {
+        fill: color-mix(in srgb, var(--text) 6%, transparent);
+      }
+      .survey .rp:focus {
+        outline: none;
+      }
+      .survey .plate {
+        fill: var(--panel);
+        stroke: var(--border);
+      }
+      .survey .rp .v {
+        font-family: var(--num);
+        font-size: var(--fs-md);
+        font-weight: 750;
+        paint-order: stroke;
+        stroke: var(--panel);
+        stroke-width: 3px;
+        stroke-linejoin: round;
+      }
+      /* only passed through: outlined, not filled in */
+      .survey .rp.floor .plate {
+        stroke: var(--border2);
+        stroke-dasharray: 3 3;
+      }
+      .survey .rp.floor .tb {
+        opacity: 0.42;
+      }
+      .survey .rp.floor .v {
+        fill: var(--muted);
+        font-weight: 600;
+      }
+      .survey .rp .add {
+        fill: none;
+        stroke: var(--border2);
+        stroke-width: 1.6;
+        stroke-linecap: round;
+      }
+      .survey .route.maybe,
+      .survey .way.maybe {
+        stroke-dasharray: 1 7;
+      }
+      .survey .way {
+        fill: none;
+        stroke: var(--c);
+        stroke-width: 3;
+        stroke-linejoin: round;
+        stroke-linecap: round;
+      }
+      .survey .up {
+        cursor: help;
+      }
+      .survey .end {
+        font-size: var(--fs-sm);
+        font-weight: 700;
+        paint-order: stroke;
+        stroke: var(--panel);
+        stroke-width: 3px;
+      }
+      .rk-reach {
+        margin: 22px 0 16px;
+      }
+      .rk-reach h3 {
+        margin: 0 0 10px;
+        font-size: var(--fs-lg);
+      }
+      .reaches {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(258px, 1fr));
+        gap: 12px;
+      }
+      .reach {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        padding: 14px;
+        border: 1px solid color-mix(in srgb, var(--c) 45%, var(--border));
+        border-radius: var(--r);
+        background: color-mix(in srgb, var(--c) 7%, var(--panel));
+      }
+      .reach .rgo {
+        display: flex;
+        gap: 12px;
+        flex: 1;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: inherit;
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+      }
+      .reach .tb {
+        flex: none;
+      }
+      /* on a phone they are swiped through, with the next one showing at the edge */
+      html.mobile .reaches {
+        grid-template-columns: none;
+        grid-auto-flow: column;
+        grid-auto-columns: 84%;
+        margin: 0 -12px;
+        padding: 0 12px 6px;
+        overflow-x: auto;
+        scroll-snap-type: x mandatory;
+        scroll-padding: 0 12px;
+        scrollbar-width: none;
+      }
+      html.mobile .reach {
+        scroll-snap-align: start;
+      }
+      .reach .rl svg {
+        width: 17px;
+        height: 17px;
+      }
+      #rankFilter {
+        margin-bottom: 16px;
+      }
+      .reach .g {
+        min-width: 0;
+      }
+      .reach .rl {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: var(--fs-sm);
+        color: var(--muted);
+        font-weight: 600;
+      }
+      .reach b {
+        display: block;
+        margin: 2px 0 3px;
+        font-family: var(--num);
+        font-size: var(--fs-xl);
+        line-height: 1.15;
+      }
+      .reach .rs {
+        display: block;
+        font-size: var(--fs-sm);
+        color: var(--text2);
+      }
+      .reach .btn {
+        align-self: flex-start;
+      }
+      [data-skin="roadbook"] .reach {
+        border: 2px solid var(--ink);
+      }
+      .rk-sec {
+        margin-bottom: 20px;
+      }
+      .rk-sec .climb {
+        margin-bottom: 0;
+      }
+      .rfold > summary {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 9px 6px;
+        color: var(--muted);
+        font-size: var(--fs-sm);
+        font-weight: 600;
+        list-style: none;
+        cursor: pointer;
+      }
+      .rfold > summary::-webkit-details-marker {
+        display: none;
+      }
+      .rfold > summary .chev {
+        width: 14px;
+        transition: transform 0.2s;
+      }
+      .rfold[open] > summary .chev {
+        transform: rotate(90deg);
+      }
+      .atleast {
+        margin-right: 6px;
+        font-size: var(--fs-xs);
+        color: var(--muted);
       }
       .survey .held {
         fill: color-mix(in srgb, var(--text) 13%, transparent);
@@ -11415,7 +11610,7 @@
           (b) =>
             (b.onclick = (e) => {
               e.stopPropagation();
-              $(`#content .rk-d[data-rk="${b.dataset.pin}"], #content .mrk-sport[data-sport="${b.dataset.pin}"]`)?.click();
+              $(`#content .rk-d[data-rk="${b.dataset.pin}"], #mrkChips [data-chip="${b.dataset.pin}"]`)?.click();
             }),
         );
       }
@@ -11602,6 +11797,173 @@
       // filtering or searching the log leaves standing only the peaks it still lists
       let TRAIL_IDS = null;
       const trailMatch = () => $$("#logSky .pk").forEach((x) => x.classList.toggle("off", !!TRAIL_IDS && !TRAIL_IDS.has(x.dataset.id)));
+
+      // ---- a discipline as a ridge over its distances, short to long, with the ranks as layers of height. Where it dips is
+      // where the athlete is weaker, or has never gone for it: a result that is only the average of something longer
+      // stands there hollow and dotted, because the real height is still unknown.
+      const rankBands = (tiers, lo, hi, Y, W, left) =>
+        tiers
+          .map((t, i) => ({ ...t, top: (tiers[i + 1] || { at: 100 }).at }))
+          .filter((t) => t.top > lo && t.at < hi)
+          .map((t) => {
+            const y1 = Y(Math.min(hi, t.top)),
+              y2 = Y(Math.max(lo, t.at));
+            return `<g class="rb" style="--c:${t.colour}"><rect x="0" y="${y1.toFixed(1)}" width="${W}" height="${(y2 - y1).toFixed(1)}"/>${y2 - y1 > 17 ? `<text x="${left ? 10 : W - 10}" y="${(y1 + 15).toFixed(1)}" text-anchor="${left ? "start" : "end"}">${esc(t.tier)}</text>` : ""}</g>`;
+          })
+          .join("");
+      const shortEvent = (e) => e.label.replace(/ (ride|sprint|power)\b.*$| · .*$/, "").replace("Half marathon", "Half");
+      const cheaply = (e) => `${mcrTier(e)}${e.floor ? " at least" : ""}`;
+      function rankProfile(el, list, tiers) {
+        if (!el) return;
+        const have = list.filter((e) => e.have),
+          W = el.clientWidth || 700,
+          small = W < 560,
+          H = small ? 296 : 306,
+          foot = H - 34,
+          top = 92,
+          at = (v, up) => (up ? tiers.map((t) => t.at).find((a) => a > v) || 100 : [...tiers].reverse().find((t) => t.at <= v).at),
+          lo = Math.max(0, at(Math.min(...have.map((e) => e.score)), 0) - 3),
+          hi = Math.min(100, at(Math.max(...have.map((e) => e.score)), 1) + 2),
+          Y = (v) => foot - ((v - lo) / (hi - lo)) * (foot - top),
+          cw = (W - (small ? 58 : 84)) / list.length,
+          X = (i) => cw * (i + 0.5),
+          size = small ? 30 : 38,
+          brief = (t) => (small && list.length > 5 ? t.replace(/^(\d+:\d\d):\d\d$/, "$1") : t); // hours and minutes will do
+        const pts = list.map((e, i) => ({ e, i, x: X(i), y: e.have ? Y(e.score) : foot })).filter((q) => q.e.have);
+        const seg = (a, b) => {
+          const m = (a.x + b.x) / 2;
+          return `C${m.toFixed(1)},${a.y.toFixed(1)} ${m.toFixed(1)},${b.y.toFixed(1)} ${b.x.toFixed(1)},${b.y.toFixed(1)}`;
+        };
+        const ground = pts.map((q, k) => (k ? seg(pts[k - 1], q) : `M0,${q.y.toFixed(1)}L${q.x.toFixed(1)},${q.y.toFixed(1)}`)).join("");
+        el.innerHTML = `<svg width="${W}" height="${H}" role="group" aria-label="${pts.map((q) => `${esc(q.e.label)}: ${esc(cheaply(q.e))}`).join(", ")}">
+      ${rankBands(tiers, lo, hi, Y, W, false)}
+      ${pts.length > 1 ? `<path class="held" d="${ground}L${W},${pts[pts.length - 1].y.toFixed(1)}L${W},${foot}L0,${foot}Z"/>` : ""}
+      ${pts.map((q, k) => (k ? `<path class="route${q.e.floor || pts[k - 1].e.floor ? " maybe" : ""}" d="M${pts[k - 1].x.toFixed(1)},${pts[k - 1].y.toFixed(1)}${seg(pts[k - 1], q)}"/>` : "")).join("")}
+      <line class="ground" x1="0" x2="${W}" y1="${foot}" y2="${foot}"/>
+      ${list
+        .map((e, i) => {
+          const x = X(i),
+            y = e.have ? Y(e.score) : foot - 20;
+          return `<g class="rp${e.floor ? " floor" : ""}${e.have ? "" : " none"}" data-key="${esc(e.sport)}:${esc(e.key)}" data-i="${i}" role="button" tabindex="0" aria-label="${esc(e.label)}, ${e.have ? `${esc(e.time)}, ${esc(cheaply(e))}` : "not done yet"}">
+        <rect class="hit" x="${(x - cw / 2).toFixed(1)}" y="${top - 26}" width="${cw.toFixed(1)}" height="${H - top + 26}"/>
+        ${
+          e.have
+            ? `<circle class="plate" cx="${x}" cy="${y}" r="${size * 0.62}"/>${tierBadge(e, size).replace("<svg ", `<svg x="${(x - size / 2).toFixed(1)}" y="${(y - size / 2).toFixed(1)}" `)}
+        <text class="v" x="${x}" y="${(y - size * 0.62 - 7).toFixed(1)}" text-anchor="middle">${esc(brief(e.time.replace(" W", "")))}</text>`
+            : `<circle class="add" cx="${x}" cy="${y}" r="11"/><path class="add" d="M${x - 4.5},${y}h9M${x},${y - 4.5}v9"/>`
+        }
+        <text class="ax" x="${x}" y="${foot + 20}" text-anchor="middle">${esc(small && list.length > 6 ? shortEvent(e).replace(" km", "k") : shortEvent(e))}</text></g>`;
+        })
+        .join("")}</svg>`;
+        const read = el.nextElementSibling;
+        const rest = () => {
+          const real = have.filter((e) => !e.floor),
+            loose = have.length - real.length;
+          read.innerHTML = `<span>${loose ? `<b>${real.length}</b> real effort${real.length === 1 ? "" : "s"}, <b>${loose}</b> ${loose === 1 ? "is just the average of a longer session" : "are just averages of longer sessions"}` : `<b>${real.length}</b> of ${list.length} done`}</span><span>${small ? "" : "Point at one to read it, click for the ladder"}</span>`;
+        };
+        const show = (i) => {
+          const e = list[i];
+          read.innerHTML = !e.have
+            ? `<span><b>${esc(e.label)}</b> not done yet</span><span></span>`
+            : e.floor
+              ? `<span><b>${esc(e.label)}</b> ${esc(e.time)}, at least ${esc(mcrTier(e))}. ${esc(e.source)}: a real attempt would beat it</span><span></span>`
+              : `<span><b>${esc(e.label)}</b> ${esc(e.time)}, ${esc(mcrTier(e))}${e.step ? `. ${esc(e.step.gap)} to ${esc(e.step.tier)} ${e.step.div}` : ""}</span><span>${e.date ? esc(shortDate(e.date)) : ""}</span>`;
+        };
+        $$(".rp", el).forEach((g) => {
+          const i = +g.dataset.i;
+          g.onpointerenter = g.onfocus = () => show(i);
+          g.onpointerleave = g.onblur = rest;
+          g.onclick = () => prDetail(g.dataset.key);
+          g.onkeydown = (ev) => (ev.key === "Enter" || ev.key === " ") && (ev.preventDefault(), g.onclick());
+        });
+        rest();
+      }
+
+      // ---- the way here: each discipline's best score over a year, a step up for every result that raised it
+      function rankClimb(el, d) {
+        if (!el) return;
+        const W = el.clientWidth || 700,
+          small = W < 560,
+          H = small ? 300 : 290,
+          foot = H - 28,
+          top = 92,
+          t0 = Date.parse(d.climbed.map((c) => c.pts[0][0]).sort()[0] + "T00:00Z"),
+          t1 = Date.parse(d.today + "T00:00Z"),
+          span = Math.max(864e5 * 14, t1 - t0),
+          pad = small ? 66 : 84,
+          X = (iso) => pad + ((Date.parse(iso + "T00:00Z") - t0) / span) * (W - pad - (small ? 44 : 74)),
+          all = d.climbed.flatMap((c) => c.pts.map((q) => q[1])).concat(d.by_sport.map((b) => b.score)),
+          floorOf = (v) => [...d.tiers].reverse().find((t) => t.at <= v).at,
+          lo = Math.max(0, floorOf(Math.min(...all)) - 1),
+          hi = Math.min(100, (d.tiers.map((t) => t.at).find((a) => a > Math.max(...all)) || 99) + 1),
+          Y = (v) => foot - ((v - lo) / (hi - lo)) * (foot - top),
+          tierAt = (v) => [...d.tiers].reverse().find((t) => t.at <= v);
+        const ends = [];
+        const lines = d.climbed.map((c) => {
+          const now = (d.by_sport.find((b) => b.sport === c.sport) || {}).score || c.pts[c.pts.length - 1][1],
+            last = c.pts[c.pts.length - 1];
+          let path = `M${X(c.pts[0][0]).toFixed(1)},${Y(c.pts[0][1]).toFixed(1)}`;
+          c.pts.slice(1).forEach((q, k) => (path += `H${X(q[0]).toFixed(1)}V${Y(q[1]).toFixed(1)}`));
+          path += `H${X(d.today).toFixed(1)}`;
+          // a result that carried the discipline into a new rank gets that rank's crest
+          const ups = c.pts.map((q, k) => (k && tierAt(q[1]).tier !== tierAt(c.pts[k - 1][1]).tier ? { q, t: tierAt(q[1]) } : null)).filter(Boolean);
+          ends.push({ sport: c.sport, y: Y(now), score: now });
+          return `<g style="--c:${col(c.sport)}"><path class="way" d="${path}"/>${now > last[1] + 0.3 ? `<path class="way maybe" d="M${X(d.today).toFixed(1)},${Y(last[1]).toFixed(1)}V${Y(now).toFixed(1)}"/>` : ""}
+        ${ups.map(({ q, t }) => `<g class="up" data-t="${esc(`${c.sport}: ${t.tier} on ${shortDate(q[0])}, with the ${q[2]}`)}"><circle class="plate" cx="${X(q[0]).toFixed(1)}" cy="${Y(q[1]).toFixed(1)}" r="16"/>${tierBadge({ tier: t.tier, div: "", colour: t.colour }, 26).replace("<svg ", `<svg x="${(X(q[0]) - 13).toFixed(1)}" y="${(Y(q[1]) - 13).toFixed(1)}" `)}</g>`).join("")}</g>`;
+        });
+        // names at the ends, kept off each other
+        ends.sort((a, b) => a.y - b.y).forEach((e, k) => (e.ty = Math.max(e.y + 4, k ? ends[k - 1].ty + 16 : 0)));
+        let month = "",
+          free = 0;
+        const months = Array.from({ length: Math.ceil(span / 864e5 / 7) + 1 }, (_, i) => {
+          const day = new Date(t0 + i * 7 * 864e5),
+            iso = day.toISOString().slice(0, 10),
+            m = day.toLocaleDateString("en-US", { month: "short", timeZone: "UTC" }),
+            x = X(iso),
+            out = m !== month && x >= free && x < W - 40 ? `<text class="ax" x="${x.toFixed(1)}" y="${foot + 18}">${m}</text>` : "";
+          if (out) free = x + 40;
+          month = m;
+          return out;
+        }).join("");
+        el.innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="${d.climbed.map((c) => `${esc(c.sport)} from ${c.pts[0][1]} to ${c.pts[c.pts.length - 1][1]}`).join(", ")}">${rankBands(d.tiers, lo, hi, Y, W, true)}
+      ${lines.join("")}
+      ${ends.map((e) => `<circle cx="${X(d.today).toFixed(1)}" cy="${e.y.toFixed(1)}" r="4.5" style="fill:${col(e.sport)}"/><text class="end" x="${(X(d.today) + 9).toFixed(1)}" y="${e.ty.toFixed(1)}" style="fill:${col(e.sport)}">${esc(e.sport)}</text>`).join("")}
+      <line class="ground" x1="0" x2="${W}" y1="${foot}" y2="${foot}"/>${months}</svg>`;
+        const read = el.nextElementSibling,
+          jump = d.climbed.map((c) => ({ sport: c.sport, up: c.pts[c.pts.length - 1][1] - c.pts[0][1] })).sort((a, b) => b.up - a.up)[0];
+        const rest = () => (read.innerHTML = `<span>${jump && jump.up > 0.5 ? `<b>${esc(jump.sport)}</b> climbed the most, up ${jump.up.toFixed(1)}` : "Holding steady"}</span><span>${small ? "" : "A step is a better result, a crest a new rank"}</span>`);
+        $$(".up", el).forEach((g) => {
+          g.onpointerenter = g.onclick = () => (read.innerHTML = `<span><b>${g.dataset.t}</b></span><span></span>`);
+          g.onpointerleave = rest;
+        });
+        rest();
+      }
+
+      // the results a small step from the next rank, or never really gone for
+      const reachCards = (list) =>
+        list
+          .map(
+            (x, i) => `<div class="reach" style="--c:${x.colour}">
+      <button type="button" class="rgo" data-key="${esc(x.sport)}:${esc(x.key)}" aria-label="${esc(x.label)}, details">${tierBadge(x, 46)}
+        <span class="g"><span class="rl">${sportIcon(x.sport)}${esc(x.label)}</span>
+        <b>${x.kind === "close" ? `${esc(x.gap)} to ${esc(x.tier)} ${x.div}` : `Probably ${esc(x.tier)} ${x.div}`}</b>
+        <span class="rs">${x.kind === "close" ? `${esc(x.now)} now, ${esc(x.need)} gets it${x.pace ? `, ${esc(x.pace)}` : ""}` : `Never tested: ${esc(x.now)} is only the average of a longer ${x.sport === "Run" ? "run" : "ride"}. ${/^p\d/.test(x.key) ? "Your FTP says" : "Your other runs say"} about ${esc(x.need)}`}</span></span></button>
+      <button type="button" class="btn sm" data-try="${i}">${I("cal")}Plan an attempt</button></div>`,
+          )
+          .join("");
+      // a go at a result, on the calendar: warm-up and target written out, the plan makes room around it
+      function planTry(x) {
+        const pow = /^p(\d+)$/.exec(x.key),
+          secs = pow ? +pow[1] : clockSecs(x.need),
+          mins = Math.max(30, Math.round((secs * (pow ? 1 : 1.02)) / 60 / 5) * 5 + 30);
+        editScheduled(null, null, {
+          sport: x.sport,
+          date: addDays(BOOT.today, 3),
+          h: Math.floor(mins / 60) || "",
+          m: mins % 60 || "",
+          notes: `${x.label} flat out: ${x.need} is ${x.tier}${x.div ? " " + x.div : ""}. Warm up 20 min, a few short pick-ups, then go`,
+        });
+      }
 
       // ---- zones as heights: how long the athlete has held each of them. The ridge is their best at every duration, the
       // dots are the last four weeks' sessions. Paces are drawn as speed, so harder is always higher.
@@ -13386,6 +13748,33 @@
         toast("Results restored", `${x.n} excluded result${x.n === 1 ? "" : "s"} count toward your PRs again.`);
         render();
       }
+      // one discipline: its ridge, and every result behind it for whoever wants the list
+      const rankSection = (id, title, rank, list, body, sport) =>
+        list.some((e) => e.have)
+          ? `<div class="rk-sec" ${sport ? lk("sport", sport) : ""}>${pic(id, `<h2>${esc(title)} ${rank ? `<small>${esc(mcrTier(rank))}, ${rank.score}</small>` : ""}</h2><p>${esc(rankWords(list))}</p>`)}
+    <details class="rfold" data-rf="${id}"><summary>${I("right", "i chev")}All ${list.length} results</summary>${body}</details></div>`
+          : "";
+      // what the ridge says, from the results that were really gone for
+      function rankWords(list) {
+        const real = list.filter((e) => e.have && !e.floor).sort((a, b) => b.score - a.score);
+        if (!real.length) return "No real efforts yet: these are averages of longer sessions";
+        const a = real[0],
+          z = real[real.length - 1];
+        return real.length < 2 || a.score - z.score < 3 ? `Best at ${shortEvent(a)}${real.length > 1 ? ", and level right across" : ""}` : `Strongest at ${shortEvent(a)}, most to gain at ${shortEvent(z)}`;
+      }
+      function rankPictures(d, groups, show) {
+        CHARTS.push(() => {
+          groups.filter(show).forEach((s) => rankProfile($(`#rp-${s}`), d.events.filter((e) => e.sport === s), d.tiers));
+          rankProfile($("#rp-power"), d.power, d.tiers);
+          rankClimb($("#rankWay"), d);
+        });
+        $$("#content [data-try]").forEach((b) => (b.onclick = () => planTry(d.reach[+b.dataset.try])));
+        $$("#content .rfold").forEach((f) => {
+          f.open = store.get("rf." + f.dataset.rf, false);
+          f.addEventListener("toggle", () => store.set("rf." + f.dataset.rf, f.open));
+        });
+      }
+      const rankOf = (d, s) => d.by_sport.find((x) => x.sport === s);
       // which discipline the Ranks page is filtered to; shared by the desktop and phone renderers
       let RANK_SPORT = "All";
       PAGES.ranks = async (c) => {
@@ -13435,6 +13824,8 @@
     }
   </div>
 
+  ${d.reach.length && all ? `<div class="rk-reach"><h3>Within reach</h3><div class="reaches">${reachCards(d.reach)}</div></div>` : ""}
+
   ${
     groups.length > 1
       ? `<div class="rank-filter" id="rankFilter">${["All", ...groups]
@@ -13445,6 +13836,11 @@
           .join("")}</div>`
       : ""
   }
+
+  ${groups.filter(show).map((s) => rankSection(`rp-${s}`, s, rankOf(d, s), ev(s), prGrid(ev(s)), s)).join("")}
+  ${show("Bike") ? rankSection("rp-power", "Bike power", null, d.power, prGrid(d.power), "") : ""}
+
+  ${all && d.climbed.length ? pic("rankWay", "<h2>The way here</h2><p>Each discipline's best over the last year</p>") : ""}
 
   ${
     engine.length
@@ -13483,33 +13879,6 @@
     </div></div>`
       : ""
   }
-
-  ${
-    d.power.length && show("Bike")
-      ? `<div class="card mt"><div class="card-h"><div><h3>${badge("Bike")} Power</h3>
-    <div class="sub">Peak power for each duration as W/kg, graded on the Coggan power profile &mdash; from a power meter, or estimated from GPS outdoors</div></div></div>
-    <div class="card-b">${prGrid(d.power)}</div></div>`
-      : ""
-  }
-
-  ${groups
-    .filter(show)
-    .map(
-      (s) => `<div class="card mt"><div class="card-h"><div><h3>${s} bests</h3>
-    <div class="sub">From logged sessions, race results and the fastest block inside a longer session</div></div>
-    </div>
-    <div class="card-b">${prGrid(ev(s))}</div></div>`,
-    )
-    .join("")}
-
-  ${["Run", "Bike"]
-    .filter((s) => groups.includes(s) && show(s))
-    .map(
-      (s) => `<div class="card mt"><div class="card-h"><div><h3>${s === "Bike" ? "Power curve" : "Best paces"}</h3>
-    <div class="sub">${s === "Bike" ? "Your highest average power for each duration, from every ride's power stream" : "Your fastest pace for each distance you've ever held it"}</div></div></div>
-    <div class="card-b"><div id="beCurve-${s}" class="small muted">Loading&hellip;</div></div></div>`,
-    )
-    .join("")}
 
   ${
     all && d.bricks
@@ -13556,7 +13925,7 @@
               render();
             }),
         );
-        loadBestEfforts(groups, show);
+        rankPictures(d, groups, show);
       };
       // feature 46: fetched after the rest of the ranks page so one slow sport never blocks the others
       async function loadBestEfforts(groups, show) {
@@ -13615,7 +13984,7 @@
       const isPow = (e) => /^p\d/.test(e.key);
       function prRow(e, i = 0) {
         return `<button class="pr" style="--n:${i}" data-key="${e.sport}:${e.key}">
-    <div class="hd">${sportIcon(e.sport)}<b>${esc(e.label)}</b></div><div class="chip-go">${tierChip(e)}${I("right", "i chev")}</div>
+    <div class="hd">${sportIcon(e.sport)}<b>${esc(e.label)}</b></div><div class="chip-go">${e.floor ? '<span class="atleast">at least</span>' : ""}${tierChip(e)}${I("right", "i chev")}</div>
     <div class="t">${esc(e.time)}</div><div class="rt">${esc(e.pace || "")}</div>
     ${ladder(e, e.to_next ? (/^0:0?0$/.test(e.to_next) ? "under a second to " : `${e.to_next} to `) : "", 24)}
     <div class="sub">${[
@@ -14710,8 +15079,8 @@
         };
         setTimeout(() => $("#locF").q.focus(), 30);
       }
-      async function editScheduled(uid, pre) {
-        const f0 = { ...(await call("schedule_form", uid || null)), ...(pre || {}) };
+      async function editScheduled(uid, pre, fill) {
+        const f0 = { ...(await call("schedule_form", uid || null)), ...(pre || {}), ...(fill || {}) };
         modal(
           `<div class="modal-h"><div><h3>${pre ? "Remake this week" : uid ? "Edit session" : "Schedule a session"}</h3><div class="sub">${pre ? "Say what you want to do and when. The rest of the week is rebuilt around it, keeping the same hours." : "The plan works around it, and you get a briefing with the weather and what to wear."}</div></div><button class="icon-btn" data-close aria-label="Close">${I("x")}</button></div>
     <form class="modal-b form-grid" id="scF">
@@ -20725,7 +21094,7 @@
           return `<button class="mrk none" data-key="${e.sport}:${e.key}" title="${esc(e.hint)}"><div class="bd mrk-empty">${sportIcon(e.sport)}</div>
     <div class="g"><b>${esc(e.label)}</b><span>Not done yet &middot; tap for the times</span></div><span class="faint">&rsaquo;</span></button>`;
         return `<button class="mrk" data-key="${e.sport}:${e.key}" style="--c:${e.colour}"><div class="bd">${tierBadge(e, 44)}</div>
-    <div class="g"><b>${esc(e.label)}</b><span>${mcrTier(e)} · ${e.score} · beats ${e.better}%${e.gain ? ` · <i class="pr-gain">${esc(e.gain)} ${isPow(e) ? "more" : "faster"}</i>` : ""}</span>
+    <div class="g"><b>${esc(e.label)}</b><span>${mcrTier(e)} · ${e.floor ? "at least, never tested" : `${e.score} · beats ${e.better}%`}</span>
       ${ladderBar(e)}</div>
     <div class="v"><b>${esc(e.time)}</b><span>${esc(e.pace || "")}</span></div></button>`;
       }
@@ -20764,26 +21133,15 @@
       <div class="acts"><button class="btn primary" onclick="openWorkout()">${I("plus")}Log workout</button></div></div>`
   }
 
+  ${d.reach.length ? `<div class="msec"><h3>Within reach</h3><div class="reaches">${reachCards(d.reach)}</div></div>` : ""}
+
   <div class="msec"><div class="mlist"><button class="mnext" onclick="openEstimator()">${I("clock")}<span class="g"><b>Estimate a time</b><span>Any distance or event, at your current fitness</span></span>${I("right")}</button></div></div>
 
-  ${
-    d.by_sport.length
-      ? `<div class="msec"><h3>By discipline</h3><div class="mlist">${d.by_sport
-          .map(
-            (s) => `<button class="mnext mrk-sport" ${lk("sport", s.sport)} style="--c:${s.colour}" data-sport="${esc(s.sport)}">
-    ${tierBadge(s, 40)}<span class="g"><b>${esc(s.sport)}</b><span>${mcrTier(s)} · ${s.score}</span></span>${I("right")}</button>`,
-          )
-          .join("")}
-    ${
-      rr
-        ? `<button class="mnext mrk-sport" style="--c:${rr.colour}" onclick="document.getElementById('mrk-race')&&document.getElementById('mrk-race').scrollIntoView({behavior:'smooth'})">
-      ${tierBadge(rr, 40)}<span class="g"><b>Race day</b><span>${mcrTier(rr)} · ${esc(rr.label)}</span></span>${I("right")}</button>`
-        : ""
-    }</div></div>`
-      : ""
-  }
-
   ${d.by_sport.length > 1 ? `<div class="mchips" id="mrkChips">${chips.map((s) => `<button class="${s === RANK_SPORT ? "on" : ""}" data-chip="${esc(s)}">${esc(s)}</button>`).join("")}</div>` : ""}
+
+  <div class="msec">${groups.filter(show).map((s) => rankSection(`rp-${s}`, s, rankOf(d, s), d.events.filter((e) => e.sport === s), `<div class="mlist">${d.events.filter((e) => e.sport === s).map(mcrRow).join("")}</div>`, s)).join("")}
+  ${show("Bike") ? rankSection("rp-power", "Bike power", null, d.power, `<div class="mlist">${d.power.map(mcrRow).join("")}</div>`, "") : ""}
+  ${RANK_SPORT === "All" && d.climbed.length ? pic("rankWay", "<h2>The way here</h2><p>Each discipline's best over the last year</p>") : ""}</div>
 
   ${
     (d.thresholds.length || d.mental) && RANK_SPORT === "All"
@@ -20794,35 +21152,14 @@
 
   ${
     d.multi.length && RANK_SPORT === "All"
-      ? `<div class="msec" id="mrk-race"><h3>Race ranks</h3><div class="mlist">${d.multi.map(mcrRow).join("")}</div>
+      ? `<div class="msec" id="mrk-race"><h3>Race ranks</h3><div class="mlist">${d.multi.filter((e) => e.have).map(mcrRow).join("")}</div>${
+          d.multi.some((e) => !e.have) ? `<div class="rk-todo"><span>Not done yet</span>${d.multi.filter((e) => !e.have).map((e) => `<button class="rk-chip" data-key="${e.sport}:${e.key}">${esc(e.label)}</button>`).join("")}</div>` : ""
+        }
     <p class="small muted mcr-note">Courses differ far more than a track does, so read these as a guide, not a stopwatch.</p></div>`
       : ""
   }
 
-  ${d.power.length && show("Bike") ? `<div class="msec"><h3>Power</h3><div class="mlist">${d.power.map(mcrRow).join("")}</div>
-    <p class="small muted mcr-note">Peak power as W/kg on the Coggan power profile, from a meter or a GPS estimate outdoors.</p></div>` : ""}
-
   ${d.off_bike.length && RANK_SPORT === "All" ? `<div class="msec"><h3>Off the bike</h3><div class="mlist">${d.off_bike.map(mcrRow).join("")}</div></div>` : ""}
-
-  ${groups
-    .filter(show)
-    .map(
-      (s) =>
-        `<div class="msec"><h3>${esc(s)} bests</h3><div class="mlist">${d.events
-          .filter((e) => e.sport === s)
-          .map(mcrRow)
-          .join("")}</div></div>`,
-    )
-    .join("")}
-
-  ${["Run", "Bike"]
-    .filter((s) => groups.includes(s) && show(s))
-    .map(
-      (s) => `<div class="msec"><h3>${s === "Bike" ? "Power curve" : "Best paces"}</h3><div class="mcard"><div class="p">
-    <p class="small muted" style="margin:0 0 8px">${s === "Bike" ? "Your highest average power for each duration, from every ride's power stream" : "Your fastest pace for each distance you've ever held it"}</p>
-    <div id="beCurve-${s}" class="small muted">Loading&hellip;</div></div></div></div>`,
-    )
-    .join("")}
 
   ${
     RANK_SPORT === "All" && d.bricks
@@ -20843,7 +21180,7 @@
   <div class="small muted" style="margin:14px 2px 0">Age factor ${d.age_factor}. Compared against fixed world-class standards stored in the app. &ldquo;Better than&rdquo; is read off typical race fields, not a live comparison.</div>
   </div>`;
         mcrWireFolds();
-        $$("#content .mrk[data-key]").forEach((b) => (b.onclick = () => prDetail(b.dataset.key)));
+        $$("#content :is(.mrk, .rk-chip, .rgo)[data-key]").forEach((b) => (b.onclick = () => prDetail(b.dataset.key)));
         $$("#content [data-sport]").forEach(
           (b) =>
             (b.onclick = () => {
@@ -20858,7 +21195,7 @@
               render();
             }),
         );
-        loadBestEfforts(groups, show);
+        rankPictures(d, groups, show);
       };
 
       // ---- phone: nutrition and life (spliced after MPAGES.races; both fall back to nothing - they replace PAGES.* on the phone)
