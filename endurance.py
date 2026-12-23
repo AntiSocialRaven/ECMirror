@@ -637,7 +637,7 @@ MULTI_EVENTS = [  # key, label, the PRESETS entry whose legs it matches, referen
     ("tri_sprint", "Sprint triathlon", "Sprint triathlon", (3060, 3390)),
     ("tri_oly", "Olympic triathlon", "Olympic triathlon", (6240, 6840)),
     ("tri_70", "70.3 / half-distance", "70.3 / half-distance triathlon", (12544, 13890)),
-    ("tri_full", "Ironman / full-distance", "Ironman / full-distance triathlon", (26600, 28960)),
+    ("tri_full", "Ironman", "Ironman / full-distance triathlon", (26600, 28960)),
     ("du_sprint", "Sprint duathlon", "Sprint duathlon", (3120, 3480)),
     ("du_std", "Standard duathlon", "Standard duathlon", (6300, 7020)),
     ("aquabike", "Aquabike (half)", "Aquabike (half)", (7700, 8600)),

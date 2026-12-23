@@ -13890,7 +13890,7 @@ float shape(vec2 p){ vec2 s = textureLod(uSdf, st(p), 0.).rg; return mix(s.r, s.
 float gem(){ return mix(uGem0, uGem1, uMorph); }
 float body(vec3 p){
   float d = shape(p.xy), i = max(-d, 0.);
-  float metal = .115 + .06 * smoothstep(0., .055, i) - .062 * smoothstep(.13, .185, i), cut = .06 + .2 * min(i / .40, 1.);
+  float metal = .115 + .06 * smoothstep(0., .055, i) - .062 * smoothstep(.13, .185, i), cut = p.z > 0. ? .06 + .2 * min(i / .40, 1.) : .06 + .1 * min(i / .15, 1.);
   return max(d, abs(p.z) - mix(metal, cut, gem()));
 }
 // the room the crest hangs in: a pale ceiling, two lamps and a dark floor
@@ -14047,6 +14047,45 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
       }
       const RU_SHAPES = {}, // the same nine outlines every time
         ruShape = (tier) => (RU_SHAPES[tier] ||= ruDistances(ruOutline(tier), 128));
+      // Where the words on the back go. Every crest has another shape inside its rim, and a line that fits a shield runs up
+      // the bevel of a hexagon: so the room is read off the outline, and the lines are as large as they can be in it.
+      function ruEngrave(g, tier, lines, font) {
+        const d = ruShape(tier), // 128 points for the 64 units of the drawing, 24 units to 1
+          rim = GEMS[tier] >= 1 ? 0.205 : 0.235, // a polished stone has a narrower one than metal
+          half = Array.from({ length: 128 }, (_, y) => {
+            let w = 0;
+            while (w < 63 && Math.min(-d[y * 128 + 64 + w], -d[y * 128 + 63 - w]) > rim) w++;
+            return w / 2;
+          }),
+          room = (a, b) => Math.min(...half.slice(Math.max(0, Math.floor((a + 8) * 2)), Math.ceil((b + 8) * 2) + 1)) * 2,
+          rows = half.flatMap((w, i) => (w > 5 ? [i / 2 - 8] : [])),
+          middle = (rows[0] + rows[rows.length - 1]) / 2,
+          face = (i, s) => `${i === 1 ? 800 : 650} ${s.toFixed(2)}px ${font}`,
+          want = [4.6, 9.5, 3.5, 3.3],
+          weigh = [1, 2, 0.9, 0.9],
+          wide = lines.map((s, i) => ((g.font = face(i, 10)), g.measureText(s).width / 10));
+        let best = null;
+        for (let k = 1.3; k > 0.55; k -= 0.05)
+          for (let top = rows[0]; top < middle; top += 0.5) {
+            let y = top,
+              worth = 0;
+            const put = lines.map((_, i) => {
+              let s = want[i] * k;
+              for (let n = 0; n < 3; n++) s = Math.min(s, room(y, y + s * 0.8) / wide[i]); // smaller is also lower down, where there may be more room
+              const small = Math.log(Math.max(s, 0.01) / want[i]);
+              worth += weigh[i] * (small - 2.2 * Math.min(0, small) ** 2); // one line nobody can read is worse than all of them a little smaller
+              const at = { s, y: y + s * 0.74 };
+              y = at.y + 1.9 + k * 0.5;
+              return at;
+            });
+            worth -= (((top + y - 2.4) / 2 - middle) / 9) ** 2;
+            if (!best || worth > best.worth) best = { worth, put };
+          }
+        best.put.forEach(({ s, y }, i) => {
+          g.font = face(i, s);
+          g.fillText(lines[i], 24, y);
+        });
+      }
       // what is raised on the metal: red the old crest's face, green the new one's, blue the words on the back
       function ruFaces(from, to, back) {
         const S = 512, one = (paint) => {
@@ -14073,15 +14112,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
             g.font = `800 ${fs}px system-ui, sans-serif`;
             g.fillText(t.div || (t.tier === "Elite" ? "★" : ""), 24, a.y);
           },
-          words = (g) => {
-            const wide = [19, 19.5, 16, 11], size = [4.6, 9.5, 3.4, 3.2], y = [14.8, 24.2, 29.6, 34];
-            back.forEach((s, i) => {
-              g.font = `${i === 1 ? 800 : 650} ${size[i]}px ${font}`;
-              const w = g.measureText(s).width;
-              if (w > wide[i]) g.font = g.font.replace(/[\d.]+px/, ((size[i] * wide[i]) / w).toFixed(2) + "px");
-              g.fillText(s, 24, y[i]);
-            });
-          };
+          words = (g) => ruEngrave(g, to.tier, back, font);
         const a = one(face(from)), b = one(face(to)), c = one(words), px = new Uint8Array(S * S * 4);
         for (let i = 0; i < px.length; i += 4) (px[i] = a[i + 3]), (px[i + 1] = b[i + 3]), (px[i + 2] = c[i + 3]);
         return px;
@@ -15449,11 +15480,11 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
 
       // ------------------------------------------------------------------ ranks
       // One 0-100 score per best effort (the engine's REF_TIMES / Coggan ladder, age-adjusted) rendered as a tier.
-      // Rank insignia. Nine tiers share seven silhouettes (Bronze and Silver a hex, Diamond and Elite a gem, told
-      // apart by their art and colour): the shape alone says which rank you are looking at, which matters because
+      // Rank insignia. Nine tiers share eight silhouettes (Bronze and Silver a hex, told apart by their art and
+      // colour): the shape alone says which rank you are looking at, which matters because
       // several of the colours are metallic neutrals that read the same to a colour-blind eye and the same again in
       // a photo. Complexity climbs with the tier - a bare hex, then banded, then a crest, then a
-      // cut stone - so the progression is legible as a progression, while Iron still looks finished rather than
+      // cut stone, then a stone with horns - so the progression is legible as a progression, while Iron still looks finished rather than
       // unfinished. All drawn on one 48x48 grid with one stroke weight so a row of them sits level.
       const HEX = "M24 4 41.3 14v20L24 44 6.7 34V14z";
       // a plain roundel: no corners at all, so Iron can't be mistaken for Silver's hex even with the inner art stripped
@@ -15474,6 +15505,8 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
       const GEM_FACETS =
         '<path d="M6.5 19h10M31.5 19h10M14.5 8l3.8 11M33.5 8l-3.8 11" opacity=".55"/>' +
         '<path d="M20.3 31 24 44M27.7 31 24 44" opacity=".4"/>';
+      // the stone again, grown two tall horns and the point of a crown between them: the last rank is no recoloured Diamond
+      const HORNED_GEM = "M24 1.5 28.5 8 35.5 8.5 47 1 43 14 40.5 19.5 24 46.5 7.5 19.5 5 14 1 1 12.5 8.5 19.5 8z";
       const TIER_ART = {
         // shape, where the division numeral sits (y), its size if not the default, and the tick's offset below
         // it if not the default 4.3 - the gem's pavilion gives the numeral a much shorter clean channel (girdle
@@ -15506,12 +15539,12 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         },
         Diamond: { d: GEM, y: 28, fs: 10, to: 1.6, art: GEM_FACETS },
         Elite: {
-          d: GEM,
-          y: 27,
-          fs: 12,
+          d: HORNED_GEM,
+          y: 29,
+          fs: 13,
           art:
-            GEM_FACETS +
-            '<path d="M24 1.5v3.5M11 4.5l1.9 3M37 4.5l-1.9 3M1.5 13.5l3.2 1.8M46.5 13.5l-3.2 1.8" opacity=".95"/>',
+            '<path d="M7.5 19.5h9M31.5 19.5h9M12.5 8.5l4 11M35.5 8.5l-4 11" opacity=".55"/>' +
+            '<path d="M19.6 33 24 45.5M28.4 33 24 45.5" opacity=".4"/>',
         },
       };
       // divisions climb III -> II -> I within a tier; I is closest to promotion. Rather than bolt on a separate
