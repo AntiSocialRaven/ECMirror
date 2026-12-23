@@ -15402,6 +15402,13 @@ class Api:
         return out
 
     @_locked
+    def trophies(self):
+        """Read-only: every result someone went for, told the way `climbed` tells a new one, the highest first. What was
+        only passed on the way, or worked out from a test, has no medal: there was no day it was won on."""
+        best = {k: e for k, e in self._went()[0].items() if not e["floor"] and not k.endswith(":thr")}
+        return [climbed(k, None, e) for k, e in sorted(best.items(), key=lambda x: -x[1]["score"])]
+
+    @_locked
     def last_climb(self, key):
         """Read-only: how the rank held at an event ("Sport:key") was reached, as the save that did it reported it."""
         now = self._went()[0].get(key)

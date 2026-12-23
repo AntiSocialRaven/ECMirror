@@ -1695,6 +1695,153 @@
         opacity: 0;
         transition: opacity 0.25s;
       }
+      /* the medals: the same mountain, with a shelf at its foot */
+      .room {
+        touch-action: pan-y;
+      }
+      .room .ru-stage {
+        --s: clamp(140px, 29vh, 300px);
+      }
+      .room .ru-tier {
+        display: block;
+      }
+      .room .ru-map .was {
+        opacity: 0.7;
+      }
+      .room .pegs g {
+        cursor: pointer;
+      }
+      .room .pegs circle {
+        fill: var(--panel);
+        stroke: color-mix(in srgb, var(--c) 60%, var(--text));
+        stroke-width: 3;
+      }
+      .room .pegs .hit {
+        fill: transparent;
+        stroke: none;
+      }
+      .room .icon-btn {
+        position: absolute;
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        border: 1px solid var(--border);
+        border-radius: 50%;
+        background: var(--float);
+        color: var(--text);
+      }
+      .room .icon-btn:disabled {
+        opacity: 0;
+        pointer-events: none;
+      }
+      .room-x {
+        top: max(14px, env(safe-area-inset-top, 0px));
+        right: 14px;
+      }
+      .room-go {
+        top: calc(4.5vh + 24px + clamp(70px, 14.5vh, 150px));
+        left: max(12px, 50vw - 290px);
+      }
+      .room-go[data-step="1"] {
+        left: auto;
+        right: max(12px, 50vw - 290px);
+      }
+      .room-foot {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+      }
+      .room-acts {
+        display: flex;
+        justify-content: center;
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+      .room-shelf {
+        display: flex;
+        gap: 4px;
+        width: max-content;
+        max-width: 100%;
+        margin: 0 auto;
+        padding: 4px 12px;
+        overflow-x: auto;
+        scrollbar-width: none;
+        touch-action: pan-x;
+      }
+      .room-shelf button {
+        flex: none;
+        display: grid;
+        justify-items: center;
+        gap: 3px;
+        min-width: 62px;
+        padding: 7px 7px 6px;
+        border: 1px solid transparent;
+        border-radius: var(--r-md);
+        background: none;
+        color: var(--text2);
+        font: inherit;
+        cursor: pointer;
+      }
+      .room-shelf small {
+        font-size: var(--fs-xs);
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .room-shelf [aria-selected="true"] {
+        border-color: var(--border);
+        background: var(--float);
+        color: var(--text);
+      }
+      .rankup.out .room-foot,
+      .rankup.out .icon-btn {
+        transition: opacity 0.2s;
+        opacity: 0 !important;
+      }
+      .room-door {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        width: 100%;
+        margin: 12px 0;
+        padding: 13px 16px;
+        border: 1px solid var(--border);
+        border-radius: var(--r);
+        background: var(--panel);
+        color: inherit;
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+      }
+      .room-door:hover {
+        border-color: var(--border2);
+        background: var(--hover);
+      }
+      .room-door .row {
+        flex: none;
+        gap: 0;
+      }
+      .room-door .tb + .tb {
+        margin-left: -14px;
+      }
+      .room-door .g {
+        display: grid;
+        flex: 1;
+        min-width: 0;
+      }
+      .room-door .g b {
+        font-size: var(--fs-lg);
+        font-weight: 680;
+      }
+      .room-door .g span {
+        color: var(--muted);
+        font-size: var(--fs-sm);
+      }
+      .room-door > .i {
+        color: var(--muted);
+      }
       .landed {
         animation: ru-landed 0.7s cubic-bezier(0.2, 1.6, 0.4, 1);
       }
@@ -12736,6 +12883,7 @@
           act("Recent changes", "undo", "undo history", openHistory),
           act("Switch light or dark", "moon", "theme night", () => $("#themeBtn").click()),
           act("Run setup again", "refresh", "onboarding", () => openSetup()),
+          { label: "Your medals", icon: "medal", words: "trophies trophy mountain crest engraving 3d rank", run: () => medalRoom(), tag: "Ranks" },
           { label: "Appearance", icon: "sun", words: "skin terrain glass flat theme look", run: at("#skinCard"), tag: "Setting" },
           { label: "Backup, export and restore", icon: "down", words: "data leave json", run: at("#expAll"), tag: "Setting" },
           { label: "Sync through Google Drive", icon: "refresh", words: "cloud icloud backup away", run: at("#driveCard"), tag: "Setting" },
@@ -13503,6 +13651,8 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
           }
         return out;
       }
+      const RU_SHAPES = {}, // the same nine outlines every time
+        ruShape = (tier) => (RU_SHAPES[tier] ||= ruDistances(ruOutline(tier), 128));
       // what is raised on the metal: red the old crest's face, green the new one's, blue the words on the back
       function ruFaces(from, to, back) {
         const S = 512, one = (paint) => {
@@ -13571,7 +13721,9 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         canvas.after(probe);
         const bg = rgb("var(--bg)"), dark = bg[0] + bg[1] + bg[2] < 1.2 ? 1 : 0,
           base = { uBg: bg, uPanel: rgb("var(--float)"), uInk: rgb("var(--text)"), uC: rgb(to.colour), uC0: rgb(from.colour), uBrand: rgb("var(--brand)"), uSteps: look.steps, uDots: look.dots, uDark: dark },
-          tint = tiers.map((t) => rgb(t.colour)).flat(), rise = tiers.map((t) => t.at);
+          colours = Object.fromEntries(tiers.map((t) => [t.colour, rgb(t.colour)])), colour = (c) => colours[c] || base.uInk,
+          tint = tiers.map((t) => colour(t.colour)).flat(), rise = tiers.map((t) => t.at);
+        for (const t of [from, to]) colours[t.colour] ||= rgb(t.colour);
         probe.remove();
         const make = (vs, fs) => {
           const p = gl.createProgram();
@@ -13597,17 +13749,28 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
           }
           p.at = at;
         }
-        const tex = (unit, w, inner, format, type, data, wrap) => {
+        const held = {},
+          tex = (unit, w, inner, format, type, data, wrap) => {
           gl.activeTexture(gl.TEXTURE0 + unit);
-          gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+          gl.deleteTexture(held[unit] || null);
+          gl.bindTexture(gl.TEXTURE_2D, (held[unit] = gl.createTexture()));
           gl.texImage2D(gl.TEXTURE_2D, 0, inner, w, w, 0, format, type, data);
           for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, wrap], [gl.TEXTURE_WRAP_T, wrap]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
         };
-        const land = ruLand(), S = 128, A = ruOutline(from.tier), B = from.tier === to.tier ? A : ruOutline(to.tier), da = ruDistances(A, S), db = A === B ? da : ruDistances(B, S), both = new Float32Array(S * S * 2);
-        for (let i = 0; i < S * S; i++) (both[2 * i] = da[i]), (both[2 * i + 1] = db[i]);
+        const land = ruLand();
         tex(0, 256, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, land.puffs, gl.REPEAT);
-        tex(1, S, gl.RG16F, gl.RG, gl.FLOAT, both, gl.CLAMP_TO_EDGE);
-        tex(2, 512, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, ruFaces(from, to, back), gl.CLAMP_TO_EDGE);
+        // the two crests of the moment: what it was and what it is becoming
+        const forge = (was, is, words) => {
+          [from, to] = [was, is];
+          const S = 128, da = ruShape(from.tier), db = ruShape(to.tier), both = new Float32Array(S * S * 2);
+          for (let i = 0; i < S * S; i++) (both[2 * i] = da[i]), (both[2 * i + 1] = db[i]);
+          tex(1, S, gl.RG16F, gl.RG, gl.FLOAT, both, gl.CLAMP_TO_EDGE);
+          tex(2, 512, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, ruFaces(from, to, words), gl.CLAMP_TO_EDGE);
+          base.uC0 = colour(from.colour);
+          base.uC = colour(to.colour);
+        };
+        forge(from, to, back);
+        const B = ruOutline(to.tier);
         // sparks leave the rim of the crest; a higher tier strikes harder
         const count = Math.round(40 + power * 22), sparks = new Float32Array(count * 5);
         for (let i = 0; i < count; i++) {
@@ -13670,6 +13833,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         let W = 1, H = 1, scale = 1, M = null;
         const api = {
           trail,
+          forge,
           dark,
           quality: 1,
           size(w, h) {
@@ -13724,6 +13888,345 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         };
         return api;
       }
+      // ---- shared by the rank-up and the medals: how the picture is framed, the crest in your hand, the way home
+      // the summit under the words, the sea of fog behind whatever stands at the bottom
+      function ruFrame(stage, body, foot, sea, into = 0.25) {
+        const W = innerWidth,
+          H = innerHeight,
+          r = stage.getBoundingClientRect(),
+          top = clamp(body.getBoundingClientRect().bottom + 14, H * 0.5, H * 0.72),
+          base = Math.max(top + 120, H - (H - foot.getBoundingClientRect().top) * (1 - into));
+        return {
+          W,
+          H,
+          x: r.left + r.width / 2,
+          y: r.top + r.height / 2,
+          r: r.width / 2.12,
+          d: clamp((((100 - sea) / 100) * RU_TALL * H) / ((base - top) * 0.532), 1.9, 7),
+          up: 1 - (top + base) / H,
+          mid: ((sea + 100) / 200) * RU_TALL,
+          sea: 1 - base / H + 0.09,
+        };
+      }
+      // the whole mountain, from the side `yaw`
+      const ruAim = (scene, F, yaw) => scene.aim([Math.cos(yaw) * F.d, F.mid + 0.13 * F.d, Math.sin(yaw) * F.d], [0, F.mid, 0], F.up);
+      // the names of the ranks from `least` up, written where their ground ends on the right
+      function ruNames(scene, texts, F, yaw, tiers, least, now, below) {
+        ruAim(scene, F, yaw);
+        let free = F.H; // the lowest line of the map with no name on it yet
+        texts.forEach((t, i) => {
+          const mid = Math.min((tiers[i].at + (tiers[i + 1]?.at ?? 100)) / 2, 94),
+            rim = i < least ? [] : [...Array(26)].map((_, k) => scene.spot(scene.trail(mid, yaw - 2.4 + k * 0.09))),
+            [x, y] = rim.reduce((p, r) => (r[0] > p[0] ? r : p), [0, 0]),
+            fits = i >= least && x < F.W - 70 && y < free && y > below && y < F.H * (1 - F.sea) + 26;
+          if (fits) free = y - 14;
+          t.textContent = fits ? tiers[i].tier : "";
+          t.setAttribute("transform", `translate(${(x + 9).toFixed(1)},${(y + 4).toFixed(1)})`);
+          t.classList.toggle("now", i === now);
+        });
+      }
+      const ruSmooth = (l) => [0, 1, 2].reduce((p) => p.map((v, i) => (i && p[i + 1] ? v.map((x, j) => (p[i - 1][j] + 2 * x + p[i + 1][j]) / 4) : v)), l);
+      const ruLine = (l) => (l.length > 1 ? "M" + l.map((p) => p.map((v) => v.toFixed(1)).join()).join("L") : "");
+      // The crest is a thing you can pick up: drag to turn it, tap to see what is on the back. Left alone it turns over once
+      // by itself: that is how you learn there is something on the back.
+      function ruHands(stage, ready) {
+        const S = { yaw: 0, pitch: 0, spin: 0, goal: null, touched: 0, shown: false };
+        S.turn = () => {
+          S.goal = (Math.round(S.yaw / Math.PI) + 1) * Math.PI;
+          S.touched = performance.now();
+          setTimeout(() => (S.goal = null), 900);
+        };
+        S.tick = (dt, alone) => {
+          S.yaw += S.spin * dt;
+          S.spin *= 0.94;
+          if (!S.touched && !S.shown && !calm()) {
+            if (alone > 1700 && alone < 5200) S.goal = alone < 3900 ? Math.PI : 2 * Math.PI;
+            else if (alone >= 5200) (S.goal = null), (S.shown = true);
+          }
+          if (S.held) return;
+          const home = Math.round((S.yaw + S.spin * 260) / Math.PI) * Math.PI;
+          S.yaw += (S.goal != null ? S.goal - S.yaw : home - S.yaw) * (1 - Math.exp(-dt / 210));
+          S.pitch *= Math.exp(-dt / 220);
+        };
+        stage.onpointerdown = (e) => {
+          if (!ready()) return;
+          S.held = { x: e.clientX, y: e.clientY, far: 0 };
+          S.goal = null;
+          stage.setPointerCapture(e.pointerId);
+        };
+        stage.onpointermove = (e) => {
+          if (!S.held) return;
+          const dx = e.clientX - S.held.x,
+            dy = e.clientY - S.held.y;
+          S.held = { x: e.clientX, y: e.clientY, far: S.held.far + Math.abs(dx) + Math.abs(dy) };
+          S.yaw += dx * 0.012;
+          S.spin = dx * 0.0007;
+          S.pitch = clamp(S.pitch + dy * 0.008, -0.8, 0.8);
+          S.touched = performance.now();
+        };
+        stage.onpointerup = stage.onpointercancel = () => {
+          S.dragged = S.held?.far > 8;
+          S.held = null;
+          buzz("light");
+        };
+        stage.onclick = (e) => {
+          if (!ready()) return;
+          e.stopPropagation();
+          if (S.dragged) return void (S.dragged = false);
+          S.turn();
+        };
+        return S;
+      }
+      // the crest goes to where it lives, and the mountain clears behind it
+      function ruHome(to, F, S, draw, end) {
+        const r = to.getBoundingClientRect(),
+          x = r.left + r.width / 2,
+          y = r.top + r.height / 2,
+          small = clamp(Math.min(r.width, r.height) / 2.6, 9, 30);
+        S.goal = Math.round(S.yaw / Math.PI) * Math.PI;
+        S.goal += Math.round(S.goal / Math.PI) % 2 ? Math.PI : 0;
+        tween(620, (k) => {
+          const e = ease.inOut(k);
+          S.world = 1 - clamp(k * 2.2, 0, 1);
+          S.medal = 1 - clamp((k - 0.86) / 0.14, 0, 1);
+          S.fly = { x: F.x + (x - F.x) * e, y: F.y + (y - F.y) * e - Math.sin(Math.PI * e) * 60, r: F.r * (small / F.r) ** e };
+          draw();
+          if (k < 1) return;
+          to.classList.add("landed");
+          setTimeout(() => to.classList.remove("landed"), 900);
+          end();
+        });
+      }
+
+      // ------------------------------------------------------------------ the medals
+      // Every result someone went for, on the one mountain, whenever they want to look. Each stands at its height; going from
+      // one to the next walks there, and the crest in the middle is reforged on the way.
+      let ROOM = null;
+      async function medalRoom(key, door) {
+        if (ROOM) return;
+        ROOM = { opening: true };
+        const all = await call("trophies").catch(() => []);
+        if (!all.length) return (ROOM = null), toast("No medals yet", "Race, or go all out at a distance, and the first one is yours.", "info");
+        const tiers = BOOT.tiers,
+          name = (t) => t.tier + (t.div ? " " + t.div : ""),
+          tierNo = (t) => tiers.findIndex((x) => x.tier === t.tier),
+          back = (t) => [t.label, t.time, ...[t.race, t.on].filter(Boolean)],
+          sea = clamp(Math.min(...all.map((t) => t.score)) - 12, 4, 60),
+          el = document.createElement("div");
+        let at = Math.max(0, all.findIndex((t) => t.key === key)),
+          was = at,
+          moved = 0, // when the last step began
+          live = true,
+          F = null,
+          t0 = 0,
+          last = 0,
+          now = 0,
+          slow = 0,
+          n = 0;
+        el.className = "rankup room";
+        el.setAttribute("role", "dialog");
+        el.setAttribute("aria-modal", "true");
+        el.setAttribute("aria-label", "Your medals");
+        el.innerHTML = `<i class="ru-sky"></i><canvas class="ru-gl" aria-hidden="true"></canvas>
+    <svg class="ru-map" aria-hidden="true"><path class="was"/><g class="tags">${"<text></text>".repeat(tiers.length)}</g><g class="pegs">${all.map((t, i) => `<g data-i="${i}"><circle r="15" class="hit"/><circle r="6.5" style="--c:${t.colour}"/></g>`).join("")}</g><path class="me" d="M0,-21l11,19h-22z"/></svg>
+    <div class="ru-body"><div class="ru-kicker"></div>
+      <button class="ru-stage"><span class="n"></span></button>
+      <h2 class="ru-tier" aria-live="polite"></h2><div class="ru-clock"></div><div class="ru-sub"><span></span></div></div>
+    <button class="icon-btn room-x" aria-label="Close">${I("x")}</button>
+    <button class="icon-btn room-go" data-step="-1" aria-label="Higher medal">${I("left")}</button><button class="icon-btn room-go" data-step="1" aria-label="Lower medal">${I("right")}</button>
+    <div class="room-foot"><div class="room-acts"><button class="btn" id="roomPlay">${I("play")}Play the climb</button><button class="btn" id="roomMore">${I("info")}The result</button></div>
+      <div class="room-shelf" role="tablist" aria-label="Your ${all.length} medals">${all.map((t, i) => `<button role="tab" data-i="${i}" aria-label="${esc(t.label)}, ${esc(name(t))}">${tierBadge(t, 34)}<small>${esc(shortEvent(t).replace(/ \/.*/, ""))}</small></button>`).join("")}</div></div>`;
+        document.body.append(el);
+        const q = (s) => $(s, el),
+          [stage, body, foot, kicker, tier, clock, sub, map, trailEl, me, tagBox, shelf] = [".ru-stage", ".ru-body", ".room-foot", ".ru-kicker", ".ru-tier", ".ru-clock", ".ru-sub span", ".ru-map", ".was", ".me", ".tags", ".room-shelf"].map(q),
+          pegs = $$(".pegs g", el),
+          S = ruHands(stage, () => now > 700);
+        let scene = null;
+        const flat = () => {
+          scene = null;
+          el.classList.add("flat");
+        };
+        try {
+          scene = summitScene(q("canvas"), { from: all[at], to: all[at], tiers, power: 0, back: back(all[at]) });
+        } catch (e) {
+          console.warn("medals", e);
+        }
+        if (!scene) flat();
+        q("canvas").addEventListener("webglcontextlost", () => live && flat());
+        const seg = (m, from, ms, f = ease.out) => f(clamp((m - from) / ms, 0, 1)),
+          words = () => {
+            const t = all[at];
+            kicker.textContent = t.label;
+            tier.textContent = name(t);
+            clock.textContent = t.time;
+            sub.innerHTML = `${esc([t.race, t.on].filter(Boolean).join(", ") || "From your profile")}<small>${t.next ? `Next is ${esc(name(t.next))}, ${t.unit === "W" ? "from" : "under"} ${esc(t.next.time)}` : "There is no rank above this one"}</small>`;
+            stage.setAttribute("aria-label", `Turn the medal over: ${back(t).join(", ")}`);
+            $(".n", stage).innerHTML = tierBadge(t, 150);
+            el.style.cssText = `--c:${t.colour};--c0:${t.colour}`;
+            $$("[data-i]", shelf).forEach((b, i) => {
+              b.setAttribute("aria-selected", i === at);
+              if (i === at) shelf.scrollTo({ left: b.offsetLeft - shelf.clientWidth / 2 + b.clientWidth / 2, behavior: now && !calm() ? "smooth" : "auto" });
+            });
+            $$("[data-step]", el).forEach((b) => (b.disabled = !all[at + +b.dataset.step]));
+          },
+          place = () => {
+            F = ruFrame(stage, body, foot, sea, 0);
+            map.setAttribute("viewBox", `0 0 ${F.W} ${F.H}`);
+            scene?.size(F.W, F.H);
+          },
+          name1 = () => scene && ruNames(scene, $$(".tags text", el), F, scene.trail(all[at].score)[3] + 0.06, tiers, tiers.filter((t) => t.at <= sea).length, tierNo(all[at]), body.getBoundingClientRect().bottom + 6);
+        const path = scene && [...Array(60)].map((_, i) => scene.trail(sea + ((Math.min(99, all[0].score + 0.01) - sea) * i) / 59)),
+          stand = scene && all.map((t) => scene.trail(t.score));
+        // one picture, `m` ms after the door opened; `step` is how far the walk to this medal has come
+        const frame = (m) => {
+          now = m;
+          const IN = 420,
+            step = calm() ? 1 : seg(m, moved, 950, ease.inOut),
+            inn = seg(m, IN * 0.6, 380),
+            blast = seg(m, IN, 1100, (k) => 1 - (1 - k) ** 2.2);
+          body.style.opacity = inn;
+          foot.style.opacity = seg(m, IN + 250, 400);
+          if (!scene) return (q(".ru-sky").style.cssText = `opacity:${seg(m, 0, IN)};--k:100%`);
+          const score = all[was].score + (all[at].score - all[was].score) * step,
+            spot = scene.trail(score),
+            yaw = spot[3] + 0.06,
+            walk = Math.sin(Math.PI * clamp(step, 0, 1)); // 0 while standing
+          ruAim(scene, F, yaw);
+          scene.draw({
+            time: 12 + m / 1000,
+            x: F.x,
+            y: F.y,
+            r: F.r * (0.7 + 0.3 * inn - 0.1 * walk),
+            ...S.fly,
+            mix: step,
+            world: (m < IN * 0.96 ? 0 : 1) * (S.world ?? 1),
+            ray: 1,
+            score,
+            line: all[at].at,
+            ring: 0.25 + walk * 0.5,
+            sea,
+            seaY: F.sea,
+            fog: blast >= 1 ? 0 : m < IN ? ease.inOut(m / IN) : 0.44,
+            blast,
+            rise: 0,
+            sun: [Math.cos(yaw + 0.9) * 0.72, 0.62, Math.sin(yaw + 0.9) * 0.72],
+            yaw: S.yaw + (1 - seg(m, 0, 1500)) * Math.PI * 2 + (at === was ? 0 : (1 - step) * Math.PI * 2 * Math.sign(was - at)) + (calm() ? 0 : Math.sin(m / 1150) * 0.17),
+            pitch: S.pitch + (calm() ? 0 : Math.sin(m / 1700) * 0.07) - 0.03,
+            morph: at === was ? 1 : step,
+            heat: walk * 0.85,
+            fill: 0,
+            halo: 0.35 + walk * 0.5,
+            medal: inn * (S.medal ?? 1),
+            ember: 0,
+          });
+          const there = seg(m, IN, 500) * (S.world ?? 1);
+          map.style.opacity = there;
+          tagBox.style.opacity = step < 1 ? 0 : seg(m, Math.max(moved + 950, IN + 600), 300);
+          trailEl.setAttribute("d", ruLine(ruSmooth(path.map((p) => scene.spot(p)))));
+          stand.forEach((p, i) => {
+            const [x, y] = scene.spot(p);
+            pegs[i].setAttribute("transform", `translate(${x.toFixed(1)},${y.toFixed(1)})`);
+            pegs[i].style.opacity = i === at && step >= 1 ? 0 : 1;
+          });
+          const [x, y] = scene.spot(spot);
+          me.setAttribute("transform", `translate(${x.toFixed(1)},${y.toFixed(1)}) scale(1.05)`);
+        };
+        const to = (i) => {
+          if (i === at || !all[i] || S.fly) return;
+          was = at;
+          at = i;
+          S.shown = true; // they know their way round by now
+          moved = now;
+          if (scene) scene.forge(all[was], all[at], back(all[at]));
+          words();
+          name1();
+          buzz("light");
+          S.touched = performance.now();
+          if (calm()) frame(now);
+        };
+        const loop = (t) => {
+          if (!live) return;
+          requestAnimationFrame(loop);
+          const dt = t - last,
+            m = t - t0;
+          if (RANKUP || (m > 1700 && m > moved + 1000 && dt < 30)) return; // under the ceremony, or standing still
+          last = t;
+          if (++n > 3 && dt < 1000) slow += (dt - slow) * 0.25;
+          if (slow > 42 && scene && scene.quality > 0.3 && m < 1700) (scene.quality *= 0.6), scene.size(F.W, F.H), (slow = 0), (n = 0);
+          if (S.fly || t - Math.max(t0, S.touched) > 60000) return; // nobody is looking any more
+          S.tick(Math.min(dt, 100), m - 1500);
+          frame(m);
+        };
+        const again = () => (place(), name1(), frame(now));
+        const close = (then) => {
+          if (!live || S.fly) return;
+          document.removeEventListener("keydown", keys, true);
+          removeEventListener("resize", again);
+          const end = () => {
+            live = false;
+            ROOM = null;
+            scene?.drop();
+            el.remove();
+            then?.();
+          };
+          el.classList.add("out");
+          const home = door?.isConnected && door.getClientRects().length ? door : null;
+          if (!scene || calm() || document.hidden || !home) return setTimeout(end, calm() ? 0 : 250);
+          ruHome(home, F, S, () => frame(now), end);
+        };
+        const keys = (e) => {
+          if (RANKUP) return;
+          if (e.key === "Escape") return e.stopPropagation(), close();
+          const d = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
+          if (d) e.preventDefault(), to(at + d);
+        };
+        document.addEventListener("keydown", keys, true);
+        addEventListener("resize", again);
+        // a swipe anywhere but on the medal goes to the next one
+        let from = null;
+        el.onpointerdown = (e) => (from = e.target.closest(".ru-stage, .room-foot, button") ? null : { x: e.clientX, y: e.clientY });
+        el.onpointerup = (e) => {
+          const dx = from ? e.clientX - from.x : 0;
+          if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(e.clientY - from.y)) to(at - Math.sign(dx));
+          from = null;
+        };
+        q(".room-x").onclick = () => close();
+        $$("[data-step]", el).forEach((b) => (b.onclick = () => to(at + +b.dataset.step)));
+        $$(".room-shelf [data-i], .pegs [data-i]", el).forEach((b) => (b.onclick = () => to(+b.dataset.i)));
+        q("#roomPlay").onclick = async () => {
+          const r = await call("last_climb", all[at].key);
+          if (r.ok) rankUp(r.climb, null, [], stage);
+        };
+        q("#roomMore").onclick = () => {
+          const k = all[at].key;
+          door = null;
+          close(async () => {
+            if (PAGE !== "ranks") await go("ranks");
+            prDetail(k);
+          });
+        };
+        ROOM = { to, close, frame, scene, all, at: () => at, S };
+        words();
+        place();
+        name1();
+        if (scene) frame(2000); // everything is drawn once out of sight, so nothing is compiled while it opens
+        frame(0);
+        setTimeout(() => q(".room-x")?.focus({ preventScroll: true }), 50);
+        requestAnimationFrame(() =>
+          requestAnimationFrame((t) => {
+            t0 = last = calm() ? t - 5000 : t;
+            loop(t);
+          }),
+        );
+      }
+      // the way in, on the Ranks page: a few of them on a shelf, and how many there are
+      function roomDoor(d) {
+        const own = [...d.events, ...d.multi, ...d.off_bike, ...d.power].filter((e) => e.have && (!e.floor || e.went)).map((e) => (e.floor ? e.went : e)).sort((a, b) => b.score - a.score);
+        return own.length
+          ? `<button type="button" class="room-door" onclick="medalRoom(null, this.querySelector('.tb'))"><span class="row">${own.slice(0, 4).map((e) => tierBadge(e, 40)).join("")}</span><span class="g"><b>Your medals</b><span>${own.length === 1 ? "The first one, on the mountain" : `${own.length} on the mountain, each with what it is for on the back`}</span></span>${I("right")}</button>`
+          : "";
+      }
+
       // The ceremony. Fog swallows the page, the time on the clock runs down from the old best to the new one while you
       // climb, you strain at the line, and going through it blows the fog open: the old crest is reforged into the new
       // one over the whole mountain. A division is the same thing in half the time. All of it is `frame(ms)`, a pure
@@ -13802,34 +14305,18 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         // how the picture is framed: the summit under the words, the sea of fog behind the buttons
         const sea = clamp(line - 24, 6, 62),
           steps = [...Array(46)].map((_, i) => sea + ((b - sea) * i) / 45), // scores along the way up, out of the sea
-          S = { yaw: 0, pitch: 0, spin: 0 }; // what the hand, and the flight home, do to the crest
+          S = ruHands(stage, () => el.classList.contains("done")); // what the hand, and the flight home, do to the crest
         let F = null;
         const place = () => {
-          const W = innerWidth, H = innerHeight, r = stage.getBoundingClientRect(), top = clamp(body.getBoundingClientRect().bottom + 14, H * 0.5, H * 0.72), base = Math.max(top + 120, H - (H - acts.getBoundingClientRect().top) * 0.75);
-          const d = clamp((((100 - sea) / 100) * RU_TALL * H) / ((base - top) * 0.532), 1.9, 7);
-          F = { W, H, x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width / 2.12, d, up: 1 - (top + base) / H, mid: ((sea + 100) / 200) * RU_TALL, sea: 1 - base / H + 0.09 };
-          map.setAttribute("viewBox", `0 0 ${W} ${H}`);
+          F = ruFrame(stage, body, acts, sea);
+          map.setAttribute("viewBox", `0 0 ${F.W} ${F.H}`);
           if (!scene) return;
-          scene.size(W, H);
-          // the rank you are in and those still above, written where their ground ends on the right
-          const yaw = scene.trail(b)[3] + 0.06;
-          scene.aim([Math.cos(yaw) * F.d, F.mid + 0.13 * F.d, Math.sin(yaw) * F.d], [0, F.mid, 0], F.up);
-          let free = H; // the lowest line of the map with no name on it yet
-          $$(".tags text", el).forEach((t, i) => {
-            const mid = Math.min((tiers[i].at + (tiers[i + 1]?.at ?? 100)) / 2, 94),
-              rim = i < power ? [] : [...Array(26)].map((_, k) => scene.spot(scene.trail(mid, yaw - 2.4 + k * 0.09))),
-              [x, y] = rim.reduce((p, r) => (r[0] > p[0] ? r : p), [0, 0]);
-            const fits = i >= power && x < W - 70 && y < free && y > body.getBoundingClientRect().bottom + 6;
-            if (fits) free = y - 14;
-            t.textContent = fits ? tiers[i].tier : "";
-            t.setAttribute("transform", `translate(${(x + 9).toFixed(1)},${(y + 4).toFixed(1)})`);
-            t.classList.toggle("now", i === power);
-          });
+          scene.size(F.W, F.H);
+          ruNames(scene, $$(".tags text", el), F, scene.trail(b)[3] + 0.06, tiers, power, power, body.getBoundingClientRect().bottom + 6);
         };
         place();
         const path = scene && steps.map((s) => scene.trail(s));
-        let now = 0, idle = 0, at = a, live = true, hit = false, seen = 0, touched = 0;
-        const smooth = (l) => [0, 1, 2].reduce((p) => p.map((v, i) => (i && p[i + 1] ? v.map((x, j) => (p[i - 1][j] + 2 * x + p[i + 1][j]) / 4) : v)), l);
+        let now = 0, idle = 0, at = a, live = true, hit = false, seen = 0;
         const frame = (m) => {
           now = m;
           const past = m >= T.hit,
@@ -13905,15 +14392,14 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
             ember: past && !el.classList.contains("done") ? (m - T.hit) / 1000 : 0,
           });
           // ---- the way up, the marker and the names, over the mountain
-          const pts = smooth(path.map((p) => scene.spot(p))),
+          const pts = ruSmooth(path.map((p) => scene.spot(p))),
             done = steps.filter((s) => s <= score).length,
             start = Math.min(done, steps.filter((s) => s < a).length),
-            here = scene.spot(spot),
-            d = (l) => (l.length > 1 ? "M" + l.map((p) => p.map((v) => v.toFixed(1)).join()).join("L") : "");
+            here = scene.spot(spot);
           map.style.opacity = (m < T.in ? 0 : seg(m, T.in, 250)) * (S.world ?? 1);
           tagBox.style.opacity = seg(m, T.hit + 1500, 400);
-          was.setAttribute("d", d(pts.slice(0, start + 1)));
-          way.setAttribute("d", d([...pts.slice(start, done), here]));
+          was.setAttribute("d", ruLine(pts.slice(0, start + 1)));
+          way.setAttribute("d", ruLine([...pts.slice(start, done), here]));
           me.setAttribute("transform", `translate(${here[0].toFixed(1)},${here[1].toFixed(1)}) scale(${(1.35 - 0.3 * pull).toFixed(2)})`);
         };
         const settle = () => el.classList.add("done"),
@@ -13943,18 +14429,8 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
           }
           if (m >= T.end) {
             settle();
-            if (m - T.end - touched > 45000) return; // nobody is looking any more: stop drawing until something is touched
-            S.yaw += S.spin * dt;
-            S.spin *= 0.94;
-            // left alone, it turns over once by itself: that is how you learn there is something on the back
-            const alone = m - T.end;
-            if (!touched && !calm() && alone > 1700 && alone < 5200) S.goal = alone < 3900 ? Math.PI : 2 * Math.PI;
-            else if (!touched && S.goal === 2 * Math.PI) S.goal = null;
-            if (!S.held) {
-              const home = Math.round((S.yaw + S.spin * 260) / Math.PI) * Math.PI;
-              S.yaw += (S.goal != null ? S.goal - S.yaw : home - S.yaw) * (1 - Math.exp(-dt / 210));
-              S.pitch *= Math.exp(-dt / 220);
-            }
+            if (t - Math.max(t0 + T.end, S.touched) > 45000) return; // nobody is looking any more: stop drawing until something is touched
+            S.tick(dt, m - T.end);
             idle = calm() ? 0 : m - T.end;
             return frame(T.end);
           }
@@ -13977,24 +14453,10 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
           el.classList.add("out");
           leave(then ? then() : replay || $$("[data-page=ranks]").find((x) => x.offsetParent), end);
         };
-        // the crest goes to where it lives: its place on the Ranks page, or the way there
         const leave = async (to, end) => {
           to = await to;
           if (!scene || calm() || document.hidden || !to) return setTimeout(end, calm() ? 0 : 250);
-          const r = to.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, small = clamp(Math.min(r.width, r.height) / 2.6, 9, 30), x0 = F.x, y0 = F.y, r0 = F.r;
-          S.goal = Math.round(S.yaw / Math.PI) * Math.PI;
-          S.goal += Math.round(S.goal / Math.PI) % 2 ? Math.PI : 0;
-          tween(620, (k) => {
-            const e = ease.inOut(k);
-            S.world = 1 - clamp(k * 2.2, 0, 1);
-            S.medal = 1 - clamp((k - 0.86) / 0.14, 0, 1);
-            S.fly = { x: x0 + (x - x0) * e, y: y0 + (y - y0) * e - Math.sin(Math.PI * e) * 60, r: r0 * (small / r0) ** e };
-            frame(T.end);
-            if (k < 1) return;
-            to.classList.add("landed");
-            setTimeout(() => to.classList.remove("landed"), 900);
-            end();
-          });
+          ruHome(to, F, S, () => frame(T.end), end);
         };
         const ranks = async () => {
           RANK_SPORT = "All";
@@ -14016,35 +14478,6 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
           const btn = ev.target.closest("[data-ru]");
           if (btn) return close(btn.dataset.ru === "ranks" ? ranks : null);
           finish();
-        };
-        // the crest is a thing you can pick up: drag to turn it, tap to see what is on the back
-        stage.onpointerdown = (e) => {
-          if (!el.classList.contains("done")) return;
-          S.held = { x: e.clientX, y: e.clientY, far: 0 };
-          S.goal = null;
-          stage.setPointerCapture(e.pointerId);
-        };
-        stage.onpointermove = (e) => {
-          if (!S.held) return;
-          const dx = e.clientX - S.held.x, dy = e.clientY - S.held.y;
-          S.held = { x: e.clientX, y: e.clientY, far: S.held.far + Math.abs(dx) + Math.abs(dy) };
-          S.yaw += dx * 0.012;
-          S.spin = dx * 0.0007;
-          S.pitch = clamp(S.pitch + dy * 0.008, -0.8, 0.8);
-          touched = performance.now() - t0 - T.end;
-        };
-        stage.onpointerup = stage.onpointercancel = () => {
-          S.dragged = S.held?.far > 8;
-          S.held = null;
-          buzz("light");
-        };
-        stage.onclick = (e) => {
-          if (!el.classList.contains("done")) return;
-          e.stopPropagation();
-          if (S.dragged) return void (S.dragged = false);
-          S.goal = (Math.round(S.yaw / Math.PI) + 1) * Math.PI;
-          touched = performance.now() - t0 - T.end;
-          setTimeout(() => (S.goal = null), 900);
         };
         RANKUP = { frame, finish, close, T, scene };
         setTimeout(() => q("[data-ru=close]")?.focus({ preventScroll: true }), 50);
@@ -14493,6 +14926,8 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
     }
   </div>
 
+  ${all ? roomDoor(d) : ""}
+
   ${d.reach.length && all ? `<div class="rk-reach"><h3>Within reach</h3><div class="reaches">${reachCards(d.reach)}</div></div>` : ""}
 
   ${
@@ -14865,7 +15300,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
           ? `<div class="rs-top" style="--c:${e.colour}">${
               e.floor || thr
                 ? `<span class="rs-crest">${tierBadge(e, 92)}</span>`
-                : `<button class="rs-crest" id="prPlay" aria-label="See the medal and the climb to it">${tierBadge(e, 92)}<small>${I("medal")}See the medal</small></button>`
+                : `<button class="rs-crest" id="prPlay" aria-label="See the medal on the mountain">${tierBadge(e, 92)}<small>${I("medal")}See the medal</small></button>`
             }
         <div class="who"><div class="rk">${e.floor ? "At least " : ""}${rank(e)}${thr && e.coggan ? `<span>${esc(e.coggan)}</span>` : ""}</div><div class="t">${esc(mine)}</div>
           <div class="s">${esc(watts ? e.detail.replace(watts, e.value) : thr ? e.detail : e.pace || "")}</div>
@@ -14896,11 +15331,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         on("#prOpen", open);
         on("#prTest", () => (closeModal(), go("zones")));
         on("#prTry", () => planTry({ sport: e.sport, key: e.key, label: e.label, need, tier: next.tier, div: next.div }));
-        // the climb that reached this rank, played again
-        on("#prPlay", async () => {
-          const r = await call("last_climb", key);
-          if (r.ok) rankUp(r.climb, null, [], $(".rs-crest .tb"));
-        });
+        on("#prPlay", () => medalRoom(key, $(".rs-crest .tb", m)));
         on("#prSkip", async () => {
           await call("exclude_pr", key, e.skip_id);
           closeModal();
@@ -22033,6 +22464,8 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
       <h2>Log a session to get graded</h2><p>Log a workout or a race result and your bests get a rank.</p>
       <div class="acts"><button class="btn primary" onclick="openWorkout()">${I("plus")}Log workout</button></div></div>`
   }
+
+  ${roomDoor(d)}
 
   ${d.reach.length ? `<div class="msec"><h3>Within reach</h3><div class="reaches">${reachCards(d.reach)}</div></div>` : ""}
 
