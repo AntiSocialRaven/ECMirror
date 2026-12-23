@@ -10622,7 +10622,9 @@
       async function call(name, ...args) {
         try {
           if (window.EC_MOBILE && !window.EC_BRIDGE && NEW_READS.has(name)) return await API.what_if({ ask: [name, args] });
-          return await API[name](...args);
+          const out = await API[name](...args);
+          if (CLOUD_WRITES.test(name)) cloudSoon();
+          return out;
         } catch (e) {
           toast("Something went wrong", String((e && e.message) || e), "bad");
           throw e;
@@ -12736,6 +12738,7 @@
           act("Run setup again", "refresh", "onboarding", () => openSetup()),
           { label: "Appearance", icon: "sun", words: "skin terrain glass flat theme look", run: at("#skinCard"), tag: "Setting" },
           { label: "Backup, export and restore", icon: "down", words: "data leave json", run: at("#expAll"), tag: "Setting" },
+          { label: "Sync through Google Drive", icon: "refresh", words: "cloud icloud backup away", run: at("#driveCard"), tag: "Setting" },
           { label: "Sync with another device", icon: "wifi", words: "pair phone pc computer", run: at("#syncCard"), tag: "Setting" },
           { label: "Shoes and gear", icon: "user", words: "mileage bike chain tyres", run: at("#gearCard"), tag: "Setting" },
           ...(MOBILE ? [act("Choose your tabs", "grid", "customise bottom bar", editTabs), { label: "Apple Health", icon: "heart", words: "watch import", run: at("#healthCard"), tag: "Setting" }] : []),
@@ -20086,6 +20089,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
     <div class="card desktop-only" id="watchFolderCard"></div>
     <div class="card" id="gearCard"></div>
     </div><div class="card" id="syncCard"></div>
+    <div class="card mt" id="driveCard"></div>
     <div class="card mt mobile-only" id="errLogCard"></div>
     </form></div>`;
         const f = $("#pf");
@@ -20099,6 +20103,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         MOBILE
           ? (drawPhoneSync(), drawAppSource(), drawHealth(), drawErrorLog())
           : (drawHub(), drawUpdates(), drawWatchFolder());
+        drawDrive();
         $("#expAll").onclick = async () => {
           const r = await call("export_all");
           if (!r.cancelled) toast("Data exported", r.path);
@@ -20886,6 +20891,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         `${r.added} workout${r.added === 1 ? "" : "s"} added${r.skipped ? `, ${r.skipped} already logged` : ""}, ${r.days} day${r.days === 1 ? "" : "s"} of sleep/HR/HRV${r.vo2 ? `, ${r.vo2} VO2max reading${r.vo2 === 1 ? "" : "s"}` : ""}`;
       window.onHealth = (r) => {
         toast("Imported from Apple Health", healthMsg(r));
+        cloudSoon(500);
         refreshAll();
       };
       async function drawHealth() {
@@ -21183,6 +21189,176 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
             label: "Open",
             run: () => go("profile"),
           });
+      }
+
+      // ------------------------------------------------------------------ Google Drive sync: for devices that are never on at the
+      // same time. The engine holds the whole conversation with Google; a computer has it itself, a phone's engine has no
+      // network, so there the page carries each request (drive_step) with fetch.
+      let CLOUD = null, // the visit under way
+        CLOUD_AT = 0,
+        CLOUD_T = 0,
+        CLOUD_SAID = "";
+      const CLOUD_WRITES = /^(add|apply|block|coach_|complete|copy|delete|discard|exclude|import|move|pin|reorder|reset_s|resolve|restart|restore|save|schedule|set_(?!theme|weather)|skip|swap|toggle|undo|unshelve)/;
+      async function cloudTalk(what = "sync") {
+        if (!MOBILE) return call("drive_sync", what);
+        let r = await call("drive_step", null, "", what);
+        while (r.ask) {
+          let status = 0,
+            text = "";
+          try {
+            const { url, method, headers, body } = r.ask,
+              x = await fetch(url, { method, headers, body: body ?? undefined, cache: "no-store", signal: AbortSignal.timeout(90000) });
+            text = await x.text();
+            status = x.status;
+          } catch {} // no connection: 0 says so
+          r = await call("drive_step", status, text);
+        }
+        return r.done;
+      }
+      function cloudSync() {
+        clearTimeout(CLOUD_T);
+        CLOUD_T = 0;
+        if (!BOOT?.drive) return Promise.resolve({ ok: false, off: true });
+        if (CLOUD) return CLOUD;
+        CLOUD_AT = Date.now();
+        CLOUD = cloudTalk()
+          .then((r) => {
+            if (r.received) {
+              toast("Synced through Google Drive", `${r.received} change${r.received === 1 ? "" : "s"} received`);
+              refreshAll();
+            }
+            // being offline is normal and passes; a login that ran out does not, and is said once
+            const trouble = r.ok || r.kind === "offline" ? "" : r.error;
+            if (trouble && trouble !== CLOUD_SAID) toast("Google Drive sync stopped", trouble, "bad", { label: "Open", run: () => openDriveCard() });
+            CLOUD_SAID = trouble;
+            if ($("#driveCard")) drawDrive();
+            return r;
+          })
+          .finally(() => (CLOUD = null));
+        return CLOUD;
+      }
+      const cloudSoon = (ms = 4000) => {
+        if (!BOOT?.drive) return;
+        clearTimeout(CLOUD_T);
+        CLOUD_T = setTimeout(cloudSync, ms);
+      };
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) CLOUD_T && cloudSync(); // leaving the app with something unsent: now, not in four seconds
+        else if (Date.now() - CLOUD_AT > 20000) cloudSoon(300);
+      });
+      setInterval(() => !document.hidden && Date.now() - CLOUD_AT > 110000 && cloudSync(), 30000);
+      const openDriveCard = () => go("profile").then(() => $("#driveCard")?.scrollIntoView({ block: "start" }));
+      async function drawDrive() {
+        const st = await call("drive_state"),
+          el = $("#driveCard");
+        if (!el) return;
+        const ago = (iso) => {
+            const m = Math.round((Date.now() - new Date(iso)) / 60000);
+            return m < 1 ? "just now" : m < 60 ? `${m} min ago` : new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+          },
+          sealed = "Each device leaves its changes in a hidden folder of your own Google Drive and picks up the others'. They are sealed first, so Google can't read them.";
+        el.innerHTML = `<div class="card-h"><div><h3>${I("refresh")} Google Drive</h3>
+      <div class="sub">Sync when your devices are never on at the same time, or not on the same Wi-Fi.</div></div></div>
+    <div class="card-b">${
+      st.on
+        ? `<div class="row wrap"><div class="grow"><b>${st.error ? "Needs attention" : "On"}</b>
+          <div class="small muted">${st.last ? `Last synced ${esc(ago(st.last))}` : "Not synced yet"}${st.who.length ? `, with ${esc(st.who.join(", "))}` : ""}</div></div>
+          <button type="button" class="btn primary" id="drvNow">${I("refresh")}Sync now</button></div>
+        ${st.error ? `<div class="flags" style="margin-top:12px"><b>${I("info")} Drive sync stopped</b><span>${esc(st.error)}</span></div>` : ""}
+        <p class="small muted" style="margin:12px 0 0">${sealed} ${MOBILE ? "" : "A phone paired with this PC over Wi-Fi joins by itself at their next sync."}</p>
+        <details class="manual" style="margin-top:10px"><summary class="small muted">Add a computer, or leave</summary>
+          <p class="small muted" style="margin:8px 0 4px">Another computer needs this code when you connect it:</p><div class="pair-code" style="font-size:var(--fs-lg)">${esc(st.code)}</div>
+          <p class="small muted" style="margin:8px 0 0">Without the code nobody can read the files, you included. Keep it if this is your only device.</p>
+          <div class="row wrap" style="margin-top:10px">${st.error && !MOBILE ? `<button type="button" class="btn sm" id="drvAgain">Connect again</button>` : ""}<button type="button" class="btn sm" id="drvOff">Leave on this device</button>
+          <button type="button" class="btn sm danger" id="drvWipe">${I("trash")}Remove everything from Drive</button></div></details>`
+        : MOBILE
+          ? `<p class="muted" style="margin:0">Connect Google Drive in Massif on your PC, under Profile &amp; settings. This phone joins by itself the next time the two sync over Wi-Fi, and needs no login.</p>
+          ${st.paired ? "" : `<p class="small muted" style="margin:8px 0 0">It isn't paired with a PC yet: do that first, above.</p>`}`
+          : `<p class="muted" style="margin:0 0 12px">${sealed}</p>
+          <button type="button" class="btn primary" id="drvGo">${I("refresh")}${st.waiting ? "Finish connecting" : "Connect Google Drive"}</button>`
+    }</div>`;
+        const on = (id, fn) => $(id) && ($(id).onclick = fn);
+        on("#drvNow", async () => {
+          const r = await cloudSync();
+          if (r.ok && !r.received) toast("Up to date", r.sent ? `${r.sent} change${r.sent === 1 ? "" : "s"} sent` : "Nothing new on either side");
+          else if (!r.ok && r.kind === "offline") toast("No connection to Google Drive", "Your changes are kept and go out next time.", "info");
+        });
+        on("#drvGo", () => (st.waiting ? driveCode() : driveConnect(st)));
+        on("#drvAgain", () => driveConnect(st));
+        on("#drvOff", async () => {
+          if (!(await confirmBox("Leave Google Drive sync?", "This device stops syncing through Google Drive. Everything on it stays, and so does what your other devices use.", "Leave", false))) return;
+          await call("drive_off");
+          await driveChanged();
+        });
+        on("#drvWipe", async () => {
+          if (!(await confirmBox("Remove everything from Drive?", "This deletes Massif's folder in your Google Drive and logs out every device that uses it. Your training stays on each device. It can't be undone.", "Remove it", true))) return;
+          const r = await cloudTalk("wipe");
+          if (!r.ok) return toast("Could not remove it", r.error, "bad");
+          await driveChanged();
+          toast("Removed from Google Drive", "Nothing of Massif is left there.");
+        });
+      }
+      async function driveChanged() {
+        BOOT = await call("boot");
+        drawDrive();
+      }
+      function driveConnect(st) {
+        if (st.has_client) return driveLogin();
+        // Google lets an app in only with a key of its own, made once by whoever runs it
+        const m = modal(
+          `<div class="modal-h"><h3>Google needs a key first</h3><button class="icon-btn" data-close aria-label="Close">${I("x")}</button></div>
+    <div class="modal-b"><p style="margin:0 0 10px">You make it once, for free, in Google's console. It lets Massif ask you to log in.</p>
+      <ol class="steps-list"><li>Open <b>console.cloud.google.com</b> and make a new project.</li>
+        <li>Search for <b>Google Drive API</b> and enable it.</li>
+        <li>Under <b>Google Auth Platform</b>, set the app up. If Google offers <b>Personal</b>, take it: then only you can use it and nothing needs a review. Otherwise take External and publish it, or the login ends every 7 days.</li>
+        <li>Under <b>Clients</b>, create one of type <b>Desktop app</b> and download its JSON file.</li></ol></div>
+    <div class="modal-f"><button class="btn" data-close>Not now</button><span class="grow"></span><label class="btn primary" style="cursor:pointer">${I("up")}Choose the file<input type="file" id="drvFile" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px"></label></div>`,
+          { width: 560 },
+        );
+        $("#drvFile", m).onchange = async (e) => {
+          const f = e.target.files[0];
+          if (f) driveLogin(await f.text());
+        };
+      }
+      async function driveLogin(key) {
+        const m = modal(
+          `<div class="modal-h"><h3>Finish in your browser</h3></div><div class="modal-b"><div class="row"><div class="spin sm"></div><div>Google is asking whether Massif may keep its own data in your Drive. It can't see any of your other files.</div></div></div>
+    <div class="modal-f"><span class="grow"></span><button class="btn" id="drvStop">Cancel</button></div>`,
+          { width: 460, locked: true },
+        );
+        $("#drvStop", m).onclick = () => call("drive_cancel");
+        const r = await call("drive_connect", key || null);
+        closeModal();
+        driveResult(r);
+      }
+      async function driveResult(r) {
+        await driveChanged();
+        if (r.need === "code") return driveCode(r.error);
+        if (!r.ok) return r.error && toast("Google Drive isn't connected", r.error, "bad");
+        toast("Google Drive connected", r.received ? `${r.received} changes received` : "Your changes now go out by themselves.");
+        if (r.received) refreshAll();
+      }
+      function driveCode(error = "") {
+        const m = modal(
+          `<div class="modal-h"><h3>Enter the Drive code</h3><button class="icon-btn" data-close aria-label="Close">${I("x")}</button></div>
+    <form class="modal-b" id="drvF" autocomplete="off"><p style="margin:0 0 12px">Another device already syncs through this Google Drive. Its code is in Massif there, under Profile &amp; settings, Google Drive, "Add a computer".</p>
+      <label class="field full"><span>Drive code</span><input name="code" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH-…"></label>
+      ${error ? `<div class="flags" style="margin-top:12px"><b>${I("info")} That didn't fit</b><span>${esc(error)}</span></div>` : ""}</form>
+    <div class="modal-f"><button class="btn" id="drvFresh">I don't have it</button><span class="grow"></span><button class="btn primary" id="drvOk">${I("check")}Connect</button></div>`,
+          { width: 480 },
+        );
+        const f = $("#drvF", m),
+          send = async (code, fresh) => {
+            $("#drvOk", m) && ($("#drvOk", m).disabled = true);
+            const r = await call("drive_code", code, fresh);
+            closeModal();
+            driveResult(r);
+          };
+        f.onsubmit = (e) => (e.preventDefault(), $("#drvOk", m).click());
+        $("#drvOk", m).onclick = () => send(f.code.value, false);
+        $("#drvFresh", m).onclick = async () =>
+          (await confirmBox("Start over without the code?", "This deletes what is in Massif's folder in your Drive and begins again with this device's data. Other devices keep theirs, but have to connect again.", "Delete and start over", true)) && send("", true);
+        setTimeout(() => f.code.focus(), 50);
       }
 
       // ------------------------------------------------------------------ Wi-Fi sync
@@ -21547,6 +21723,10 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
           syncing = false;
           $("#syncBtn").style.opacity = 1;
         });
+        if (!r.ok && BOOT.drive) {
+          const c = await cloudSync(); // no PC in reach: the other way round
+          if (c.ok) return c.received || toast("Synced through Google Drive", c.sent ? `${c.sent} sent. Your PC picks it up when it is next on.` : "Nothing new");
+        }
         // with several PCs one can be off while the others sync fine: say so, but still refresh what arrived
         if (!r.ok && !(r.results || []).some((x) => x.ok)) return toast("Sync failed", r.error, "bad");
         toast(
@@ -22794,6 +22974,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         <div class="small muted" style="margin-top:8px">${I("shield")} Stored on this phone, saved automatically as you go.</div>
         <div class="mpbtns"><button type="button" class="btn" onclick="openSetup()">${I("refresh")}Run setup again</button><button type="button" class="btn" id="expAll">${I("down")}Export all data</button><button type="button" class="btn" id="impAll">${I("up")}Restore from export</button></div></div></div>
       <div class="card" id="syncCard" style="margin-top:10px"></div>
+      <div class="card" id="driveCard" style="margin-top:10px"></div>
       <div class="card" id="appSrcCard" style="margin-top:10px"></div>
       <div class="card" id="healthCard" style="margin-top:10px"></div>
       ${window.EcWatch ? `<div class="card" id="watchCard" style="margin-top:10px"></div>` : ""}
@@ -22813,6 +22994,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         });
         drawSkin();
         drawPhoneSync();
+        drawDrive();
         drawAppSource();
         drawHealth();
         drawWatch();
@@ -22924,6 +23106,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
             .then((r) => window.onWatchFolderScan(r))
             .catch(() => {});
         }
+        cloudSoon(2500);
         if (MOBILE) wireKeyboard();
         buildNav();
         shell();
