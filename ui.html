@@ -8848,6 +8848,294 @@
         background: var(--c);
       }
 
+      /* a survey sheet: the same drawing board as the climb, on paper instead of under a sky */
+      .survey {
+        --sky: linear-gradient(180deg, var(--panel), var(--panel2));
+        --sky-ink: var(--text);
+        --far: color-mix(in srgb, var(--text) 10%, var(--panel));
+        --near: color-mix(in srgb, var(--c-bike) 62%, var(--text2));
+        --route: var(--brand);
+        --halo: var(--panel);
+        border: 1px solid var(--border);
+      }
+      .survey .cl-head {
+        left: 22px;
+        top: 16px;
+        max-width: 78%;
+      }
+      .survey .cl-head:empty {
+        display: none;
+      }
+      .survey .cl-head h2 {
+        font-size: 38px;
+        font-family: var(--num);
+      }
+      .survey .cl-head h2 small {
+        font-size: var(--fs-xl);
+        font-weight: 600;
+        letter-spacing: 0;
+        color: var(--text2);
+      }
+      .survey .cl-head p {
+        margin-top: 2px;
+        color: var(--muted);
+      }
+      .survey .cl-head p b {
+        color: var(--text);
+      }
+      .survey .cl-read {
+        flex-wrap: wrap;
+        padding: 9px 22px 10px;
+        background: none;
+        border-top: 1px solid var(--border);
+        color: var(--text2);
+      }
+      .survey .cl-read i {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        margin-right: 6px;
+        border-radius: 3px;
+        background: var(--c);
+      }
+      .survey .cl-read i.ln {
+        height: 3px;
+        vertical-align: 3px;
+        background: var(--brand);
+      }
+      .survey .wk {
+        stroke: var(--grid);
+      }
+      .survey .ground {
+        stroke: var(--border2);
+        stroke-width: 1.5;
+      }
+      .survey .pk {
+        fill: var(--c);
+        stroke: var(--panel);
+        stroke-width: 1;
+        transition: opacity 0.2s;
+        cursor: pointer;
+      }
+      .survey .pk.off {
+        opacity: 0.12;
+      }
+      .survey .pk.on {
+        stroke: var(--text);
+        stroke-width: 1.8;
+      }
+      .survey .wkh {
+        cursor: pointer;
+      }
+      .survey .wkh rect {
+        fill: transparent;
+      }
+      .survey .wkh:hover rect {
+        fill: var(--hover);
+      }
+      .survey .wkh text {
+        font-family: var(--num);
+        fill: var(--text2);
+        pointer-events: none;
+      }
+      .survey .wkh .mo,
+      .survey .ax {
+        font-family: inherit;
+        font-weight: 550;
+        fill: var(--muted);
+      }
+      .survey .zb rect {
+        fill: color-mix(in srgb, var(--c) 17%, var(--panel));
+        transition: fill 0.15s;
+      }
+      .survey .zb.on rect {
+        fill: color-mix(in srgb, var(--c) 34%, var(--panel));
+      }
+      .survey .zb line {
+        stroke: color-mix(in srgb, var(--c) 45%, var(--panel));
+      }
+      .survey .held {
+        fill: color-mix(in srgb, var(--text) 13%, transparent);
+      }
+      .survey .tk {
+        stroke: var(--border2);
+        stroke-dasharray: 1 5;
+      }
+      .survey .thr {
+        stroke: var(--brand);
+        stroke-width: 1.5;
+        stroke-dasharray: 7 4;
+      }
+      .survey .rec {
+        fill: var(--c);
+        stroke: var(--panel);
+        stroke-width: 1.2;
+      }
+      .survey .zn,
+      .survey .zr {
+        font-size: var(--fs-sm);
+        paint-order: stroke;
+        stroke: var(--panel);
+        stroke-width: 3px;
+        stroke-linejoin: round;
+        stroke-opacity: 0.75;
+      }
+      .survey .zn tspan {
+        font-weight: 800;
+      }
+      .survey .zr {
+        font-family: var(--num);
+        font-size: var(--fs-md);
+        font-variant-numeric: tabular-nums;
+      }
+      .survey .sel {
+        fill: color-mix(in srgb, var(--brand) 9%, transparent);
+      }
+      .survey .lay {
+        fill: var(--panel);
+        opacity: 0.9;
+        pointer-events: none;
+      }
+      .survey .lay.dk {
+        fill: var(--text);
+      }
+      html.mobile .survey .cl-read span:last-child:not(:first-child) {
+        display: inline;
+      }
+      .survey .dayb {
+        cursor: pointer;
+      }
+      .survey .dayb rect {
+        fill: transparent;
+      }
+      .survey .dayb:hover rect {
+        fill: color-mix(in srgb, var(--text) 5%, transparent);
+      }
+      .survey .dw {
+        font-size: var(--fs-sm);
+      }
+      .survey .dw.on {
+        fill: var(--brand);
+      }
+      .survey .kc {
+        font-family: var(--num);
+        fill: var(--muted);
+      }
+      .survey .shut {
+        cursor: pointer;
+      }
+      .survey .shut text {
+        fill: var(--bad);
+      }
+      html.mobile .survey .cl-head {
+        left: 14px;
+        top: 12px;
+        max-width: 92%;
+      }
+      html.mobile .survey .cl-head h2 {
+        font-size: 32px;
+      }
+      html.mobile .survey .cl-read {
+        padding: 9px 14px 10px;
+      }
+      .ztabs {
+        margin: -8px 0 18px;
+      }
+      .whatif {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin: -8px 0 14px;
+        padding: 10px 16px;
+        border: 1px solid var(--border);
+        border-radius: var(--r-md);
+        background: var(--panel);
+        font-size: var(--fs-sm);
+        white-space: nowrap;
+      }
+      .whatif input {
+        flex: 1;
+        min-width: 80px;
+      }
+      .share {
+        height: 5px;
+        margin-top: 8px;
+        border-radius: 3px;
+        background: linear-gradient(90deg, var(--c) var(--k), var(--well) var(--k));
+      }
+      .tstand {
+        flex: none;
+        text-align: right;
+      }
+      .tnow {
+        display: block;
+        font-family: var(--num);
+        font-size: var(--fs-xl);
+        font-variant-numeric: tabular-nums;
+      }
+      .tage.warn {
+        color: var(--warn-text) !important;
+      }
+      .bodymap .fig {
+        fill: color-mix(in srgb, var(--text) 14%, var(--panel));
+        stroke: none;
+      }
+      .bodymap .fig path[class] {
+        fill: none;
+        stroke: color-mix(in srgb, var(--text) 14%, var(--panel));
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .bodymap .l1 {
+        stroke-width: 10;
+      }
+      .bodymap .l2 {
+        stroke-width: 17;
+      }
+      .bodymap .l3 {
+        stroke-width: 12;
+      }
+      .bodymap .l4 {
+        stroke-width: 9;
+      }
+      .ivpre {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+        gap: 8px;
+        margin-bottom: 16px;
+      }
+      .ivpre button {
+        padding: 9px 10px 7px;
+        border: 1px solid var(--border);
+        border-radius: var(--r-md);
+        background: var(--panel);
+        color: var(--text);
+        font: inherit;
+        font-size: var(--fs-sm);
+        font-weight: 600;
+        text-align: left;
+        cursor: pointer;
+      }
+      .ivpre button:hover {
+        border-color: var(--border2);
+        background: var(--hover);
+      }
+      .ivpre button.today {
+        border-color: var(--brand);
+      }
+      .ivpre svg {
+        display: block;
+        width: 100%;
+        height: 24px;
+        margin-bottom: 6px;
+        fill: var(--c);
+      }
+      .ivpre .lo {
+        opacity: 0.35;
+      }
+      #ivShape {
+        margin-bottom: 16px;
+      }
       .logtop {
         display: grid;
         grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr);
@@ -10810,30 +11098,294 @@
         });
       }
 
-      // ---- the last half year of logged hours, a bar a week; a bar filters the log to that week
-      function logSkyline(el, rows) {
-        if (!el || !rows.length) return el && el.closest(".mcard") && (el.closest(".mcard").hidden = true);
-        const mon = new Date(BOOT.today + "T00:00Z");
-        mon.setUTCDate(mon.getUTCDate() - ((mon.getUTCDay() + 6) % 7));
-        const N = el.clientWidth < 560 ? 13 : 26,
-          starts = Array.from({ length: N }, (_, i) => new Date(mon - (N - 1 - i) * 7 * 864e5).toISOString().slice(0, 10)),
-          by = {};
+      // ---- the log as ground covered: every session a peak, as high as its load and as wide as its time, over the week's
+      // running load. A peak opens its session, a week's hours filter the log to that week.
+      const pic = (id, head, extra = "") => `<section class="climb survey mw-full" ${extra}><div class="cl-head">${head}</div><div class="cl-pic" id="${id}"></div><div class="cl-read" aria-live="polite"></div></section>`;
+      const peak = (x, half, y, foot) =>
+        `M${(x - half).toFixed(1)},${foot}Q${(x - half * 0.42).toFixed(1)},${(foot - (foot - y) * 0.34).toFixed(1)} ${x.toFixed(1)},${y.toFixed(1)}Q${(x + half * 0.5).toFixed(1)},${(foot - (foot - y) * 0.42).toFixed(1)} ${(x + half).toFixed(1)},${foot}Z`;
+      function trail(el, rows) {
+        if (!el) return;
+        if (!rows.length) return void (el.closest(".climb").hidden = true);
+        const W = el.clientWidth || 800,
+          small = W < 620,
+          weeks = small ? 10 : 26,
+          now = Date.parse(BOOT.today + "T00:00Z"),
+          dow = (new Date(now).getUTCDay() + 6) % 7,
+          t0 = now - (dow + (weeks - 1) * 7) * 864e5,
+          days = weeks * 7,
+          H = small ? 232 : 262,
+          foot = H - 42,
+          top = small ? 96 : 84,
+          X = (d) => (d / days) * W,
+          iso = (d) => new Date(t0 + d * 864e5).toISOString().slice(0, 10);
+        const by = Array.from({ length: days }, () => []);
         rows.forEach((w) => {
-          const i = Math.floor((Date.parse(w.date + "T00:00Z") - Date.parse(starts[0] + "T00:00Z")) / (7 * 864e5));
-          if (i < 0 || i >= N) return;
-          (by[w.sport] = by[w.sport] || Array(N).fill(0))[i] += sortVal(w, "dur") / 3600;
+          const d = Math.round((Date.parse(w.date + "T00:00Z") - t0) / 864e5);
+          if (d >= 0 && d < days) by[d].push({ w, d, h: sortVal(w, "dur") / 3600, tss: +w.tss || 0 });
         });
-        barChart(el, {
-          labels: starts.map(shortDate),
-          height: 150,
-          series: BOOT.all_sports.concat(Object.keys(by)).filter((k, i, a) => by[k] && a.indexOf(k) === i).map((k) => ({ name: k, color: col(k), data: by[k] })),
-          yfmt: (v, dec) => +v.toFixed(dec) + "h",
-          tipfmt: (v) => v.toFixed(1) + " h",
-          onPick: (i) => {
-            LOG.range = { from: starts[i], to: addDays(starts[i], 6), label: "week of " + shortDate(starts[i]) };
-            drawLog();
-          },
+        const load = by.map((_, i) => by.slice(Math.max(0, i - 6), i + 1).flat().reduce((a, p) => a + p.tss, 0)),
+          most = Math.max(...load, 1),
+          all = by.flatMap((list) => list.map((p, k) => ({ ...p, x: X(p.d + (k + 1) / (list.length + 1)) }))),
+          big = all.reduce((a, p) => (p.tss > (a ? a.tss : 0) ? p : a), null),
+          Y = (t) => foot - Math.max(0.05, t / (big ? big.tss : 1)) ** 0.8 * (foot - top);
+        const hours = Array.from({ length: weeks }, (_, i) => by.slice(i * 7, i * 7 + 7).flat().reduce((a, p) => a + p.h, 0));
+        let month = "",
+          free = 0;
+        el.innerHTML = `<svg width="${W}" height="${H}" tabindex="0" role="img" aria-label="${all.length} sessions in ${weeks} weeks${big ? `, the biggest a ${big.w.sport.toLowerCase()} of ${big.w.dur}` : ""}. Use the arrow keys to read them.">
+      ${hours.map((_, i) => (i ? `<line class="wk" x1="${X(i * 7)}" x2="${X(i * 7)}" y1="${top - 26}" y2="${foot}"/>` : "")).join("")}
+      <path class="cl-far" d="M0,${foot}${load.map((v, i) => `L${X(i + 0.5).toFixed(1)},${(foot - (v / most) * (foot - top) * 0.62).toFixed(1)}`).join("")}L${W},${foot}Z" style="fill:var(--far)"/>
+      <g class="cl-near">${[...all]
+        .sort((a, b) => b.tss - a.tss)
+        .map((p) => `<path class="pk" data-id="${p.w.id}" style="--c:${col(p.w.sport)}" d="${peak(p.x, Math.max(5, X(1) * (small ? 0.62 + p.h * 0.72 : 1.1 + p.h * 1.25)), Y(p.tss), foot)}"/>`)
+        .join("")}</g>
+      <line class="ground" x1="0" x2="${W}" y1="${foot}" y2="${foot}"/>
+      ${big ? `<g class="cl-late"><circle class="ctrl" cx="${big.x}" cy="${Y(big.tss) - 13}" r="7"/><circle class="ctrl" cx="${big.x}" cy="${Y(big.tss) - 13}" r="3"/></g>` : ""}
+      <g class="cl-late"><path class="ctrl" style="fill:var(--route);fill-opacity:1" d="M${X(days - 7 + dow + 0.5)},${foot + 2}l5,8h-10z"/></g>
+      ${hours
+        .map((h, i) => {
+          const m = new Date(iso(i * 7 + 3) + "T00:00").toLocaleDateString("en-US", { month: "short" }),
+            first = m !== month && X(i * 7) >= free;
+          if (first) free = X(i * 7) + 38;
+          month = m;
+          return `<g class="wkh" data-i="${i}"><rect x="${X(i * 7)}" y="${foot + 1}" width="${X(7)}" height="${H - foot - 1}"/>${i === weeks - 1 ? "" : `<text x="${X(i * 7 + 3.5)}" y="${foot + 16}" text-anchor="middle">${h ? h.toFixed(h < 10 && !small ? 1 : 0) : "·"}</text>`}${first ? `<text class="mo" x="${X(i * 7) + 4}" y="${foot + 33}">${m}</text>` : ""}</g>`;
+        })
+        .join("")}
+      <line class="cur" y1="${top - 26}" y2="${foot}"/></svg>`;
+        const svg = $("svg", el),
+          cur = $("line.cur", el),
+          read = el.nextElementSibling;
+        let at = days - 7 + dow;
+        const rest = () => {
+          cur.style.visibility = "hidden";
+          $$(".pk.on", el).forEach((x) => x.classList.remove("on"));
+          read.innerHTML = `<span>${big ? `<b>Biggest day out</b> ${esc(big.w.nice)}, ${esc(big.w.sport.toLowerCase())} ${esc(big.w.dur)}` : ""}</span><span>${small ? "" : "A peak is a session, the numbers are hours a week"}</span>`;
+        };
+        const show = (d) => {
+          at = clamp(d, 0, days - 1);
+          cur.setAttribute("x1", X(at + 0.5));
+          cur.setAttribute("x2", X(at + 0.5));
+          cur.style.visibility = "visible";
+          const ids = new Set(by[at].map((p) => String(p.w.id)));
+          $$(".pk", el).forEach((x) => x.classList.toggle("on", ids.has(x.dataset.id)));
+          read.innerHTML = `<span><b>${esc(new Date(iso(at) + "T00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }))}</b> ${by[at].length ? by[at].map((p) => `${esc(p.w.sport)} ${esc(p.w.dur)}${p.w.dist ? `, ${esc(p.w.dist)}` : ""}, ${p.tss} TSS`).join(" · ") : "Nothing logged"}</span><span>${by[at].length && !MOBILE ? "Click to open" : ""}</span>`;
+        };
+        const day = (e) => Math.floor(((e.clientX - svg.getBoundingClientRect().left) / W) * days);
+        const open = () => (by[at].length === 1 ? workoutDetail(by[at][0].w) : by[at].length && ((LOG.range = { from: iso(at), to: iso(at), label: shortDate(iso(at)) }), drawLog()));
+        svg.onpointermove = svg.onpointerdown = (e) => show(day(e));
+        svg.onpointerleave = svg.onblur = rest;
+        svg.onclick = (e) => {
+          const g = e.target.closest(".wkh");
+          if (!g) return MOBILE ? null : open();
+          const i = +g.dataset.i;
+          LOG.range = { from: iso(i * 7), to: iso(i * 7 + 6), label: "week of " + shortDate(iso(i * 7)) };
+          drawLog();
+        };
+        svg.onkeydown = (e) => {
+          const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+          if (e.key === "Enter") return open();
+          if (!step) return;
+          e.preventDefault();
+          let d = at + step;
+          while (d > 0 && d < days - 1 && !by[d].length) d += step;
+          show(d);
+        };
+        rest();
+        trailMatch();
+      }
+      // filtering or searching the log leaves standing only the peaks it still lists
+      let TRAIL_IDS = null;
+      const trailMatch = () => $$("#logSky .pk").forEach((x) => x.classList.toggle("off", !!TRAIL_IDS && !TRAIL_IDS.has(x.dataset.id)));
+
+      // ---- zones as heights: how long the athlete has held each of them. The ridge is their best at every duration, the
+      // dots are the last four weeks' sessions. Paces are drawn as speed, so harder is always higher.
+      const Z_FOR = [
+        [/recovery|easy/i, "Loosens the legs and adds next to no fatigue"],
+        [/endurance|aerobic/i, "Where most of a week belongs. You can talk in sentences"],
+        [/tempo/i, "Comfortably hard. Useful in small doses, tiring in big ones"],
+        [/sub-threshold/i, "Just under the line. Long repeats of 10 to 20 minutes"],
+        [/threshold/i, "About what you could hold for an hour. Repeats of 5 to 15 minutes"],
+        [/vo2|fast/i, "Hard breathing. Repeats of 2 to 5 minutes"],
+        [/anaerobic/i, "All out. Under two minutes at a time"],
+      ];
+      const zNum = (t) => (/:/.test(t) ? clockSecs(t.replace(/\/.*$/, "").trim()) : parseFloat(t));
+      function zoneMap(el, g, m) {
+        const pace = /:/.test(g.zones[0].range),
+          up = (v) => (pace ? 1000 / v : v),
+          raw = g.zones.map((z) => z.range.split(/\s+–\s+/).map((t) => up(Math.max(zNum(t), pace ? 1 : 0))).sort((a, b) => a - b)),
+          unit = (/[a-z/].*$/i.exec(g.zones[0].range.split(/\s+–\s+/)[1].replace(/^[\d:.\s]+/, "")) || [""])[0],
+          say = (v) => (pace ? fmtPace(v) + unit : `${Math.round(v)} ${unit}`),
+          n = raw.length;
+        const W = el.clientWidth || 700,
+          small = W < 560,
+          H = small ? 348 : 384,
+          x0 = 0,
+          foot = H - 26,
+          top = 0;
+        const wide = raw.slice(1).reduce((a, r) => a + r[1] - r[0], 0) / Math.max(1, n - 1),
+          lo = Math.max(raw[0][0], raw[0][1] - wide * 1.5), // the easiest zone starts at nothing, which is not worth half the picture
+          best = m.best.filter((b) => b[0] > 0),
+          hiZone = raw[n - 1][1],
+          hi = Math.max(hiZone, Math.min(Math.max(0, ...best.map((b) => up(b[1]))), hiZone * 1.12)) * 1.01,
+          Y = (v) => foot - clamp((v - lo) / (hi - lo), 0, 1) * (foot - top);
+        const secs = [...best, ...m.recent].map((b) => b[0]),
+          sLo = Math.max(3, Math.min(...secs, best.length ? 1e9 : 900) / 1.5),
+          sHi = Math.max(...secs, 5400) * 1.35,
+          X = (t) => x0 + ((Math.log(t) - Math.log(sLo)) / (Math.log(sHi) - Math.log(sLo))) * (W - x0);
+        const edge = raw.map((r, i) => (i ? (raw[i - 1][1] + r[0]) / 2 : lo)).concat(hi),
+          hue = (i) => ZC[Math.min(ZC.length - 1, n <= 4 ? i + 1 : i)],
+          zoneAt = (v) => clamp(edge.findIndex((e, i) => i && v < e) - 1, -1, n - 1),
+          name = (i) => g.zones[i < 0 ? n - 1 : i].name;
+        const pts = best.map((b) => [clamp(X(b[0]), 0, W), Y(up(b[1]))]).sort((a, b) => a[0] - b[0]);
+        // smooth, and never overshooting a point: each stretch leaves and arrives level enough to stay between them
+        const ridge = pts.map((q, i) => (i ? `C${(pts[i - 1][0] * 0.55 + q[0] * 0.45).toFixed(1)},${pts[i - 1][1].toFixed(1)} ${(pts[i - 1][0] * 0.45 + q[0] * 0.55).toFixed(1)},${q[1].toFixed(1)} ${q[0].toFixed(1)},${q[1].toFixed(1)}` : `M${q[0].toFixed(1)},${q[1].toFixed(1)}`)).join("");
+        const ticks = [[5, "5 s"], [30, "30 s"], [60, "1 min"], [300, "5 min"], [1200, "20 min"], [3600, "1 h"], [10800, "3 h"]].filter(([t]) => t > sLo * 1.1 && t < sHi / 1.08);
+        const yAt = Y(up(m.at));
+        el.innerHTML = `<svg width="${W}" height="${H}" tabindex="0" role="img" aria-label="${esc(g.title)}: ${g.zones.map((z) => `${esc(z.name)} ${esc(z.range)}`).join(", ")}">
+      ${raw
+        .map((_, i) => {
+          const y1 = Y(edge[i + 1]),
+            y2 = Y(edge[i]),
+            mid = (y1 + y2) / 2 + 4,
+            tight = y2 - y1 < 21;
+          return `<g class="zb" data-z="${i}" style="--c:${hue(i)}"><rect x="0" y="${y1.toFixed(1)}" width="${W}" height="${(y2 - y1).toFixed(1)}"/><line x1="0" x2="${W}" y1="${y1.toFixed(1)}" y2="${y1.toFixed(1)}"/></g>`;
+        })
+        .join("")}
+      ${pts.length > 1 ? `<path class="held" d="${ridge.replace("M", `M0,${pts[0][1].toFixed(1)}L`)}Q${(pts[pts.length - 1][0] + 26).toFixed(1)},${(pts[pts.length - 1][1] + 8).toFixed(1)} ${(pts[pts.length - 1][0] + 44).toFixed(1)},${foot}L0,${foot}Z"/>` : ""}
+      ${ticks.map(([t, l]) => `<line class="tk" x1="${X(t)}" x2="${X(t)}" y1="${top}" y2="${foot}"/><text class="ax" x="${X(t)}" y="${foot + 17}" text-anchor="middle">${l}</text>`).join("")}
+      ${m.recent.map((b, i) => `<circle class="rec" data-r="${i}" cx="${X(b[0]).toFixed(1)}" cy="${Y(up(b[1])).toFixed(1)}" r="${small ? 3.5 : 4}" style="--c:${col(b[2])}"/>`).join("")}
+      <line class="thr" x1="0" x2="${W}" y1="${yAt.toFixed(1)}" y2="${yAt.toFixed(1)}"/>
+      ${pts.length > 1 ? `<path class="route done" pathLength="1" d="${ridge}"/>` : ""}
+      ${best.map((b, i) => `<circle class="ctrl" data-b="${i}" cx="${clamp(X(b[0]), 7, W - 7).toFixed(1)}" cy="${Y(up(b[1])).toFixed(1)}" r="5.5"/>`).join("")}
+      ${raw
+        .map((_, i) => {
+          const y1 = Y(edge[i + 1]),
+            y2 = Y(edge[i]),
+            mid = ((y1 + y2) / 2 + 4).toFixed(1),
+            z = /^(Z\w+)\s+(.*)$/.exec(g.zones[i].name) || [0, "", g.zones[i].name.replace(/\s*\(.*$/, "")];
+          return y2 - y1 < 11 ? "" : `<text class="zn" x="12" y="${mid}"><tspan>${esc(z[1])}</tspan> ${small && z[1] && z[2].length > 12 ? "" : esc(z[2])}</text><text class="zr" x="${W - 12}" y="${mid}" text-anchor="end">${esc(pace ? g.zones[i].range.replaceAll(unit, "") : g.zones[i].range.replace(/\s*[a-z]+$/i, ""))}</text>`;
+        })
+        .join("")}
+      </svg>`;
+        const read = el.nextElementSibling,
+          svg = $("svg", el);
+        const rest = () => {
+          $$(".zb.on", el).forEach((x) => x.classList.remove("on"));
+          const hour = best.filter((b) => b[0] >= 1500).sort((a, b) => Math.abs(a[0] - 3600) - Math.abs(b[0] - 3600))[0];
+          read.innerHTML = hour
+            ? `<span><b>${esc(hour[2])}</b> at ${say(hour[1])} is your best near an hour, ${esc(name(zoneAt(up(hour[1]))))}</span><span>${small ? "" : "Ridge: your bests. Dots: the last four weeks"}</span>`
+            : `<span>${m.recent.length ? `<b>${m.recent.length}</b> session${m.recent.length === 1 ? "" : "s"} in the last four weeks, by length and average` : "Log a session and it lands on this map"}</span><span></span>`;
+        };
+        const near = (e) => {
+          const r = svg.getBoundingClientRect(),
+            px = e.clientX - r.left,
+            py = e.clientY - r.top;
+          const hit = [...best.map((b) => [b, 1]), ...m.recent.map((b) => [b, 0])]
+            .map(([b, isBest]) => ({ b, isBest, d: Math.hypot(X(b[0]) - px, Y(up(b[1])) - py) - isBest * 4 }))
+            .sort((a, b) => a.d - b.d)[0];
+          const v = lo + ((foot - py) / (foot - top)) * (hi - lo),
+            z = zoneAt(hit && hit.d < 15 ? up(hit.b[1]) : v),
+            i = z < 0 ? n - 1 : z;
+          $$(".zb", el).forEach((x) => x.classList.toggle("on", +x.dataset.z === i));
+          read.innerHTML =
+            hit && hit.d < 15
+              ? `<span><b>${hit.isBest ? `Best ${esc(hit.b[2])}` : esc(hit.b[2])}</b> ${say(hit.b[1])}${hit.isBest ? "" : ` for ${fmtClock(hit.b[0])}`}, ${esc(name(i))}</span><span>${esc(hit.b[3] ? shortDate(hit.b[3]) : "")}</span>`
+              : `<span><b>${esc(name(i))}</b> ${esc(g.zones[i].range)}. ${(Z_FOR.find(([re]) => re.test(name(i))) || ["", ""])[1]}</span><span></span>`;
+        };
+        svg.onpointermove = svg.onpointerdown = near;
+        svg.onpointerleave = rest;
+        rest();
+      }
+
+      // ---- the week as layers of ground: what a body burns lying still, what the day adds, and training on top. The route
+      // over it is what to eat: above the ground builds, below it loses.
+      let FUELLED = null;
+      function fuelHills(el, d) {
+        if (!el) return;
+        const was = FUELLED && FUELLED.key === d.strip[0].date ? FUELLED.strip : null;
+        FUELLED = { key: d.strip[0].date, strip: d.strip };
+        const moved = was && was.some((x, i) => x.train !== d.strip[i].train || x.kcal !== d.strip[i].kcal);
+        if (!moved || calm() || document.hidden) return fuelDraw(el, d);
+        const mix = (k) => d.strip.map((x, i) => ({ ...x, train: was[i].train + (x.train - was[i].train) * k, kcal: was[i].kcal + (x.kcal - was[i].kcal) * k }));
+        tween(500, (k) => fuelDraw(el, { ...d, strip: k === 1 ? d.strip : mix(ease.inOut(k)) }), () => el.isConnected);
+      }
+      function fuelDraw(el, d) {
+        const q = d.strip,
+          W = el.clientWidth || 700,
+          small = W < 560,
+          H = small ? 268 : 290,
+          foot = H - 46,
+          top = small ? 104 : 96,
+          cw = W / 7,
+          hi = Math.max(...q.map((x) => Math.max(x.bmr + x.life + x.train, x.kcal))) * 1.02,
+          Y = (v) => foot - (v / hi) * (foot - top),
+          cx = (i) => cw * (i + 0.5);
+        // level ground for the two layers that hardly change, a hill a day for the one that does
+        const step = (f) => `M0,${Y(f(q[0]))}` + q.map((x, i) => (i ? `C${cw * i - cw * 0.2 + cw * 0.2},${Y(f(q[i - 1]))} ${cw * i - cw * 0.2 + cw * 0.2},${Y(f(x))} ${cx(i)},${Y(f(x))}` : `L${cx(0)},${Y(f(x))}`)).join("") + `L${W},${Y(f(q[6]))}L${W},${foot}L0,${foot}Z`;
+        const hill = (x, i) => {
+          const b = Y(x.bmr + x.life),
+            t = Y(x.bmr + x.life + x.train),
+            a = cx(i) - cw * 0.62,
+            c = cx(i) + cw * 0.62;
+          return `M${a},${b}C${a + cw * 0.32},${b} ${cx(i) - cw * 0.26},${t} ${cx(i)},${t}C${cx(i) + cw * 0.26},${t} ${c - cw * 0.32},${b} ${c},${b}Z`;
+        };
+        const route = q.map((x, i) => (i ? `C${cx(i) - cw / 2},${Y(q[i - 1].kcal)} ${cx(i) - cw / 2},${Y(x.kcal)} ${cx(i)},${Y(x.kcal)}` : `M${cx(0)},${Y(x.kcal)}`)).join("");
+        el.innerHTML = `<svg width="${W}" height="${H}" role="group" aria-label="Energy this week by day">
+      ${q.map((x, i) => (x.sel ? `<rect class="sel" x="${cw * i}" y="${top - 18}" width="${cw}" height="${H - top + 18}" rx="8"/>` : "")).join("")}
+      <g class="cl-near">${q.map((x, i) => (x.train > 1 ? `<path d="${hill(x, i)}" style="fill:${MC.train};opacity:${x.sel ? 1 : 0.62}"/>` : "")).join("")}</g>
+      <path d="${step((x) => x.bmr + x.life)}" style="fill:${MC.life}"/><path d="${step((x) => x.bmr)}" style="fill:${MC.basal}"/>
+      <text class="lay" x="12" y="${Y(q[0].bmr) + 17}">At rest</text><text class="lay dk" x="12" y="${(Y(q[0].bmr) + Y(q[0].bmr + q[0].life)) / 2 + 4}">Daily life</text>
+      <path class="route" d="${route}"/>
+      ${q.map((x, i) => `<circle class="ctrl" cx="${cx(i)}" cy="${Y(x.kcal)}" r="${x.sel ? 8 : 5}" style="fill-opacity:1"/>${x.sel ? `<circle class="ctrl" cx="${cx(i)}" cy="${Y(x.kcal)}" r="3"/>` : ""}
+      <g class="dayb" data-nd="${x.date}" role="button" tabindex="0" aria-label="${x.dow}: eat ${Math.round(x.kcal)} kcal, ${x.carbs} g carbs, burn ${Math.round(x.bmr + x.life + x.train)}"><rect x="${cw * i}" y="${top - 18}" width="${cw}" height="${H - top + 18}"/><text class="dw${x.sel ? " on" : ""}" x="${cx(i)}" y="${foot + 18}" text-anchor="middle">${x.dow}</text><text class="kc" x="${cx(i)}" y="${foot + 35}" text-anchor="middle">${small ? (x.kcal / 1000).toFixed(1) + "k" : Math.round(x.kcal).toLocaleString()}</text></g>`).join("")}</svg>`;
+        const s = q.find((x) => x.sel) || q[0],
+          read = el.nextElementSibling;
+        if (read) read.innerHTML = `<span><i style="--c:${MC.basal}"></i>At rest <b>${s.bmr.toLocaleString()}</b></span><span><i style="--c:${MC.life}"></i>Daily life <b>${s.life.toLocaleString()}</b></span><span><i style="--c:${MC.train}"></i>Training <b>${Math.round(s.train).toLocaleString()}</b></span><span><i class="ln"></i>Eat <b>${Math.round(s.kcal).toLocaleString()}</b></span>`;
+        $$(".dayb", el).forEach((b) => {
+          b.onclick = () => ((NDATE = b.dataset.nd), render(true));
+          b.onkeydown = (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), b.onclick());
         });
+      }
+
+      // ---- a year of training with the stretches that were closed: where an injury or illness stopped it, and how long the
+      // way has been clear since
+      function openTrail(el, d) {
+        if (!el) return;
+        const W = el.clientWidth || 800,
+          small = W < 620,
+          H = small ? 220 : 224,
+          foot = H - 26,
+          top = small ? 118 : 92,
+          h = d.weeks.hours,
+          t0 = Date.parse(d.weeks.start + "T00:00Z"),
+          span = Date.parse(d.today + "T00:00Z") - t0 + 864e5,
+          X = (iso) => clamp((Date.parse(iso + "T00:00Z") - t0) / span, 0, 1) * W,
+          mx = Math.max(...h, 1),
+          pts = h.map((v, i) => [Math.min(W, (((i + 0.5) * 7 * 864e5) / span) * W), foot - (v / mx) * (foot - top)]);
+        const line = pts.map((q, i) => (i ? `C${((pts[i - 1][0] + q[0]) / 2).toFixed(1)},${pts[i - 1][1].toFixed(1)} ${((pts[i - 1][0] + q[0]) / 2).toFixed(1)},${q[1].toFixed(1)} ${q[0].toFixed(1)},${q[1].toFixed(1)}` : `M${q[0].toFixed(1)},${q[1].toFixed(1)}`)).join("");
+        const shut = [...d.active, ...d.past].filter((i) => (i.end || d.today) >= d.weeks.start && i.start <= d.today);
+        let month = "",
+          free = 0;
+        const months = Array.from({ length: 52 }, (_, i) => {
+          const day = new Date(t0 + i * 7 * 864e5),
+            m = day.toLocaleDateString("en-US", { month: "short", timeZone: "UTC" }),
+            x = (((i * 7) * 864e5) / span) * W + 4,
+            out = m !== month && i && x > free && (!small || day.getUTCMonth() % 2 === 0) ? `<text class="ax" x="${x.toFixed(1)}" y="${foot + 17}">${m}</text>` : "";
+          if (out) free = x + 34;
+          month = m;
+          return out;
+        }).join("");
+        el.innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="Weekly training over a year${shut.length ? `, interrupted by ${shut.map((i) => esc(i.name)).join(", ")}` : ", never interrupted"}">
+      <defs><pattern id="shut" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" style="fill:var(--panel)"/><rect width="3" height="7" style="fill:var(--bad)"/></pattern></defs>
+      <g class="cl-near"><path d="${line}L${W},${pts[51][1]}L${W},${foot}L0,${foot}L0,${pts[0][1]}Z" style="fill:var(--near)"/></g>
+      ${shut
+        .map((i) => {
+          const a = X(i.start),
+            w = Math.max(6, X(i.end || d.today) - a + W / 364);
+          return `<g class="shut" data-edit="${i.id}" role="button" tabindex="0" aria-label="${esc(i.name)}, ${i.days} days. Edit"><rect x="${a}" y="${top - 8}" width="${w}" height="${foot - top + 8}" style="fill:url(#shut)" rx="2"/><text x="${clamp(a + w / 2, 40, W - 40)}" y="${top - 15}" text-anchor="middle">${esc(i.days)} d</text></g>`;
+        })
+        .join("")}
+      <line class="ground" x1="0" x2="${W}" y1="${foot}" y2="${foot}"/>${months}
+      <path class="ctrl" style="fill:var(--route);fill-opacity:1" d="M${W - 11},${pts[51][1] - 13}l6.5,11h-13z"/></svg>`;
       }
 
       // ------------------------------------------------------------------ shell
@@ -13423,12 +13975,7 @@
         const st = d.stats;
         if (LOG.filter !== "All" && !d.sports.includes(LOG.filter)) LOG.filter = "All";
         c.innerHTML = `<div class="page">
-    <div class="mstrip">
-      <div class="mstat" style="cursor:default"><div class="l">This week</div><div class="v">${st.week_h}<small>h</small></div><div class="s">${st.week_n} sessions</div></div>
-      <div class="mstat" style="cursor:default"><div class="l">28 days</div><div class="v">${st.d28_h}<small>h</small></div><div class="s">${(st.d28_h / 4).toFixed(1)} h/wk</div></div>
-      <div class="mstat" style="cursor:default"><div class="l">All time</div><div class="v">${st.total}</div><div class="s">${st.total_h} h logged</div></div>
-    </div>
-    <div class="mcard" style="margin-top:10px"><div class="p"><div id="logSky"></div></div></div>
+    ${d.rows.length ? pic("logSky", logHead(st)) : ""}
     <div class="msticky">
       <div class="search">${I("search")}<input class="input" id="q" aria-label="Search workouts" placeholder="Search notes, dates…" value="${esc(LOG.q)}"></div>
       <div class="mchips" id="filt">${["All", ...d.sports].map((s) => `<button class="${LOG.filter === s ? "on" : ""}" data-f="${s}">${s !== "All" ? `<i class="dot" style="--c:${col(s)}"></i>` : ""}${s}</button>`).join("")}</div>
@@ -13456,7 +14003,7 @@
             }),
         );
         logWire();
-        CHARTS.push(() => logSkyline($("#logSky"), d.rows));
+        CHARTS.push(() => trail($("#logSky"), d.rows));
         drawLog();
       };
 
@@ -13892,6 +14439,8 @@
           compareSheet(a, b);
         };
       };
+      const logHead = (st) => `<h2>${st.total_h} <small>hours, ${st.total} sessions</small></h2>
+    <p>This week <b>${st.week_h} h</b>. Lately <b>${(st.d28_h / 4).toFixed(1)} h</b> and <b>${st.d28_tss} TSS</b> a week</p>`;
       PAGES.log = async (c) => {
         const d = await call("workouts");
         LOG.pick = new Set();
@@ -13900,12 +14449,7 @@
         const st = d.stats;
         if (LOG.filter !== "All" && !d.sports.includes(LOG.filter)) LOG.filter = "All";
         c.innerHTML = `<div class="page">
-  <div class="card logtop"><dl>
-      <div><dt>This week, ${st.week_n} session${st.week_n === 1 ? "" : "s"}</dt><dd>${st.week_h} <small>h</small></dd></div>
-      <div><dt>28-day average</dt><dd>${(st.d28_h / 4).toFixed(1)} <small>h/week</small></dd></div>
-      <div><dt>28-day load</dt><dd>${st.d28_tss} <small>TSS/week</small></dd></div>
-      <div><dt>All time, ${st.total} sessions</dt><dd>${st.total_h} <small>h</small></dd></div></dl>
-    <div><div id="logSky"></div></div></div>
+  ${d.rows.length ? pic("logSky", logHead(st)) : ""}
   <div class="card mt">
     <div class="card-h wrap" style="padding-bottom:14px;border-bottom:1px solid var(--border)">
       <div class="row wrap"><div class="search">${I("search")}<input class="input" id="q" aria-label="Search workouts" placeholder="Search notes, dates…" value="${esc(LOG.q)}" style="width:210px"></div>
@@ -13931,7 +14475,7 @@
             }),
         );
         logWire();
-        CHARTS.push(() => logSkyline($("#logSky"), d.rows));
+        CHARTS.push(() => trail($("#logSky"), d.rows));
         drawLog();
       };
       const sortVal = (w, k) =>
@@ -13963,6 +14507,8 @@
               y = sortVal(b, LOG.sort);
             return (x > y ? 1 : x < y ? -1 : 0) * LOG.dir;
           });
+        TRAIL_IDS = rows.length < LOG.all.length ? new Set(rows.map((w) => String(w.id))) : null;
+        trailMatch();
         $("#logRange").innerHTML = LOG.range
           ? `<div class="row small" style="gap:8px;padding:8px 14px"><span class="pill">${I("cal")}${esc(LOG.range.label)}</span><button class="btn sm" onclick="LOG.range=null;drawLog()">${I("x")}Show all</button></div>`
           : "";
@@ -14717,6 +15263,21 @@
         c.gps = !!o.gps;
         return c;
       }
+      const IV_PACE = { Run: 0.24, Bike: 0.11, Swim: 1.05, Row: 0.27 };
+      // the work of a session without its warm-up, small enough for a button
+      function ivMini(c2) {
+        const steps = ivSteps({ ...c2, warm: 0, cool: 0, rest: typeof c2.rest === "number" ? c2.rest : parseSecs(c2.rest) }).map((q) => ({ hard: q.k === "work", t: q.secs || q.target || q.dist_m * (IV_PACE[c2.sport] || 0.24) })),
+          total = steps.reduce((a, q) => a + q.t, 0) || 1;
+        let x = 0;
+        return `<svg viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true">${steps
+          .map((q) => {
+            const w = (q.t / total) * 100,
+              r = `<rect class="${q.hard ? "" : "lo"}" x="${x.toFixed(2)}" y="${q.hard ? 0 : 14}" width="${Math.max(0.6, w - 0.8).toFixed(2)}" height="${q.hard ? 24 : 10}"/>`;
+            x += w;
+            return r;
+          })
+          .join("")}</svg>`;
+      }
       async function ivView(c) {
         const cfg = IV.cfg,
           r = IV.run;
@@ -14826,9 +15387,9 @@
           presets = [...today, ...(cfg.sport === "Swim" ? IV_SWIM : IV_PRESETS)];
         c.innerHTML = `<div class="page">${liveModeSeg()}<div class="card" style="max-width:560px;margin:0 auto">
     <div class="card-h"><div><h3>Interval workout</h3><div class="sub">Set the session up once. It times every rep and rest and beeps you through it, with or without GPS.</div></div></div>
-    <form class="card-b" id="ivF">
+    <form class="card-b" id="ivF"><div id="ivShape"></div>
       <div class="seg" style="margin-bottom:12px">${opts.map((s) => `<label><input type="radio" name="sport" value="${s}" ${s === cfg.sport ? "checked" : ""}><span><i class="dot" style="--c:${col(s)}"></i>${s}</span></label>`).join("")}</div>
-      <div class="row wrap" style="gap:6px;margin-bottom:14px">${presets.map(([n], i) => `<button type="button" class="btn sm${i < today.length ? " primary" : ""}" data-pre="${i}">${n}</button>`).join("")}</div>
+      <div class="ivpre">${presets.map(([n, p], i) => `<button type="button" class="${i < today.length ? "today" : ""}" data-pre="${i}" style="--c:${col(cfg.sport)}">${ivMini({ ...IV_DEFAULT, ...p, sport: cfg.sport })}<span>${n}</span></button>`).join("")}</div>
       ${saved.length ? `<div class="small muted" style="margin:-6px 0 6px">Saved</div><div class="row wrap" style="gap:6px;margin-bottom:14px">${saved.map((t, i) => `<button type="button" class="btn sm" data-saved="${i}">${esc(t.name)}</button>`).join("")}</div>` : ""}
       <div class="form-grid">
         <label class="field"><span>Reps</span><input name="reps" type="number" min="1" max="99" value="${cfg.reps}"></label>
@@ -14848,7 +15409,6 @@
         ${window.LiveWorkout && GPS_SPORTS.includes(cfg.sport) ? `<label class="field"><span>GPS</span><span class="row check-row"><input type="checkbox" name="gps" ${cfg.gps ? "checked" : ""}> Also track distance</span></label>` : ""}
       </div>
       ${sensPill()}
-      <div id="ivShape" style="margin-top:18px"></div>
       <div class="small muted" style="margin:12px 0">${cfg.by === "dist" ? "Tap Lap (or press space) as you cross the line to end each rep. Rests and the warm-up run themselves." : "Reps and rests run themselves; just follow the beeps."} The last 3 seconds of each step are beeped in.</div>
       <button type="submit" class="btn primary" style="width:100%;height:52px;font-size:var(--fs-lg);justify-content:center">${I("play")}Start</button>
       <button type="button" class="btn" id="ivSave" style="width:100%;margin-top:8px;justify-content:center">${I("plus")}Save as a session for my plan</button>
@@ -14857,13 +15417,13 @@
         // the session as it will be run, redrawn as the numbers change; a distance rep needs a pace to have a length
         const drawShape = () => {
           const c2 = ivReadForm(f),
-            pace = { Run: 0.24, Bike: 0.11, Swim: 1.05, Row: 0.27 }[c2.sport] || 0.24;
+            pace = IV_PACE[c2.sport] || 0.24;
           let est = false;
           const steps = c2.reps >= 1 && c2.reps < 100 ? ivSteps(c2).map((s) => ({ hard: s.k === "work", t: s.secs || s.target || ((est = true), s.dist_m * pace) })) : [],
             total = steps.reduce((a, s) => a + s.t, 0);
           if (!(total > 0)) return ($("#ivShape").innerHTML = "");
           let x = 0;
-          $("#ivShape").innerHTML = `<svg class="shape" viewBox="0 0 1000 100" preserveAspectRatio="none" style="--c:${col(c2.sport)};--sh:64px;--sm:0" role="img" aria-label="${steps.length} steps">${steps
+          $("#ivShape").innerHTML = `<svg class="shape" viewBox="0 0 1000 100" preserveAspectRatio="none" style="--c:${col(c2.sport)};--sh:92px;--sm:0" role="img" aria-label="${steps.length} steps">${steps
             .map((s) => {
               const w = (s.t / total) * 1000,
                 r = `<rect class="${s.hard ? "" : "lo"}" x="${x}" y="${s.hard ? 4 : 52}" width="${Math.max(1.5, w - 3)}" height="${s.hard ? 96 : 48}"/>`;
@@ -18171,8 +18731,8 @@
           .map(([name, spots]) => {
             const sd = (k) => (k === 0 ? "" : (name === "Front") === (k === 1) ? "Right" : "Left");
             return `<svg viewBox="0 0 120 218" width="132" role="group" aria-label="${name} of body"><title>${name}</title>
-  <g fill="none" stroke="var(--border2)" stroke-width="3" stroke-linecap="round"><circle cx="60" cy="14" r="10"/><rect x="42" y="30" width="36" height="68" rx="10"/>
-  <path d="M40 36L26 88M80 36L94 88M52 98L48 196M68 98L72 196"/></g>
+  <g class="fig"><circle cx="60" cy="13" r="10.5"/><path d="M55 22h10v8h-10z"/><path d="M41 31Q60 25 79 31Q82 46 77 66Q75 82 78 101Q60 110 42 101Q45 82 43 66Q38 46 41 31Z"/>
+  <path class="l1" d="M38 38Q31 62 24 90M82 38Q89 62 96 90"/><path class="l2" d="M51 102Q50 124 50 142M69 102Q70 124 70 142"/><path class="l3" d="M50 142Q49 165 48 188M70 142Q71 165 72 188"/><path class="l4" d="M48 194h-4M72 194h4"/></g>
   ${spots
     .map(([a, x, y, k]) => {
       const on = a === area && (!sd(k) || !side || side === "Both" || side === sd(k));
@@ -19903,24 +20463,44 @@
           f.addEventListener("toggle", () => store.set("fold." + f.dataset.nlfold, f.open));
         });
 
+      const macroStats = (d) => {
+        const all = d.macros.reduce((a, m) => a + m.kcal, 0) || 1;
+        return d.macros
+          .map(
+            (m) => `<div class="mstat"><div class="l"><i class="dot" style="--c:${MC[m.name]}"></i> ${esc(m.name)}</div>
+    <div class="v">${m.g}<small>g</small></div><div class="s">${m.gkg} g/kg</div>
+    <div class="share" style="--c:${MC[m.name]};--k:${Math.round((m.kcal / all) * 100)}%" title="${Math.round((m.kcal / all) * 100)}% of the energy"></div></div>`,
+          )
+          .join("");
+      };
+      // the slider moves the day's own hill, and everything that follows from it
+      function fuelWire(d) {
+        const r = $("#nhR");
+        let t = 0,
+          seq = 0;
+        CHARTS.push(() => fuelHills($("#fuel"), d));
+        const ask = () => {
+          $("#nhV").textContent = r.value;
+          clearTimeout(t);
+          t = setTimeout(async () => {
+            const mine = ++seq,
+              w = +r.value === d.hours ? d : await call("nutrition", d.date, r.value);
+            if (mine !== seq || !$("#fuel")) return;
+            const dk = w.kcal - d.kcal;
+            rollText($("#fuK"), $("#fuK").textContent, w.kcal.toLocaleString(), 400);
+            $("#fuP").textContent = `${w.hours ? `${w.hours} h of training` : "Rest day"}, ${dk ? `${dk > 0 ? "+" : "−"}${Math.abs(dk).toLocaleString()} kcal on the plan` : `${d.goal} goal`}`;
+            $("#macs").innerHTML = macroStats(w);
+            fuelHills($("#fuel"), w);
+          }, 90);
+        };
+        r.oninput = ask;
+        $("#nhX").onclick = () => ((r.value = d.hours), ask());
+      }
       MPAGES.nutrition = async (c) => {
         const d = await call("nutrition", NDATE || BOOT.today);
         NDATE = d.date;
-        const mk = d.macros.reduce((a, m) => a + m.kcal, 0) || 1;
-        const spend = [
-          ["Basal", d.bmr, MC.basal],
-          ["Daily life", d.life, MC.life],
-          ["Training", d.train, MC.train],
-        ].filter((x) => x[1] > 0);
         const heat = d.heat && d.heat.extra;
         c.innerHTML = `<div class="page">
-  <div class="mday"><b>${esc(d.nice)}</b><span>${esc(d.src)}</span></div>
-  <div class="mn-date">
-    <button class="icon-btn" id="nPrev" aria-label="Previous day">${I("left")}</button>
-    <input type="date" class="input" id="nDate" aria-label="Day" value="${d.date}">
-    <button class="icon-btn" id="nNext" aria-label="Next day">${I("right")}</button>
-    <button class="btn sm" id="nToday">Today</button></div>
-
   ${heat ? `<div class="banner" style="margin-top:10px">${I("sun")}<div class="grow"><b>${esc(d.heat.temp)}, ${esc(d.heat.sky)}.</b> ${esc(d.heat.note)}</div></div>` : ""}
   ${
     d.race
@@ -19929,24 +20509,19 @@
       : ""
   }
 
-  <div class="mhero mn-hero" style="--c:${MC.Carbs};margin-top:10px">
-    ${donut(
-      d.macros.map((m) => ({ name: m.name, value: m.kcal, color: MC[m.name] })),
-      { size: 104, stroke: 14 },
-    )}
-    <div class="mn-hero-t"><div class="small muted">Eat today</div><h2>${d.kcal.toLocaleString()} <small>kcal</small></h2>
-      <p>${d.hours ? `${d.hours} h of training` : "Rest day"} · ${esc(d.goal)} goal</p></div></div>
+  ${pic("fuel", `<h2><span id="fuK">${d.kcal.toLocaleString()}</span> <small>kcal to eat</small></h2><p id="fuP">${d.hours ? `${d.hours} h of training` : "Rest day"}, ${esc(d.goal)} goal</p>`)}
+  <div class="whatif mw-full"><span>If I train <b id="nhV">${d.hours}</b> h</span>
+    <input type="range" id="nhR" aria-label="Hours of training" min="0" max="6" step="0.25" value="${d.hours}"><button type="button" class="btn sm" id="nhX">Reset</button></div>
+  <div class="mday"><b>${esc(d.nice)}</b><span>${esc(d.src)}</span></div>
+  <div class="mn-date">
+    <button class="icon-btn" id="nPrev" aria-label="Previous day">${I("left")}</button>
+    <input type="date" class="input" id="nDate" aria-label="Day" value="${d.date}">
+    <button class="icon-btn" id="nNext" aria-label="Next day">${I("right")}</button>
+    <button class="btn sm" id="nToday">Today</button></div>
 
-  <div class="mstrip">${d.macros
-    .map(
-      (m) => `<div class="mstat"><div class="l"><i class="dot" style="--c:${MC[m.name]}"></i> ${esc(m.name)}</div>
-    <div class="v">${m.g}<small>g</small></div><div class="s">${m.gkg} g/kg · ${Math.round((m.kcal / mk) * 100)}%</div></div>`,
-    )
-    .join("")}</div>
+  <div class="mstrip" id="macs">${macroStats(d)}</div>
 
   ${d.why && d.why.length ? `<div class="msec"><h3>Why this much</h3><div class="mcard"><div class="p"><ul class="clean">${d.why.map((x, i) => `<li${d.guard && i === d.why.length - 1 ? ' style="color:var(--warn-text)"' : ""}>${esc(x)}</li>`).join("")}</ul></div></div></div>` : ""}
-
-  <div class="msec">${nutExtras(d)}</div>
 
   <div class="msec"><h3>Fluids &amp; protein</h3><div class="mcard"><div class="p mn-facts">
     <div>${I("drop")}<span><b>~${esc(d.fluids)}</b> baseline${heat ? ` + ${esc(d.heat.extra)} for the heat` : ""}<small>plus what training takes out</small></span></div>
@@ -19963,12 +20538,6 @@
           .join("")}</div></div>`
       : ""
   }
-
-  <div class="msec"><h3>Energy</h3><div class="mcard"><div class="p">
-    <div class="row" style="justify-content:space-between;align-items:baseline"><span class="small muted">Burned today</span><b>${d.tdee.toLocaleString()} kcal</b></div>
-    <div class="splitbar" style="height:14px;margin-top:9px">${spend.map(([n, v, cl]) => `<div style="--c:${cl};flex:${v}" title="${n}: ${v} kcal"></div>`).join("")}</div>
-    <div class="legend" style="margin-top:9px">${spend.map(([n, v, cl]) => `<span><i style="--c:${cl}"></i>${n} · ${v}</span>`).join("")}</div>
-    <div class="small muted" style="margin-top:9px">${esc(d.goal)} · activity ${esc(d.activity)}</div></div></div></div>
 
   <div class="msec"><h3>More</h3>
     ${mpFold(
@@ -20000,7 +20569,7 @@
     ${mpFold("nutset", "Your settings", "Goal, gut training, sweat and caffeine", nutForm(d, "mpgrid"))}
   </div></div>`;
         mpWireFolds();
-        nutWire(d);
+        fuelWire(d);
         wireSettings("#nutF", "Nutrition settings saved", "Targets and fuelling follow them now.");
         const shift = (n) => {
           const x = new Date(NDATE + "T00:00");
@@ -20353,7 +20922,7 @@
     <div class="mh-acts"><button class="btn" data-edit="${i.id}">${I("edit")}Edit</button>
       <button class="btn primary" data-resolve="${i.id}">${I("check")}Mark resolved</button></div></div>`;
         c.innerHTML = `<div class="page">
-  <div class="mday"><b>${d.active.length ? `${d.active.length} active issue${d.active.length === 1 ? "" : "s"}` : "Nothing active"}</b><span>Plan adapts automatically</span></div>
+  ${pic("shutPic", d.active.length ? `<h2>${d.active.length === 1 ? esc(d.active[0].name) : `${d.active.length} things`} <small>${d.active.length === 1 ? `day ${d.active[0].days}` : "in the way"}</small></h2><p>The plan goes around ${d.active.length === 1 ? "it" : "them"} until you mark ${d.active.length === 1 ? "it" : "them"} resolved</p>` : d.clear == null ? `<h2>Clear so far</h2><p>Nothing on record. Report the small things too: they are what the plan can still go around</p>` : `<h2>${d.clear} <small>day${d.clear === 1 ? "" : "s"} clear</small></h2><p>${d.past.length} thing${d.past.length === 1 ? "" : "s"} on record. Hatched: closed for repairs</p>`)}
   <button class="btn primary mwide" style="margin-top:0" onclick="openIssue()">${I("plus")}Report an issue</button>
 
   ${
@@ -20364,7 +20933,7 @@
       : ""
   }
 
-  ${d.active.length ? d.active.map(issue).join("") : `<div class="mcard" style="margin-top:14px"><div class="empty">${I("shield")}<b>No active issues</b>Report an injury, illness or ongoing fatigue and your plan will adapt around it.</div></div>`}
+  ${d.active.map(issue).join("")}
 
   <div class="msec"><h3>Where it hurts</h3><div class="mcard"><div class="p" id="issMap">${bodyMap("", "")}
     <p class="small muted" style="margin:10px 0 0;text-align:center">Tap a spot to report it.${all.some((i) => i.kind === "Injury") ? " Filled spots have been injured before." : ""}</p></div></div></div>
@@ -20374,13 +20943,22 @@
     <div class="mcard">${d.past
       .map(
         (i) => `<div class="mw-row" data-edit="${i.id}"><div class="g"><b>${esc(i.name)}</b> ${badge2(i.kind)}
-      <span class="small muted">${esc(i.since)} – ${esc(i.until || "starts later")}${i.days > 0 ? ` · ${i.days} days` : ""} · severity ${i.severity} (${esc(i.sev_label)})</span></div>${I("right")}</div>`,
+      <span class="small muted">${esc(i.since)} – ${esc(i.until || "starts later")}${i.days > 0 ? ` · ${i.days} days` : ""} · severity ${i.severity} (${esc(i.sev_label)})</span>
+      ${i.load_before ? `<span class="small" style="display:block;${i.load_before >= 1.3 ? "color:var(--warn-text)" : "color:var(--muted)"}">${i.load_before >= 1.3 ? `The week before it, load was ${i.load_before}× your usual` : "No spike in load the week before"}</span>` : ""}</div>${I("right")}</div>`,
       )
       .join("")}</div></div>`
       : ""
   }
   <div class="small muted" style="margin:14px 2px 0">General guidance, not a diagnosis. See a doctor or physio when anything under "Get it checked" applies.</div>
   </div>`;
+        CHARTS.push(() => {
+          openTrail($("#shutPic"), d);
+          $$("#shutPic [data-edit]").forEach((b) => {
+            b.onclick = () => openIssue(byId(b.dataset.edit));
+            b.onkeydown = (e) => e.key === "Enter" && b.onclick();
+          });
+          $("#shutPic").nextElementSibling.innerHTML = `<span>Hours a week, last 12 months</span><span>${d.weeks.hours.filter((x) => x > 0).length} of 52 weeks trained</span>`;
+        });
         $$("[data-edit]").forEach((b) => (b.onclick = () => openIssue(byId(b.dataset.edit))));
         $$("#issMap .bm").forEach((el) => {
           const hit = (i) => i.kind === "Injury" && i.area === el.dataset.area && (!el.dataset.side || !i.side || i.side === "Both" || i.side === el.dataset.side);
@@ -20458,28 +21036,26 @@
             ],
           ],
         ].filter(Boolean);
-        const zrows = (g) => {
-          const spans = zoneSpans(g.zones);
-          return g.zones
-            .map((z, i) => {
-              const cl = ZC[Math.min(ZC.length - 1, g.zones.length <= 4 ? i + 1 : i)];
-              return `<div class="zone"><div class="z" style="--c:${cl}">${/^Z\w+/.test(z.name) ? z.name.split(" ")[0] : i + 1}</div><div>${esc(z.name.replace(/^Z\w+\s/, ""))}</div><div class="r">${esc(z.range)}</div>${spans[i].replace("<i ", `<i data-c `).replace('class="zspan"', `class="zspan" style="--c:${cl}"`)}</div>`;
-            })
-            .join("");
-        };
+        // a threshold is only as good as the day it was measured
+        const stands = { ftp: ["ftp", (f) => `${f} W`], lthr: ["lthr", (f) => `${f} bpm`], maxhr: ["max_hr", (f) => `${f} bpm`], css: ["css", (f) => `${f}/100${d.swim_unit}`], race: ["run_thr_pace", (f) => `${f}/${d.dist_unit}`] },
+          age = (k) => {
+            const on = d.set_on[k];
+            if (!on) return ["", "No date on record"];
+            const w = Math.round((Date.parse(d.today) - Date.parse(on)) / 6048e5);
+            return [w >= 8 ? "warn" : "ok", w < 1 ? "Set this week" : `Set ${w} week${w === 1 ? "" : "s"} ago${w >= 8 ? ", time to retest" : ""}`];
+          },
+          stand = (k) => {
+            const [key, fmt] = stands[k],
+              f = d.fields.find((x) => x.key === key),
+              [cls, txt] = age(key);
+            return `<b class="tnow">${f && f.value ? esc(fmt(f.value)) : "Not set"}</b><small class="tage ${cls}">${txt}</small>`;
+          };
+        const at = clamp(store.get("zoneTab", 0), 0, d.groups.length - 1);
         c.innerHTML = `<div class="page">
-  <div class="mday"><b>Your zones</b><span>${d.groups.length} set${d.groups.length === 1 ? "" : "s"} · retest every 6–8 weeks</span></div>
-  <div class="msec" style="margin-top:6px"><h3>Training zones</h3>
-    ${d.groups
-      .map(
-        (
-          g,
-          i,
-        ) => `<details class="mfold mzfold" data-zf="${i}" ${i === 0 ? "open" : ""}><summary><span class="grow">${esc(g.title)}<small>${esc(g.sub)}</small></span>${I("right", "i chev")}</summary>
-      <div class="body mzbody">${zrows(g)}</div></details>`,
-      )
-      .join("")}
-    <details class="mfold mzfold" data-zf="t"><summary><span class="grow">Your thresholds<small>What every zone is drawn from, and the heart-rate model</small></span>${I("right", "i chev")}</summary>
+  ${pic("zmap", "", `id="zcard"`)}
+  <div class="mchips ztabs mw-full" id="ztabs" role="group" aria-label="Which zones">${d.groups.map((g, i) => `<button class="${i === at ? "on" : ""}" data-z="${i}">${esc(g.title.replace(/ · .*/, ""))}</button>`).join("")}</div>
+  <div class="msec"><h3>What they hang on</h3>
+    <details class="mfold mzfold" data-zf="t"><summary><span class="grow">Your thresholds<small>Every zone is drawn from these</small></span>${I("right", "i chev")}</summary>
       <div class="body">${thresholdForm(d, "mpgrid")}</div></details></div>
   <div class="msec"><h3>Field tests</h3>
     ${tests
@@ -20491,7 +21067,7 @@
           cl,
           proto,
           fields,
-        ]) => `<details class="mfold mzfold" style="--c:${cl}"><summary><span class="grow"><i class="dot" style="--c:${cl};margin-right:6px"></i>${esc(title)}<small>${esc(sub)}</small></span>${I("right", "i chev")}</summary>
+        ]) => `<details class="mfold mzfold ztest" style="--c:${cl}"><summary><span class="grow"><i class="dot" style="--c:${cl};margin-right:6px"></i>${esc(title)}<small>${esc(sub)}</small></span><span class="tstand">${stand(k)}</span>${I("right", "i chev")}</summary>
       <div class="body mzbody"><p class="proto">${esc(proto)}</p>
         <div class="mzfields">${fields.map(([l, u, typ]) => `<label class="field"><span>${esc(l)}</span><div class="adorn"><input data-t="${k}" type="${typ}" step="any" inputmode="${typ === "text" ? "text" : "decimal"}" placeholder="${typ === "text" ? esc(u) : ""}"><em>${typ === "text" ? "" : esc(u)}</em></div></label>`).join("")}</div>
         <button class="btn primary mwide" data-apply="${k}">Use this result</button></div></details>`,
@@ -20503,6 +21079,24 @@
           f.open = store.get(id, f.dataset.zf === "0");
           f.addEventListener("toggle", () => store.set(id, f.open));
         });
+        const showMap = () => {
+          const g = d.groups[clamp(store.get("zoneTab", 0), 0, d.groups.length - 1)];
+          if (!$("#zmap")) return;
+          $("#zcard .cl-head").innerHTML = "";
+          zoneMap($("#zmap"), g, d.marks[g.title] || { best: [], recent: [], at: 0 });
+        };
+        $$("#ztabs button").forEach(
+          (b) =>
+            (b.onclick = () => {
+              store.set("zoneTab", +b.dataset.z);
+              $$("#ztabs button").forEach((x) => x.classList.toggle("on", x === b));
+              $("#zcard").classList.remove("enter");
+              void $("#zcard").offsetWidth;
+              $("#zcard").classList.add("enter");
+              showMap();
+            }),
+        );
+        CHARTS.push(showMap);
         wireThresholds();
         wireTests();
       };

@@ -411,6 +411,7 @@ DEFAULTS = dict(
     auto_adapt=True,
     plan_race="",
     plan_goal="",
+    thr_log={},  # threshold: [[value, day it was set or ""], ...], newest last (note_thresholds)
     pr_skip=[],  # "Sport:key@ident" results the athlete keeps out of a PR (pr_ident)
     goal="maintain",
     activity="light",
@@ -2264,6 +2265,54 @@ def hr_zones(p):
         return [(n, p["max_hr"] * a, p["max_hr"] * b) for n, a, b in z]
     rr = p["max_hr"] - p["rest_hr"]  # Karvonen / heart-rate reserve
     return [(n, p["rest_hr"] + rr * a, p["rest_hr"] + rr * b) for n, a, b in z]
+
+
+TESTED = ("ftp", "lthr", "max_hr", "css", "run_thr_pace")
+
+
+def note_thresholds(p, today=None):
+    """Keep when each threshold last changed, so the zones page can say how old it is. Putting the old value back (an
+    undo) takes the entry out again."""
+    log = p["thr_log"] = {k: [list(x) for x in v] for k, v in (p.get("thr_log") or {}).items()}
+    for k in TESTED:
+        seen = log.setdefault(k, [])
+        if not seen:
+            seen.append([p[k], today.isoformat() if today else ""])
+        elif seen[-1][0] != p[k]:
+            if len(seen) > 1 and seen[-2][0] == p[k]:
+                seen.pop()
+            else:
+                seen.append([p[k], (today or dt.date.today()).isoformat()])
+                del seen[:-8]
+
+
+def zone_marks(rows, races, p, today):
+    """What the athlete has really done, to lay over each set of zones: `best` is the longest or fastest they have held
+    each height, `recent` the last four weeks' sessions, both as [seconds, value, label, date], in the units and per the
+    distance the zones are written in."""
+    since = (today - 28 * ONE).isoformat()
+    fam = lambda w: SPORT_FAMILY.get(w["sport"], w["sport"])
+    late = [w for w in rows if w["date"] >= since and w["dur_s"]]
+    recent = lambda sport, value: [[round(w["dur_s"]), value(w), w["sport"], w["date"]] for w in late
+                                   if fam(w) == sport and value(w)]
+    out = {}
+    power = [x for x in best_efforts_curve(rows, "Bike") if x["value"]]
+    out["Bike power"] = dict(sport="Bike", at=p["ftp"], best=[
+        [x["s"], round(x["value"]), x["label"], x["date"]] for x in power], recent=recent("Bike", lambda w: w["avg_w"]))
+    events = [e for e in records(rows, races, p)["events"] if e.get("have") and e.get("km")]
+    run_k, swim_k = KM_MI if imp() else 1, 0.09144 if imp() else 0.1
+    for title, sport, at, per in (("Run pace", "Run", p["run_thr_pace"] * run_k, run_k),
+                                  ("Swim pace", "Swim", p["css"] * swim_k * 10, swim_k)):
+        out[title] = dict(sport=sport, at=at, best=[
+            [round(e["secs"]), round(e["secs"] / e["km"] * per, 1), e["label"], e.get("date") or ""]
+            for e in events if e["sport"] == sport],
+            recent=recent(sport, lambda w: round(w["dur_s"] / w["dist_km"] * per, 1) if w["dist_km"] else None))
+    for title, sport in (("Bike heart rate", "Bike"), ("Run heart rate", "Run"), ("Heart rate", ""),
+                         ("Heart rate · all sports", "")):
+        out[title] = dict(sport=sport, at=p["lthr"], best=[], recent=[
+            [round(w["dur_s"]), round(w["avg_hr"]), w["sport"], w["date"]] for w in late
+            if w["avg_hr"] and fam(w) in ((sport,) if sport else ("Run", "Bike", "Swim", "Row", "Ski"))])
+    return out
 
 
 def zones(p):
@@ -8124,6 +8173,7 @@ def load_profile(db):
     # a profile saved before sync existed counts as edited now, so a brand-new phone never overrides it.
     # A fresh default profile is never an edit: it gets rev 0 on first save and only real edits stamp it.
     save_profile(db, touch=bool(row) and kv_get(db, "profile_rev") is None)
+    note_thresholds(P)
 
 
 def save_profile(db, touch=True):
@@ -10192,6 +10242,7 @@ class Api:
         return pmc(planned, today + ONE, end, series[-1][1], series[-1][2]) if end > today else []
 
     def _save(self):
+        note_thresholds(P)
         save_profile(self._db)
 
     def _sports(self):
@@ -13237,7 +13288,8 @@ class Api:
             nn = daily_nutrition(P, ss, P["goal"], self._nut_sess(dd + ONE, rows, weeks)[0])
             strip.append(
                 dict(date=dd.isoformat(), dow=f"{dd:%a}", kcal=round(nn["kcal"]), carbs=round(nn["carbs"]),
-                     hours=round(nn["hours"], 1), sel=dd == day)
+                     hours=round(nn["hours"], 1), sel=dd == day, bmr=round(nn["bmr"]), life=round(nn["life"]),
+                     train=round(nn["train_kcal"]))
             )
         kg = P["weight_kg"]
         macros = [
@@ -13459,9 +13511,26 @@ class Api:
     @_locked
     def issues(self):
         today = dt.date.today()
-        issues = [self._issue_view(i, today) for i in self._issues()]
+        rows, issues = self._workouts(), [self._issue_view(i, today) for i in self._issues()]
         series = self._series()
+        load = {}
+        for r in rows:
+            load[r["date"]] = load.get(r["date"], 0) + (r["tss"] or 0)
+        days = lambda a, n: sum(load.get((a - ONE * k).isoformat(), 0) for k in range(1, n + 1))
+        for i in issues:  # the week before it began against the four before that: the usual suspect, if it was one
+            start = dt.date.fromisoformat(i["start"])
+            usual = (days(start, 35) - days(start, 7)) / 4
+            i["load_before"] = round(days(start, 7) / usual, 1) if i["kind"] != "Illness" and usual >= 100 else None
+        mon = today - ONE * today.weekday() - dt.timedelta(weeks=51)
+        weeks = [0.0] * 52
+        for r in rows:
+            k = (dt.date.fromisoformat(r["date"]) - mon).days // 7
+            if 0 <= k < 52:
+                weeks[k] += (r["dur_s"] or 0) / 3600
+        ends = [i["end"] or today.isoformat() for i in issues if i["start"] <= today.isoformat()]
         return dict(
+            weeks=dict(start=mon.isoformat(), hours=[round(h, 1) for h in weeks]),
+            clear=max(0, (today - dt.date.fromisoformat(max(ends))).days) if ends else None,
             active=[i for i in issues if i["active"]],
             past=[i for i in issues if not i["active"]],
             signals=fatigue_signals(self._wellness(), series, today),
@@ -14756,8 +14825,10 @@ class Api:
     # ---- zones & tests
     @_locked
     def zones(self):
+        rows, today = self._workouts(), dt.date.today()
         return dict(groups=zones(P), sports=self._sports(), dist_unit=unit("dist"), swim_unit="yd" if imp() else "m",
-                    fields=self._fields(THRESHOLD_KEYS))
+                    fields=self._fields(THRESHOLD_KEYS), marks=zone_marks(rows, self._races(forecast=False), P, today),
+                    set_on={k: v[-1][1] for k, v in P["thr_log"].items() if v[-1][1]}, today=today.isoformat())
 
     # ---- records & ranks
     @_locked
