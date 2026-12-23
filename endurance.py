@@ -7985,6 +7985,8 @@ def health_to_data(workouts, samples):
                 stream=stream,
                 t0=t0,
                 notes=f"Apple Health · {w.get('sourceName') or 'Workout'}",
+                # two devices can read the same workout from Health: it has to be the same one on both when they sync
+                uid=hashlib.md5(f"health|{int(t0)}|{sport}".encode()).hexdigest(),
             )
         )
     per, sleep = {}, {}
@@ -11454,7 +11456,7 @@ class Api:
         added, dups, filled = 0, [], 0
         for a in sorted(acts, key=lambda x: x.get("start") or x["date"]):
             same_day = [dict(r) for r in self._db.execute("SELECT * FROM workouts WHERE date=?", (a["date"],))]
-            twin = next((b for b in same_day if is_duplicate(a, b)), None)
+            twin = next((b for b in same_day if is_duplicate(a, b) or a.get("uid") and a["uid"] == b["uid"]), None)
             if twin:
                 filled += self._fill_missing(twin, a)
                 dups.append(
@@ -11468,7 +11470,7 @@ class Api:
             splits = self._take_watch_splits(a.get("start")) if a.get("start") else None
             self._db.execute(
                 "INSERT INTO workouts(date,start,sport,dur_s,dist_km,rpe,avg_hr,avg_w,tss,kcal,notes,indoor,splits"
-                ",track,elapsed_s,np_w,bands) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                ",track,elapsed_s,np_w,bands,uid) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (
                     a["date"],
                     a.get("start"),
@@ -11487,6 +11489,8 @@ class Api:
                     a.get("elapsed_s"),
                     np_w,
                     bands,
+                    a["uid"] if a.get("uid") and not self._db.execute(
+                        "SELECT 1 FROM workouts WHERE uid=?", (a["uid"],)).fetchone() else None,
                 ),
             )
             added += 1
@@ -14483,6 +14487,7 @@ class Api:
     def _drive_talk(self):
         """One visit to the mailbox, as a conversation: yields requests, is sent (status, text), returns the result."""
         files = yield from self._drive_files()
+        raw, files = [f for f in files if f["kind"] == "h"], [f for f in files if f["kind"] != "h"]
         st, got, sent, locked_out = self._drive(), 0, 0, 0
         mine = [f for f in files if f["tag"] == st["tag"]]
         if (mine[-1]["seq"] if mine else 0) != st["seq"]:
@@ -14510,6 +14515,16 @@ class Api:
                     st["echo"].append([before, after])
                 st["seen"][tag] = f["seq"]
                 st["who"][tag] = (box.get("device") or {}).get("name") or "Another device"
+        for f in [f for f in raw if f["tag"] != st["tag"] and f["name"] not in st.setdefault("raw", [])]:
+            code, text = yield from self._drive_ask("GET", f"{DRIVE_API}/{f['id']}?alt=media")
+            try:
+                if code != 404:
+                    r = self.import_health(drive_open(st["code"], f["name"], text)["workouts"], [])
+                    got += r["added"]
+                    st["raw"] = [*st["raw"], f["name"]][-200:]
+                    self._drive_save(st)
+            except DriveError:
+                locked_out += 1
         mark, first = current_rev(self._db), st["pushed"] is None
         ch = collect_changes(self._db, 0 if first else st["pushed"], [] if first else [tuple(e) for e in st["echo"]])
         n = sum(map(len, ch["rows"].values())) + len(ch["tombstones"]) + bool(ch["profile"])
@@ -14527,6 +14542,10 @@ class Api:
                                                      for f in files if f["tag"] == t)]
                 for f in mine + [f for f in files if f["tag"] in gone]:
                     yield from self._drive_ask("DELETE", f"{DRIVE_API}/{f['id']}")
+        # what this phone sent while it was closed is done with once it has read Health itself: it went out above
+        read = P.get("health_last") and dt.datetime.fromisoformat(P["health_last"]).timestamp()
+        for f in [f for f in raw if f["tag"] == st["tag"] and read and f["seq"] < read - 6 * 3600]:
+            yield from self._drive_ask("DELETE", f"{DRIVE_API}/{f['id']}")
         trouble = "Some files here were left with another Drive code and can't be read" if locked_out else ""
         self._drive_note(st, mark, last=dt.datetime.now().isoformat(timespec="seconds"), error=trouble)
         return dict(ok=True, received=got, sent=sent)
@@ -14679,6 +14698,13 @@ class Api:
         with self._lock:
             self._drive_save(dict(st, code=code))
         return self.drive_sync()
+
+    @_locked
+    def drive_native(self):
+        """Read-only: what the phone's Swift needs to leave a workout in the mailbox while the app is closed."""
+        st = self._drive()
+        on = st.get("refresh") and st.get("code")
+        return {k: st[k] for k in ("client", "refresh", "code", "tag")} if on else None
 
     @_locked
     def drive_off(self):
@@ -15923,13 +15949,15 @@ def asset_manifest():
 # A device writes only files of its own (`tag`, numbered), so two can never overwrite each other. A "b" file is all a
 # device has, a "d" file what changed after the one before it. The later edit wins here, whoever made it: a file can be
 # days old, and "the phone is the authority", the rule over Wi-Fi, would bring old rows back.
+# An "h" file is a workout straight out of Apple Health, left by a phone that iOS woke for it while the app was closed
+# (HealthWakePlugin.swift). Whoever opens it imports it; the phone throws its own away once it has imported the same.
 DRIVE_API = "https://www.googleapis.com/drive/v3/files"
 DRIVE_UPLOAD = "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id"
 DRIVE_LOGIN = "https://accounts.google.com/o/oauth2/v2/auth"
 DRIVE_TOKEN = "https://oauth2.googleapis.com/token"
 DRIVE_REVOKE = "https://oauth2.googleapis.com/revoke"
 DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.appdata"
-DRIVE_FILE = re.compile(r"massif-([bd])-([0-9a-f]+)-(\d+)$")
+DRIVE_FILE = re.compile(r"massif-([bdh])-([0-9a-f]+)-(\d+)$")
 DRIVE_KEEP = 20  # "d" files a device leaves behind before it sums them up in one new "b"
 
 
@@ -15962,17 +15990,25 @@ def drive_seal(code, name, obj):
 
 
 def drive_open(code, name, text):
+    """Reads drive_seal's files, and version 2, which the phone's Swift writes: the same with another keystream (HMAC
+    over a counter, since Apple's library has no SHAKE), a signature that says so, and deflate without a header."""
     import hmac
 
-    enc, mac = _drive_keys(code)
+    (enc, mac), two = _drive_keys(code), text.startswith("2.")
     try:
-        raw = base64.b64decode(text, validate=True)
+        raw = base64.b64decode(text[2:] if two else text, validate=True)
     except ValueError:
         raise DriveError("key", "Not a file of this app") from None
-    sign, body = raw[:32], raw[32:]
-    if not hmac.compare_digest(sign, hmac.new(mac, name.encode() + body, hashlib.sha256).digest()):
+    sign, nonce, body = raw[:32], raw[32:48], raw[48:]
+    signed = name.encode() + (b"|2|" if two else b"") + nonce + body
+    if not hmac.compare_digest(sign, hmac.new(mac, signed, hashlib.sha256).digest()):
         raise DriveError("key", "Sealed with another Drive code")
-    return json.loads(zlib.decompress(_drive_xor(enc, body[:16], body[16:])))
+    if not two:
+        return json.loads(zlib.decompress(_drive_xor(enc, nonce, body)))
+    pad = b"".join(hmac.new(enc, nonce + i.to_bytes(4, "big"), hashlib.sha256).digest()
+                   for i in range((len(body) + 31) // 32))[:len(body)]
+    plain = (int.from_bytes(body, "little") ^ int.from_bytes(pad, "little")).to_bytes(len(body), "little")
+    return json.loads(zlib.decompress(plain, -15))
 
 
 def drive_http(ask, timeout=60):
