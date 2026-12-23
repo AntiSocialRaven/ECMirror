@@ -13807,15 +13807,15 @@ void main(){
   c = mix(c, cloud, smoothstep(0., .3, (uFar - y) * 1.8 + (hz - .5) * .5) * .9);
   o = vec4(inked(c, f, 0.) * uAlpha, uAlpha);
 }`,
-        land: `uniform vec3 uTint[9]; uniform float uAt[9]; uniform float uScore, uLine, uRing, uLines, uSea, uAlpha, uMix; uniform vec3 uSunDir; in vec3 vP, vN; in float vH; out vec4 o;
+        land: `uniform vec3 uTint[TIERS]; uniform float uAt[TIERS]; uniform float uScore, uLine, uRing, uLines, uSea, uAlpha, uMix; uniform vec3 uSunDir; in vec3 vP, vN; in float vH; out vec4 o;
 void main(){
   float s = vH * 100., w = fwidth(s) + 1e-4; vec3 n = normalize(vN);
   vec2 q = vP.xz * 1.7; float g = puff(q) - .5, gx = puff(q + vec2(.01, 0.)) - .5, gz = puff(q + vec2(0., .01)) - .5;
   n = normalize(n - vec3(gx - g, 0., gz - g) * 9.);
   vec3 tint = uTint[0]; float edge = 1e3, thin = 1e3;
-  for (int i = 1; i < 9; i++) {
-    float lo = uAt[i], hi = i < 8 ? uAt[i + 1] : 100.; tint = mix(tint, uTint[i], smoothstep(-w, w, s - lo));
-    edge = min(edge, abs(s - lo)); if (i < 8) { thin = min(thin, abs(s - lo - (hi - lo) / 3.)); thin = min(thin, abs(s - lo - (hi - lo) / 1.5)); }
+  for (int i = 1; i < TIERS; i++) {
+    float lo = uAt[i], hi = i < TIERS - 1 ? uAt[i + 1] : 100.; tint = mix(tint, uTint[i], smoothstep(-w, w, s - lo));
+    edge = min(edge, abs(s - lo)); if (i < TIERS - 1) { thin = min(thin, abs(s - lo - (hi - lo) / 3.)); thin = min(thin, abs(s - lo - (hi - lo) / 1.5)); }
   }
   float sun = clamp(dot(n, uSunDir) * .62 + .42, 0., 1.), sky = clamp(n.y * .5 + .5, 0., 1.);
   float got = smoothstep(w, -w, s - uScore);
@@ -14045,7 +14045,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
           }
         return out;
       }
-      const RU_SHAPES = {}, // the same nine outlines every time
+      const RU_SHAPES = {}, // the same few outlines every time
         ruShape = (tier) => (RU_SHAPES[tier] ||= ruDistances(ruOutline(tier), 128));
       // Where the words on the back go. Every crest has another shape inside its rim, and a line that fits a shield runs up
       // the bevel of a hexagon: so the room is read off the outline, and the lines are as large as they can be in it.
@@ -14131,7 +14131,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
           return [a, 0, b, b * d, c, -a * d, -b * c, d, a * c];
         },
       };
-      const GEMS = { Emerald: 0.55, Ruby: 1, Diamond: 1, Elite: 1 }, // how much of the face is cut stone rather than metal
+      const GEMS = { Emerald: 0.55, Ruby: 1, Diamond: 1, Champion: 1, Elite: 1 }, // how much of the face is cut stone rather than metal
         RU_TALL = 0.95;
       // Whether the graphics card keeps up. On a phone the engine works on the same thread, and a call of it holds up a frame:
       // that says nothing about drawing, and once cost the crest its sharpness for good. A slow card is slow in every frame,
@@ -14186,7 +14186,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
           return p;
         };
         const parts = card ? ["air", "land", "fog", "medal", "fade"] : ["sky", "land", "fog", "medal", "ember"],
-          progs = Object.fromEntries(Object.entries(RU_FS).filter(([k]) => parts.includes(k)).map(([k, src]) => [k, make(RU_VS[k] || RU_FULL, `${RU_GLSL}\n${src}`)]));
+          progs = Object.fromEntries(Object.entries(RU_FS).filter(([k]) => parts.includes(k)).map(([k, src]) => [k, make(RU_VS[k] || RU_FULL, `${RU_GLSL.replace("\n", `\n#define TIERS ${tiers.length}\n`)}\n${src}`)]));
         for (const [k, p] of Object.entries(progs)) {
           if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
             console.warn("rank-up", k, gl.getProgramInfoLog(p), ...gl.getAttachedShaders(p).map((s) => gl.getShaderInfoLog(s)));
@@ -14327,7 +14327,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
             const box = s.r * 2.4 * scale, cx = s.x * scale, cy = Y - s.y * scale;
             gl.enable(gl.SCISSOR_TEST);
             gl.scissor(Math.max(0, cx - box), Math.max(0, cy - box), box * 2, box * 2);
-            flat("medal", { uRot: turned, uMorph: s.morph, uHeat: s.heat, uFill: s.fill, uGem0: GEMS[from.tier] || 0, uGem1: GEMS[to.tier] || 0, uDisp: { Diamond: 1, Elite: 1.5 }[to.tier] || 0, uHalo: s.halo, uAlpha: s.medal });
+            flat("medal", { uRot: turned, uMorph: s.morph, uHeat: s.heat, uFill: s.fill, uGem0: GEMS[from.tier] || 0, uGem1: GEMS[to.tier] || 0, uDisp: { Diamond: 1, Champion: 1.25, Elite: 1.5 }[to.tier] || 0, uHalo: s.halo, uAlpha: s.medal });
             gl.disable(gl.SCISSOR_TEST);
             if (card) gl.blendFunc(gl.ZERO, gl.SRC_ALPHA), flat("fade");
             if (s.ember > 0 && s.ember < 2.1) {
@@ -14366,14 +14366,20 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
       // the names of the ranks from `least` up, written where their ground ends on the right
       function ruNames(scene, texts, F, yaw, tiers, least, now, below) {
         ruAim(scene, F, yaw);
-        let free = F.H; // the lowest line of the map with no name on it yet
-        texts.forEach((t, i) => {
+        const spots = texts.map((_, i) => {
           const mid = Math.min((tiers[i].at + (tiers[i + 1]?.at ?? 100)) / 2, 94),
-            rim = i < least ? [] : [...Array(26)].map((_, k) => scene.spot(scene.trail(mid, yaw - 2.4 + k * 0.09))),
-            [x, y] = rim.reduce((p, r) => (r[0] > p[0] ? r : p), [0, 0]),
-            fits = i >= least && x < F.W - 70 && y < free && y > below && y < F.H * (1 - F.sea) + 26;
-          if (fits) free = y - 14;
-          t.textContent = fits ? tiers[i].tier : "";
+            rim = i < least && i !== now ? [] : [...Array(26)].map((_, k) => scene.spot(scene.trail(mid, yaw - 2.4 + k * 0.09)));
+          const seen = ([x, y]) => x < F.W - 70 && y > below && y < F.H * (1 - F.sea) + 26,
+            // the foot of the mountain is wider than the picture; yours is always named, so where it can be seen
+            [x, y] = (i === now ? rim.filter(seen) : rim).reduce((p, r) => (r[0] > p[0] ? r : p), [0, 0]);
+          return { x, y, fits: (i >= least || i === now) && x > 0 && seen([x, y]) };
+        });
+        // near the top they are too close for all of them: yours first, then the others from the bottom up
+        const named = [];
+        for (const i of [now, ...spots.keys()]) if (spots[i]?.fits && named.every((j) => Math.abs(spots[j].y - spots[i].y) >= 14)) named.push(i);
+        texts.forEach((t, i) => {
+          const { x, y } = spots[i];
+          t.textContent = named.includes(i) ? tiers[i].tier : "";
           t.setAttribute("transform", `translate(${(x + 9).toFixed(1)},${(y + 4).toFixed(1)})`);
           t.classList.toggle("now", i === now);
         });
@@ -15480,11 +15486,11 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
 
       // ------------------------------------------------------------------ ranks
       // One 0-100 score per best effort (the engine's REF_TIMES / Coggan ladder, age-adjusted) rendered as a tier.
-      // Rank insignia. Nine tiers share eight silhouettes (Bronze and Silver a hex, told apart by their art and
+      // Rank insignia. Ten tiers share nine silhouettes (Bronze and Silver a hex, told apart by their art and
       // colour): the shape alone says which rank you are looking at, which matters because
       // several of the colours are metallic neutrals that read the same to a colour-blind eye and the same again in
       // a photo. Complexity climbs with the tier - a bare hex, then banded, then a crest, then a
-      // cut stone, then a stone with horns - so the progression is legible as a progression, while Iron still looks finished rather than
+      // cut stone, then one with wings, then with horns - so the progression is legible as a progression, while Iron still looks finished rather than
       // unfinished. All drawn on one 48x48 grid with one stroke weight so a row of them sits level.
       const HEX = "M24 4 41.3 14v20L24 44 6.7 34V14z";
       // a plain roundel: no corners at all, so Iron can't be mistaken for Silver's hex even with the inner art stripped
@@ -15505,6 +15511,8 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
       const GEM_FACETS =
         '<path d="M6.5 19h10M31.5 19h10M14.5 8l3.8 11M33.5 8l-3.8 11" opacity=".55"/>' +
         '<path d="M20.3 31 24 44M27.7 31 24 44" opacity=".4"/>';
+      // the stone with wings, one more feather below them
+      const WINGED_GEM = "M24 4 31 8.5 37 9.5 47 1.5 43.5 12 40.8 15.5 46.8 18.5 38.8 23.5 24 45.5 9.2 23.5 1.2 18.5 7.2 15.5 4.5 12 1 1.5 11 9.5 17 8.5z";
       // the stone again, grown two tall horns and the point of a crown between them: the last rank is no recoloured Diamond
       const HORNED_GEM = "M24 1.5 28.5 8 35.5 8.5 47 1 43 14 40.5 19.5 24 46.5 7.5 19.5 5 14 1 1 12.5 8.5 19.5 8z";
       const TIER_ART = {
@@ -15538,6 +15546,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
           art: '<path d="M8 14.5h32M24 3l-7 11.5M24 3l7 11.5M4.5 21h10M33.5 21h10" opacity=".5"/><path d="M14.5 21l5 9M33.5 21l-5 9" opacity=".4"/>',
         },
         Diamond: { d: GEM, y: 28, fs: 10, to: 1.6, art: GEM_FACETS },
+        Champion: { d: WINGED_GEM, y: 25, fs: 11, to: 3, art: '<path d="M24 9.5 34 14.5 36 19 24 38.5 12 19 14 14.5z" opacity=".5"/>' },
         Elite: {
           d: HORNED_GEM,
           y: 29,
@@ -16331,7 +16340,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         const rungs = [...(d ? d.tiers : [])].reverse();
         modal(
           `<div class="modal-h"><div><h3>The rank ladder</h3>
-      <div class="small muted">Nine tiers, Iron to Elite, with three divisions in each below Elite. Every discipline and distance is scored on the same scale.</div></div>
+      <div class="small muted">${["Eight", "Nine", "Ten", "Eleven", "Twelve"][rungs.length - 8] || rungs.length} tiers, Iron to Elite, with three divisions in each below Elite. Every discipline and distance is scored on the same scale.</div></div>
       <button class="icon-btn" data-close aria-label="Close">${I("x")}</button></div>
     <div class="modal-b">
       ${
