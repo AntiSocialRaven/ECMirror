@@ -4094,7 +4094,7 @@ def is_theirs(ref):
 
 
 WEEK_MODES = ("Normal", "Busy", "Holiday", "Illness")
-ASKS = ("say", "say_hints", "explain", "settings_index", "setup_from_log")  # reads newer than some phones' bridge
+ASKS = ("say", "say_hints", "explain", "settings_index", "setup_from_log", "watch_plan")  # reads newer than some phones' bridge
 
 
 def apply_weeks(weeks, cfgs, today):
@@ -4541,6 +4541,158 @@ def session_timer(desc, sport):
         yd = (s["pace"] or "").endswith("yd")
         out.update(by="dist", dist=s["d"], unit="yd" if yd else "m", target=clock(s["work_s"]) if s["pace"] else "")
     return out
+
+
+# ---- a session as steps, for something else to run: the Workout app on a watch, a widget, the Lock Screen
+_TGT = (r"(?:(?P<p1>\d+:\d\d)/(?P<per>km|mi|100m|100yd)(?:-(?P<p2>\d+:\d\d)/(?:km|mi|100m|100yd))?"
+        r"|(?P<w1>\d+)(?:-(?P<w2>\d+))? W)")
+_SPAN = r"(?P<d>\d+(?:\.\d+)?)(?:-\d+)? ?(?P<u>min|s|m)\b"
+
+
+def step_target(text, sport):
+    """dict(pace=[quick, slow] in s/km, watts=[low, high]) from the first target in a piece of session text. A single
+    pace gets the couple of percent either side that a GPS watch wobbles by anyway."""
+    m = re.search(_TGT, text or "")
+    if not m:
+        return {}
+    if m["w1"] and re.search(r"under \d+ W", text):
+        return dict(watts=[0, int(m["w1"])])
+    if m["w1"]:
+        lo = int(m["w1"])
+        return dict(watts=[lo, int(m["w2"])] if m["w2"] else [round(lo * 0.95), round(lo * 1.05)])
+    per = 1000 / PACE_M[m["per"]]
+    a = parse_clock(m["p1"]) * per
+    b = parse_clock(m["p2"]) * per if m["p2"] else a
+    return dict(pace=[round(min(a, b) * (1 if m["p2"] else 0.975), 1), round(max(a, b) * (1 if m["p2"] else 1.025), 1)])
+
+
+def session_steps(desc, sport, dur_s):
+    """A planned session as blocks of steps: [{n, steps: [{kind, secs or m, pace?, watts?}]}], in order. Kinds are warm,
+    work, rest, easy and cool. Every session has at least one step, and the easy parts are sized so that the whole is as
+    long as the plan says: the work is what the text spells out, the rest of the time goes around it."""
+    text = re.split(r"\s(?:Length: |Fuel |Then a \d|Carb load)", planned_text(desc or ""))[0]
+    dur = max(300.0, float(dur_s or 0))
+    yards = 0.9144 if "/100yd" in text else 1
+    span = lambda m: dict(m=float(m["d"]) * yards) if m["u"] in ("m", "") else dict(
+        secs=float(m["d"]) * (60 if m["u"] == "min" else 1))
+    work = lambda what, **k: dict(kind="work", **what, **k)
+    secs_in = lambda s: s.get("secs") or s["m"] / 1000 * (sum(s["pace"]) / 2 if s.get("pace") else {
+        "Swim": 1250, "Bike": 130}.get(sport, 330))
+    length = lambda bs: sum(b["n"] * sum(secs_in(s) for s in b["steps"]) for b in bs)
+
+    def repeat(n, hard, rest):  # the last rep runs into the easy part, so it has no rest of its own
+        if n < 2 or not rest:
+            return [dict(n=max(1, n), steps=[hard])]
+        return [dict(n=n - 1, steps=[hard, dict(kind="rest", secs=float(rest))]), dict(n=1, steps=[hard])]
+
+    core, tail = [], None  # tail: easy seconds the text itself puts at the end
+    ps = parse_sets(text, sport)
+    alt = re.search(rf"(\d+) x \({_SPAN}[^,]*,\s*(\d+) (min|s)([^)]*)\)", text)
+    stride = re.search(r"(\d+) x (\d+) s (?:strides|high-cadence|hill)", text)
+    inner = re.search(rf"(\d+) ?x ?{_SPAN}", text)
+    if sport == "Swim" and not inner:  # swim sets leave the metres unsaid: "3 x 400 steady @ 2:13/100m"
+        inner = re.search(r"(\d+) ?x ?(?P<d>\d{2,4})(?P<u>)\b", text)
+    last = re.search(rf"last {_SPAN}([^.]*)", text)
+    mid = re.search(rf"middle {_SPAN}([^.]*)|then {_SPAN.replace('?P<d>', '').replace('?P<u>', '')} (@[^.]*)", text)
+    block = re.search(rf"^(?:[^:.]*: )?{_SPAN}(?P<rest>[^.]*)", text)
+    if ps:
+        for k, s in enumerate(ps["sets"]):
+            what = dict(m=float(s["d"]) * yards) if s["unit"] == "m" else dict(secs=float(s["work_s"]))
+            core += repeat(s["n"], work(what, **step_target(s["target"], sport)), s["rest_s"])
+            if k + 1 < len(ps["sets"]):
+                core.append(dict(n=1, steps=[dict(kind="easy", secs=float(ps["extra_s"] or 300))]))
+        tail = ps["extra_s"] if len(ps["sets"]) == 1 and ps["extra_s"] else None
+    elif alt:
+        second = float(alt[4]) * (60 if alt[5] == "min" else 1)
+        two = step_target(alt[6], sport)
+        core = [dict(n=int(alt[1]), steps=[work(span(alt), **step_target(alt[0].split(",")[0], sport)), dict(
+            kind="work" if two else "rest", secs=second, **two)])]
+    elif stride:
+        core = repeat(int(stride[1]), work(dict(secs=float(stride[2]))), 60)
+        tail = 0 if re.search(r"at the end|finishing with", text) else 300
+    elif inner:
+        after = text[inner.end():]
+        rest = REST_RE.search(after)
+        long_rep = secs_in(span(inner)) >= 240
+        rest = float(rest[1]) * (60 if rest[2] == "min" else 1) if rest else 30 if sport == "Swim" else (
+            180 if long_rep else 90)
+        core = repeat(int(inner[1]), work(span(inner), **step_target(after[:40], sport)), rest)
+        if sport == "Swim":
+            tail = 300
+    elif last:
+        whole = re.search(rf"^(?:[^:.]*: ){_SPAN} @", text)
+        end = work(span(last), **step_target(last[0], sport))
+        if whole:  # "Tempo: 45 min @ 5:30/km, the last 5 building to 5:00/km"
+            first = dict(span(whole), secs=max(60.0, span(whole)["secs"] - secs_in(end)))
+            core = [dict(n=1, steps=[work(first, **step_target(text, sport))]), dict(n=1, steps=[end])]
+        else:
+            core, tail = [dict(n=1, steps=[end])], 0
+    elif re.search(r"the last (\d+) building", text) and block:
+        fin = float(re.search(r"the last (\d+) building", text)[1]) * 60
+        lead, close = text.split("the last", 1)
+        core = [dict(n=1, steps=[work(dict(secs=max(60.0, span(block)["secs"] - fin)), **step_target(lead, sport))]),
+                dict(n=1, steps=[work(dict(secs=fin), **step_target(close, sport))])]
+    elif mid:
+        m = re.search(rf"(?:middle|then) {_SPAN}([^.]*)", text)
+        core = [dict(n=1, steps=[work(span(m), **step_target(m[0], sport))])]
+        if "first hour easy" in text:
+            tail = max(0.0, dur - 3600 - length(core))
+    elif block and re.search(r"building from", block["rest"]):
+        a, b = re.findall(r"\d+:\d\d/(?:km|mi)", block["rest"])[:2]
+        core = [dict(n=1, steps=[work(span(block), **step_target(f"{b}-{a}", sport))])]
+        fin = re.search(r"then (\d+) min easy", text)
+        tail = float(fin[1]) * 60 if fin else None
+    elif block and re.search(r"inside an|continuous", text) and re.search(_TGT, block["rest"]):
+        core = [dict(n=1, steps=[work(span(block), **step_target(block["rest"], sport))])]
+    elif re.search(r"with \d+ min @", text):
+        m = re.search(rf"with {_SPAN}([^.]*)", text)
+        core = [dict(n=1, steps=[work(span(m), **step_target(m[0], sport))])]
+    # the pace of the easy part is only known when the text opens with it: "Long run Z2 @ 5:42/km-6:27/km, last ..."
+    opening = re.split(r" with |, (?:last|middle|first|then)|: ", text)[0]
+    easy = step_target(opening, sport) if re.match(r"Easy|Long|Endurance|Recovery|Shorter|Shakeout", text) else {}
+    if not core:
+        return [dict(n=1, steps=[dict(kind="easy", secs=float(round(dur / 60) * 60), **easy)])]
+    left = max(0.0, dur - length(core))
+    if tail is None:
+        tail = min(left * 0.4, 600.0 if sport != "Swim" else 300.0) if left < 2700 else left * 0.35
+    tail = min(float(tail), left)
+    lead = left - tail
+    out = list(core)
+    soft = lambda kind, s: dict(kind=kind if s <= 1500 else "easy", secs=float(max(60, round(s / 60) * 60)), **easy)
+    if lead >= 60:
+        out.insert(0, dict(n=1, steps=[soft("warm", lead)]))
+    if tail >= 60:
+        out.append(dict(n=1, steps=[soft("cool", tail)]))
+    return out
+
+
+WATCH_SPORTS = ("Run", "Bike", "Swim", "Walk", "Hike", "Row")
+
+
+def step_shape(blocks, sport="Run"):
+    """session_steps flattened to [seconds, 0-3 how hard], for drawing it small."""
+    lvl = dict(warm=0, cool=0, rest=0, easy=1, work=3)
+    per_m = {"Swim": 1.25, "Bike": 0.13}.get(sport, 0.33)
+    secs = lambda s: s.get("secs") or s["m"] * (sum(s["pace"]) / 2000 if s.get("pace") else per_m)
+    return [[round(secs(s)), lvl[s["kind"]]] for b in blocks for _ in range(b["n"]) for s in b["steps"]]
+
+
+def watch_alert(p, sport, step, mode):
+    """The one thing a watch should buzz about in a step: its pace, its power or a heart rate range, never two."""
+    if step["kind"] != "work":
+        return {}  # easy running drifts and coasting reads as zero watts: a buzz there would only be switched off
+    if mode == "none":
+        return {}
+    tgt = {k: step[k] for k in ("pace", "watts") if step.get(k)}
+    if mode == "target" and tgt:
+        return tgt
+    thr = p["run_thr_pace"] / (sum(step["pace"]) / 2) if step.get("pace") and sport == "Run" else (
+        sum(step["watts"]) / 2 / p["ftp"] if step.get("watts") and p["ftp"] else None)
+    # heart rate lags by a minute or more, so it says nothing useful about short or very hard reps
+    if thr is None or thr > 1.03 or (step.get("secs") or 999) < 240:
+        return {}
+    lo, hi = (0.95, 1.03) if thr >= 0.93 else (0.87, 0.96)
+    return dict(hr=[round(p["lthr"] * lo), round(p["lthr"] * hi)])
 
 
 # ---- key sessions: how much work, then how it is cut up
@@ -8113,6 +8265,14 @@ def readiness_detail(rows, tsb, issues=(), p=None, today=None):
     return dict(score=score, factors=out, signals=len(have), of=4, yesterday=t["date"] < today.isoformat())
 
 
+# the one-tap morning check-in, in the app and on a widget: what each answer writes down
+FEELS = {
+    "great": ("Great", dict(fatigue=1, soreness=1, mood=1)),
+    "normal": ("Normal", dict(fatigue=2, soreness=2, mood=2)),
+    "rough": ("Rough", dict(fatigue=4, soreness=4, mood=3)),
+}
+
+
 def readiness(rows, tsb, issues=()):
     """(score, lines) for the places that show one number and a sentence; readiness_detail has the working."""
     d = readiness_detail(rows, tsb, issues)
@@ -10248,6 +10408,7 @@ class Api:
         target = pick_target(P, races, today)
         return dict(
             name=P["name"],
+            feels={k: v for k, (_, v) in FEELS.items()},
             theme=P.get("theme", "light"),
             map_tiles=bool(P.get("map_tiles")),
             units=P["units"],
@@ -10262,6 +10423,8 @@ class Api:
             all_sports=ALL_SPORTS,
             leg_sports=LEG_SPORTS,
             run_thr_pace=P["run_thr_pace"],
+            ftp=P["ftp"],
+            hr_zones=[(n, round(a), round(b)) for n, a, b in hr_zones(P)],
             next_race=dict(name=nxt["name"], date=nxt["date"], priority=nxt["priority"]) if nxt else None,
             target=dict(name=target["name"], date=target["date"]) if target else None,
             plan_start=P["plan_start"],
@@ -10729,8 +10892,9 @@ class Api:
 
     @_locked
     def workout_profile(self, id):
-        """Pace (or speed, for Bike) and elevation against distance, for the profile chart - built from the
-        stored GPS track via workout_track, the shared accessor other features should use too."""
+        """Pace (or speed, for Bike), heart rate, power and elevation against distance, for the profile charts - built
+        from the stored track via workout_track, the shared accessor other features should use too. An indoor session
+        recorded off sensors went nowhere, so its charts run over minutes instead."""
         w = self._db.execute("SELECT * FROM workouts WHERE id=?", (int(id),)).fetchone()
         track = downsample_track(workout_track(w) or [], VIEW_POINTS) if w else None
         if not track or len(track) < 2:
@@ -10738,7 +10902,8 @@ class Api:
         sport = w["sport"]
         scale = LIN["dist"][0] if imp() else 1
         have_ele = any(p.get("ele_m") is not None for p in track)
-        labels = [round(p["dist_m"] / 1000 * scale, 3) for p in track]
+        still = track[-1]["dist_m"] <= 0
+        labels = [round(p["t_s"] / 60, 1) if still else round(p["dist_m"] / 1000 * scale, 3) for p in track]
         elev = (
             [round(p["ele_m"] * (LIN["elev"][0] if imp() else 1), 1) if p.get("ele_m") is not None else None
              for p in track]
@@ -10771,8 +10936,9 @@ class Api:
             labels=labels,
             pace=pace,
             elev=elev,
-            dist_unit=unit("dist"),
+            x_unit="min" if still else unit("dist"),
             power=[p.get("w") for p in track] if any(p.get("w") is not None for p in track) else None,
+            hr=[p.get("hr") for p in track] if any(p.get("hr") for p in track) else None,
             power_est=w["est_w"] is not None,
             pace_label="Speed" if sport == "Bike" else "Pace",
             pace_unit=unit("dist") + "/h" if sport == "Bike" else "/" + unit("dist"),
@@ -11359,7 +11525,8 @@ class Api:
             minutes={str(k): v for k, v in (P["availability"] or {}).items()},
             tune={k: P[k] for k in TUNING_KEYS if k not in ("availability", "week_shape")},
             fields=self._fields(TUNING_FIELDS),
-            goal_options=[dict(uid=g["uid"], title=f"{goal_title(g)} {goal_fmt(g, g['target'])}") for g in self._goals()],
+            goal_options=[dict(uid=g["uid"], title=f"{goal_title(g)} {goal_fmt(g, g['target'])}")
+                          for g in self._goals()],
             building=self._building(target),
         )
 
@@ -12040,6 +12207,97 @@ class Api:
                                     if k in at])
 
     @_locked
+    def watch_plan(self, days=7, alerts="auto"):
+        """Read-only: the next days' open sessions as structured workouts, for the Workout app on a watch. `alerts` is
+        what it buzzes about: "target" (pace or power), "hr", "none", or "auto", which is the target except on a bike
+        with no power meter, where a power range could never be met."""
+        today, out = dt.date.today(), []
+        rows = self._workouts()
+        since = (today - 90 * ONE).isoformat()
+        meter = any(r["sport"] == "Bike" and r["avg_w"] and r["est_w"] is None and r["date"] >= since for r in rows)
+        try:
+            hh, mm = clock(P.get("train_time") or "07:00")
+        except ValueError:
+            hh, mm = 7, 0
+        for w in self._plan()[1]:
+            for s in w["sessions"]:
+                if not today <= s[0] < today + ONE * int(days) or not s[2] or s[1] not in WATCH_SPORTS:
+                    continue
+                if s[0] == today and s not in not_done([s], rows, today):
+                    continue
+                mode = alerts if alerts != "auto" else "hr" if s[1] == "Bike" and not meter else "target"
+                blocks = [dict(n=b["n"], steps=[dict({k: x[k] for k in ("kind", "secs", "m") if k in x},
+                                                     **watch_alert(P, s[1], x, mode)) for x in b["steps"]])
+                          for b in session_steps(s[4], s[1], s[2])]
+                warm = blocks.pop(0)["steps"][0] if len(blocks) > 1 and blocks[0]["steps"][0]["kind"] == "warm" else None
+                cool = blocks.pop()["steps"][0] if len(blocks) > 1 and blocks[-1]["steps"][0]["kind"] == "cool" else None
+                body = dict(date=s[0].isoformat(), time=f"{hh:02d}:{mm:02d}", title=sess_name(s)[:40], sport=s[1],
+                            indoor=s[1] == "Swim", warm=warm, blocks=blocks, cool=cool)
+                body["id"] = str(uuid.uuid5(uuid.NAMESPACE_URL, f"{s[5]}|{json.dumps(body, sort_keys=True)}")).upper()
+                out.append(body)
+        out.sort(key=lambda x: (x["date"], x["title"]))
+        return dict(ok=True, items=out, meter=meter)
+
+    @_locked
+    def widget_snapshot(self):
+        """Read-only: everything the iPhone's widgets show, small enough to leave in the space they share with the app.
+        They can't run this engine, so it covers a week ahead (they turn the day over by themselves) and already holds
+        what readiness would be for each answer to "How did you wake up?", which they can ask with the app closed."""
+        today = dt.date.today()
+        series = self._series()
+        _, ctl, atl, tsb = series[-1]
+        target, weeks = self._plan(series)
+        rows, morning = self._workouts(), self._wellness()
+        issues = active_on(self._issues(), today)
+        score, notes = readiness(morning, tsb, issues)
+        state = load_state(rows, series, P, today, before=load_history(rows, P, today))
+        ctx = advice_context(rows, weeks, self._races(forecast=False), today)
+        advice = daily_advice(state, score, issues, today, ctx)
+        races = {r["date"]: r["name"] for r in self._races() if r["date"] >= today.isoformat()}
+
+        def show(s):
+            shape = step_shape(session_steps(s[4], s[1], s[2]), s[1]) if s[2] and s[1] in WATCH_SPORTS else []
+            return dict(sport=s[1], title=sess_name(s)[:40], mins=round(s[2] / 60), desc=planned_text(s[4] or "")[:160],
+                        shape=shape[:60])
+
+        kind = lambda v: None if v is None else "ok" if v >= 80 else "warn" if v >= 60 else "bad"
+        checked = any(r["date"] == today.isoformat() for r in morning[:3])
+        blank = dict.fromkeys(("rhr", "hrv", "sleep_h", "soreness", "stress", "fatigue", *NIGHT_KINDS.values()))
+        days, fit, tired = [], ctl, atl
+        for i in range(7):
+            day = today + ONE * i
+            planned = [s for w in weeks for s in w["sessions"] if s[0] == day]
+            left = coached_today(P, not_done(planned, rows, day), advice, state, day) if i == 0 else planned
+            done = [w for w in rows if w["date"] == day.isoformat()] if i == 0 else []
+            if i:  # that morning's form, if the plan is followed until then
+                _, fit, tired, _ = pmc({}, day, day, fit, tired)[-1]
+            feels = []
+            for key, (label, said) in FEELS.items() if i or not checked else ():
+                row = blank | dict(date=day.isoformat()) | said
+                d = readiness_detail([row, *morning], fit - tired, issues, today=day)
+                feels.append(dict(key=key, label=label, score=d["score"], kind=kind(d["score"])))
+            days.append(dict(
+                date=day.isoformat(), race=races.get(day.isoformat()), planned=bool(planned), feels=feels,
+                items=[show(s) for s in left if s[1] not in ("Rest", "Race")][:3],
+                done=[dict(sport=w["sport"], mins=round((w["dur_s"] or 0) / 60)) for w in done][:3],
+                form=dict(tsb=round(fit - tired), label=form_label(fit - tired).split(" - ")[0])))
+            load = sum(s[3] for s in left)
+            fit, tired = fit + load / 42, tired + load / 7
+        climb = None
+        end = target or next(iter(sorted(races)), None) and dict(name=races[min(races)], date=min(races))
+        if end and end.get("date", "") >= today.isoformat():
+            past = [x[1] for x in series[-42:]]
+            ahead = [x[1] for x in self._projection(target, weeks, series)] if target else []
+            step = max(1, math.ceil((len(past) + len(ahead)) / 60))
+            back = past[::-1][::step][::-1]  # counted back from today, so that today is always one of the points
+            climb = dict(name=end["name"], date=end["date"], pts=[round(v, 1) for v in back + ahead[step - 1::step]],
+                         now=len(back) - 1, there=round(ahead[-1]) if ahead else None)
+        return dict(
+            v=2, date=today.isoformat(), days=days, climb=climb, fitness=round(ctl),
+            ready=dict(score=score, kind=kind(score), note=notes[0].split(": ", 1)[-1]) if score is not None else None,
+        )
+
+    @_locked
     def explain(self, key):
         """Read-only: one of the app's numbers in plain words, with the athlete's own value."""
         x = explain_term(self, key)
@@ -12051,6 +12309,10 @@ class Api:
         date = str(f.get("date") or dt.date.today().isoformat())
         old = self._db.execute("SELECT * FROM wellness WHERE date=?", (date,)).fetchone()
         was = P["weight_kg"]
+        if f.get("feel") in FEELS:
+            f = {**FEELS[f["feel"]][1], **f}
+        if f.get("fill") and old:  # tapped on a widget hours ago: whatever was written down since is the better answer
+            f = {k: v for k, v in f.items() if k not in old.keys() or old[k] is None}
         cols = ("weight_kg", "sleep_h", "rhr", "hrv", "soreness", "stress", "fatigue", "mood", "notes")
         # the form shows the whole morning, so what it leaves empty was emptied; a sentence only says what it changes
         full = {} if f.get("whole") or not old else {

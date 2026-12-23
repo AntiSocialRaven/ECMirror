@@ -2742,6 +2742,15 @@
         background: #fff;
         transition: left 0.12s;
       }
+      .switch.tall {
+        height: auto;
+        font-weight: 620;
+      }
+      .switch.tall small {
+        display: block;
+        font-weight: 400;
+        color: var(--muted);
+      }
       .switch input:checked + b {
         background: var(--brand);
       }
@@ -7599,6 +7608,146 @@
         border-radius: 50%;
       }
 
+      html.mobile .mlv-metrics + .mlv-metrics {
+        margin-top: 10px;
+      }
+      html.mobile .mlv-metrics:empty {
+        display: none;
+      }
+      html.mobile .mlv-metrics > div:only-child {
+        grid-column: 1 / -1;
+      }
+      html.mobile .mlv-metrics em,
+      .ivsens em {
+        display: block;
+        margin-top: 4px;
+        font-style: normal;
+        font-size: var(--fs-sm);
+        color: var(--muted);
+      }
+      .ivrun {
+        max-width: 520px;
+        margin: 0 auto;
+        padding: 22px 18px 18px;
+        text-align: center;
+      }
+      .ivsens {
+        display: flex;
+        justify-content: center;
+        gap: 28px;
+        margin-top: 14px;
+      }
+      .ivsens em {
+        white-space: nowrap;
+      }
+      .ivsens:empty {
+        display: none;
+      }
+      .ivsens span {
+        display: block;
+        font-size: var(--fs-sm);
+        color: var(--muted);
+      }
+      .ivsens b {
+        font-family: var(--num);
+        font-size: var(--fs-3xl);
+        font-variant-numeric: tabular-nums;
+      }
+      .ivsens small {
+        margin-left: 4px;
+        color: var(--muted);
+      }
+      /* the athlete's heart rate zones as rungs, lit where the heart is now */
+      .zladder {
+        display: flex;
+        gap: 3px;
+        margin-top: 8px;
+      }
+      .zladder i {
+        flex: 1;
+        height: 6px;
+        border-radius: 2px;
+        background: color-mix(in srgb, var(--c) 26%, var(--well));
+        transition: background 0.3s;
+      }
+      .zladder i.on {
+        background: var(--c);
+      }
+      .mlv-sens {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        width: 100%;
+        margin-top: 12px;
+        padding: 12px 14px;
+        border: 1px solid var(--border);
+        border-radius: var(--r-md);
+        background: var(--panel);
+        color: var(--text);
+        font: inherit;
+        font-weight: 600;
+        text-align: left;
+        cursor: pointer;
+      }
+      .mlv-sens .grow,
+      .srow .grow {
+        flex: 1;
+        min-width: 0;
+      }
+      .mlv-sens small {
+        display: block;
+        font-weight: 400;
+        color: var(--muted);
+      }
+      .mlv-sens > svg:first-child,
+      .srow > svg {
+        flex: none;
+        color: var(--muted);
+      }
+      .srow {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 11px 0;
+        border-bottom: 1px solid var(--border);
+      }
+      .srow:last-of-type {
+        border-bottom: 0;
+      }
+      .srow b,
+      .srow .grow > span {
+        display: block;
+      }
+      .srow .grow > span {
+        font-size: var(--fs-sm);
+        color: var(--muted);
+      }
+      .srow.bad > svg {
+        color: var(--bad);
+      }
+      .srow + .btn {
+        margin-top: 10px;
+      }
+      .srow .pulse {
+        flex: none;
+        width: 10px;
+        height: 10px;
+        margin: 0 4px;
+        border-radius: 50%;
+        background: var(--brand);
+        animation: senseek 1.4s ease-in-out infinite;
+      }
+      @keyframes senseek {
+        50% {
+          opacity: 0.25;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .srow .pulse {
+          animation: none;
+        }
+      }
+
       /* ---------------------------------------------------------------- the flat skin
    The look the app had before the glass pass: no wash behind the panels, no blur through them, square
    corners and solid fills. Only paint - every layout, control and behaviour is shared with the glass skin.
@@ -9569,7 +9718,7 @@
         CHARTS = [];
 
       // reads newer than the bridge some phones still have; EC_BRIDGE says this one knows them (see Api.what_if)
-      const NEW_READS = new Set(["say", "say_hints", "explain", "settings_index", "setup_from_log"]);
+      const NEW_READS = new Set(["say", "say_hints", "explain", "settings_index", "setup_from_log", "watch_plan"]);
       async function call(name, ...args) {
         try {
           if (window.EC_MOBILE && !window.EC_BRIDGE && NEW_READS.has(name)) return await API.what_if({ ask: [name, args] });
@@ -11251,6 +11400,8 @@
           { label: "Sync with another device", icon: "wifi", words: "pair phone pc computer", run: at("#syncCard"), tag: "Setting" },
           { label: "Shoes and gear", icon: "user", words: "mileage bike chain tyres", run: at("#gearCard"), tag: "Setting" },
           ...(MOBILE ? [act("Choose your tabs", "grid", "customise bottom bar", editTabs), { label: "Apple Health", icon: "heart", words: "watch import", run: at("#healthCard"), tag: "Setting" }] : []),
+          ...(window.EcWatch ? [{ label: "Workouts on Apple Watch", icon: "clock", words: "send plan watch workoutkit", run: at("#watchCard"), tag: "Setting" }] : []),
+          ...(window.EcSensors ? [act("Heart rate strap and power meter", "heart", "bluetooth sensor pair hr watts polar garmin", openSensors)] : []),
           ...sets.items.map((f) => ({ label: f.label, icon: "gauge", words: (f.help || "") + " setting", run: at(`[name="${f.key}"]`, f.page, f.key), tag: pageName(f.page) })),
         ]);
       }
@@ -11483,10 +11634,9 @@
       const sayPill = () => `<button class="say-pill" onclick="openBar()">${I("search")}<span>${["Ran 8k in 42 min, felt easy", "How far did I go last month?", "Only 40 minutes today", "Move tomorrow to Friday", "What is form?"][new Date(BOOT.today + "T00:00").getDate() % 5]}</span></button>`;
 
       // ------------------------------------------------------------------ morning check-in, in one or two taps
-      const FEELS = { great: { fatigue: 1, soreness: 1, mood: 1 }, normal: { fatigue: 2, soreness: 2, mood: 2 }, rough: { fatigue: 4, soreness: 4, mood: 3 } };
       async function feelNow(k) {
         const was = await vitals(),
-          r = await call("save_checkin", FEELS[k]);
+          r = await call("save_checkin", { feel: k });
         if (!r.ok) return toast("Could not save", r.error, "bad");
         buzz("light");
         await refreshAll();
@@ -11496,7 +11646,7 @@
         d.checked_in || new Date().getHours() >= 14 // nobody wants to be asked about their morning at dinner
           ? ""
           : `<div class="feel"><div class="g"><b>How did you wake up?</b><a href="#" onclick="openCheckin();return false">Add details</a></div>
-      <div class="feel-b"><button onclick="feelNow('great')" style="--c:var(--ok)">Great</button><button onclick="feelNow('normal')" style="--c:var(--brand)">Normal</button><button onclick="openCheckin(FEELS.rough)" style="--c:var(--warn)">Rough</button></div></div>`;
+      <div class="feel-b"><button onclick="feelNow('great')" style="--c:var(--ok)">Great</button><button onclick="feelNow('normal')" style="--c:var(--brand)">Normal</button><button onclick="openCheckin(BOOT.feels.rough)" style="--c:var(--warn)">Rough</button></div></div>`;
       async function openCheckin(pre = {}) {
         const d = await call("wellness"),
           day = pre.date || d.today,
@@ -11676,6 +11826,7 @@
           s.ref ? [I("right") + "Move to tomorrow", () => moveTomorrow(s.ref)] : null,
           s.ref ? [I("folder") + "Set aside", () => planDo("skip_session", [s.ref], "Set aside")] : null,
           [I("sun") + "Briefing", () => openBrief(s.sched || null, BOOT.today, s.k)],
+          window.EcWatch && s.dur_s !== 0 ? [I("clock") + "Start on Apple Watch", () => watchNow(s.sport)] : null,
         ]);
       }
       function actSheet(title, sub, list) {
@@ -11703,7 +11854,7 @@
         if (s.sport === "Rest") return "";
         const k = "s" + Object.keys(SESS_MORE).length;
         SESS_MORE[k] = s;
-        return `<button class="btn primary${sm}" onclick='startSession(${JSON.stringify(s.timer || null)})'>${I("bolt")}Start</button><button class="btn${sm}" onclick='openWorkout(${JSON.stringify(prefill(BOOT.today, s.sport, s.dur))})'>${I("check")}Done</button><button class="btn${sm}" onclick="sessMore(SESS_MORE['${k}'])" aria-label="More for this session">${I("more")}More</button>`;
+        return `<button class="btn primary${sm}" onclick='startSession(${JSON.stringify(s.timer || null)},${JSON.stringify(s.sport)})'>${I("bolt")}Start</button><button class="btn${sm}" onclick='openWorkout(${JSON.stringify(prefill(BOOT.today, s.sport, s.dur))})'>${I("check")}Done</button><button class="btn${sm}" onclick="sessMore(SESS_MORE['${k}'])" aria-label="More for this session">${I("more")}More</button>`;
       };
       // once today's sessions are logged: how much of the plan that covered, and what is next
       function doneLine(d) {
@@ -14127,7 +14278,7 @@
       ${w.notes ? `<p class="small" style="margin:12px 0 0;color:var(--text2);line-height:1.55">${esc(w.notes)}</p>` : ""}
       <div id="wdRace"></div>
       <div id="wdRoute" style="margin-top:14px"></div>
-      <div id="wdPace" style="margin-top:14px"></div><div id="wdPow"></div><div id="wdElev"></div><div id="wdDec"></div>
+      <div id="wdPace" style="margin-top:14px"></div><div id="wdHr"></div><div id="wdPow"></div><div id="wdElev"></div><div id="wdDec"></div>
       ${
         w.splits && w.splits.length
           ? `<div class="small muted" style="margin:16px 0 6px;font-weight:600;text-transform:uppercase;letter-spacing:.06em">Splits</div>
@@ -14162,16 +14313,31 @@
         const d = await call("workout_profile", w.id);
         if (!d || !$("#wdPace")) return;
         const dot = d.route ? routeTrace($("#wdRoute"), d.route, col(w.sport)) : () => {};
-        lineChart($("#wdPace"), {
-          labels: d.labels,
-          series: [{ name: d.pace_label, color: col(w.sport), data: d.pace, area: true }],
-          height: 170,
-          group: "wd",
-          onMove: dot,
-          xfmt: (v) => `${v} ${d.dist_unit}`,
-          yfmt: (v) => (w.sport === "Bike" ? v.toFixed(0) : fmtPace(v)),
-          tipfmt: (v) => (w.sport === "Bike" ? `${v.toFixed(1)} ${d.pace_unit}` : `${d.pace_cap && v >= d.pace_cap ? ">" : ""}${fmtPace(v)}${d.pace_unit}`),
-        });
+        if (d.pace.some((v) => v != null))
+          lineChart($("#wdPace"), {
+            labels: d.labels,
+            series: [{ name: d.pace_label, color: col(w.sport), data: d.pace, area: true }],
+            height: 170,
+            group: "wd",
+            onMove: dot,
+            xfmt: (v) => `${v} ${d.x_unit}`,
+            yfmt: (v) => (w.sport === "Bike" ? v.toFixed(0) : fmtPace(v)),
+            tipfmt: (v) => (w.sport === "Bike" ? `${v.toFixed(1)} ${d.pace_unit}` : `${d.pace_cap && v >= d.pace_cap ? ">" : ""}${fmtPace(v)}${d.pace_unit}`),
+          });
+        if (d.hr)
+          lineChart($("#wdHr"), {
+            labels: d.labels,
+            series: [{ name: "Heart rate", color: "var(--bad)", data: d.hr }],
+            height: 140,
+            group: "wd",
+            onMove: dot,
+            xfmt: (v) => `${v} ${d.x_unit}`,
+            yfmt: (v) => v.toFixed(0),
+            tipfmt: (v) => {
+              const z = sensZone("hr", v);
+              return `${v.toFixed(0)} bpm${z ? ", " + z.name : ""}`;
+            },
+          });
         if (d.power)
           lineChart($("#wdPow"), {
             labels: d.labels,
@@ -14180,7 +14346,7 @@
             zero: true,
             group: "wd",
             onMove: dot,
-            xfmt: (v) => `${v} ${d.dist_unit}`,
+            xfmt: (v) => `${v} ${d.x_unit}`,
             yfmt: (v) => v.toFixed(0),
             tipfmt: (v) => `${d.power_est ? "~" : ""}${v.toFixed(0)} W`,
           });
@@ -14192,7 +14358,7 @@
             zero: true,
             group: "wd",
             onMove: dot,
-            xfmt: (v) => `${v} ${d.dist_unit}`,
+            xfmt: (v) => `${v} ${d.x_unit}`,
             yfmt: (v) => v.toFixed(0),
             tipfmt: (v) => `${v.toFixed(0)} ${d.elev_unit}`,
           });
@@ -14235,7 +14401,7 @@
       // ------------------------------------------------------------------ GPS profile (pace + elevation vs distance)
       async function workoutProfile(id, w) {
         const d = await call("workout_profile", id);
-        if (!d) return toast("No track", "This workout has no recorded GPS track.", "bad");
+        if (!d) return toast("No track", "This workout has no recorded track.", "bad");
         modal(`<div class="modal-h"><div><h3>${esc(w.sport)} profile</h3><div class="small muted">${esc(w.nice)}</div></div><button class="icon-btn" data-close aria-label="Close">${I("x")}</button></div>
     <div class="modal-b">
       <div class="small muted" style="margin-bottom:6px;font-weight:600;text-transform:uppercase;letter-spacing:.06em">${esc(d.pace_label)}</div>
@@ -14248,7 +14414,7 @@
           labels: d.labels,
           series: [{ name: d.pace_label, color: col(w.sport), data: d.pace, area: true }],
           height: 180,
-          xfmt: (v) => `${v} ${d.dist_unit}`,
+          xfmt: (v) => `${v} ${d.x_unit}`,
           yfmt: (v) => (w.sport === "Bike" ? v.toFixed(0) : fmtPace(v)),
           tipfmt: (v) => (w.sport === "Bike" ? `${v.toFixed(1)} ${d.pace_unit}` : `${d.pace_cap && v >= d.pace_cap ? ">" : ""}${fmtPace(v)}${d.pace_unit}`),
         });
@@ -14258,7 +14424,7 @@
             series: [{ name: "Elevation", color: "var(--muted)", data: d.elev, area: true }],
             height: 140,
             zero: true,
-            xfmt: (v) => `${v} ${d.dist_unit}`,
+            xfmt: (v) => `${v} ${d.x_unit}`,
             yfmt: (v) => v.toFixed(0),
             tipfmt: (v) => `${v.toFixed(0)} ${d.elev_unit}`,
           });
@@ -14414,7 +14580,7 @@
       function ivTick() {
         const r = IV.run;
         if (!r || IV.state !== "run") return;
-        const now = performance.now(),
+        const now = Date.now(), // performance.now() stands still while the phone sleeps
           dt = now - r.last;
         r.last = now;
         if (!r.paused) {
@@ -14424,7 +14590,7 @@
         const s = r.steps[r.idx];
         if (!r.paused && s.secs) {
           const left = s.secs - r.stepMs / 1000;
-          if (left <= 0) return ivNext();
+          if (left <= 0) return ivNext(-left);
           const whole = Math.ceil(left),
             tag = r.idx + ":" + whole;
           if (whole <= 3 && r.beeped !== tag) {
@@ -14443,22 +14609,47 @@
         $("#ivTotal").textContent = fmtClock(r.totalMs / 1000);
         if (s.target) $("#ivClock").style.color = sec > s.target ? "var(--warn, #d9a521)" : "";
       }
-      function ivNext() {
-        const r = IV.run,
-          s = r.steps[r.idx];
-        if (s.k === "work")
-          r.reps.push({
-            rep: s.rep,
-            dist_m: s.dist_m || 0,
-            secs: s.secs ? Math.min(r.stepMs / 1000, s.secs) : r.stepMs / 1000,
-            target: s.target || 0,
-          });
-        r.idx++;
-        r.stepMs = 0;
-        r.beeped = null;
-        if (r.idx >= r.steps.length) return ivFinish();
+      // `over`: how long ago the step really ended. The page stands still while the phone is locked, so on waking it may
+      // have several steps to catch up on.
+      function ivNext(over = 0) {
+        const r = IV.run;
+        for (;;) {
+          const s = r.steps[r.idx];
+          if (s.k === "work")
+            r.reps.push({
+              rep: s.rep,
+              dist_m: s.dist_m || 0,
+              secs: s.secs ? Math.min(r.stepMs / 1000, s.secs) : r.stepMs / 1000,
+              target: s.target || 0,
+            });
+          r.idx++;
+          r.stepMs = over * 1000;
+          r.beeped = null;
+          const next = r.steps[r.idx];
+          if (!next) {
+            r.totalMs -= r.stepMs;
+            return ivFinish();
+          }
+          if (!next.secs || over < next.secs) break;
+          over -= next.secs;
+        }
         ivCue(r.steps[r.idx]);
+        ivTell(over);
         render(true);
+      }
+      // the recorder runs the same steps on the Lock Screen, and goes on with them when this page can't
+      const ivName = (s) => (s.k === "work" ? `Rep ${s.rep} of ${s.of}, ${s.label}` : s.name);
+      function ivTell(done = 0) {
+        const r = IV.run;
+        if (r.native && LiveWorkout.steps)
+          LiveWorkout.steps(r.steps.slice(r.idx).map((s) => (s.secs ? { name: ivName(s), secs: s.secs } : { name: ivName(s) })), done).catch(() => {});
+      }
+      function ivSetPaused(on) {
+        const r = IV.run;
+        if (!r || r.paused === on) return;
+        r.paused = on;
+        r.last = Date.now();
+        if (PAGE === "live") render(true);
       }
       async function ivWake() {
         try {
@@ -14481,7 +14672,7 @@
         IV.state = "done";
         ivCue(null);
         const r = IV.run;
-        if (r.gps) {
+        if (r.native) {
           try {
             r.gpsRes = await LiveWorkout.stop();
           } catch {}
@@ -14539,10 +14730,11 @@
                 ? `Rep ${nx.rep} · ${nx.label}`
                 : nx.name + (nx.secs ? ` · ${fmtClock(nx.secs)}` : "")
               : "Finish";
-          c.innerHTML = `<div class="page"><div class="card" style="text-align:center;max-width:520px;margin:0 auto;--c:${col2}">
+          c.innerHTML = `<div class="page"><div class="card ivrun" style="--c:${col2}">
     <div class="row" style="justify-content:center;gap:10px"><span class="dot" style="--c:${col2}"></span><b style="font-size:var(--fs-2xl)">${s.k === "work" ? `Rep ${s.rep} of ${s.of} · ${esc(s.label)}` : esc(s.name)}</b></div>
     <div id="ivClock" style="font-size:84px;font-weight:700;letter-spacing:-2px;margin:10px 0 2px;font-variant-numeric:tabular-nums">0:00</div>
     <div class="small muted">${s.target ? `Target ${fmtClock(s.target)} · ` : ""}Next: ${esc(nextTxt)} · total <span id="ivTotal">0:00</span> · step ${r.idx + 1}/${r.steps.length}</div>
+    <div class="ivsens" data-sens data-noterm></div>
     <div class="row live-btns" style="justify-content:center;gap:10px;margin-top:22px">
       <button class="btn primary" id="ivLap" style="min-width:60%;height:64px;font-size:var(--fs-xl)">${I("check")}${dist ? "Lap: finished the rep" : "Skip"}</button>
       <button class="btn" id="ivPause" style="height:64px">${I(r.paused ? "play" : "pause")}${r.paused ? "Resume" : "Pause"}</button></div>
@@ -14555,17 +14747,17 @@
         : ""
     }</div>`;
           ivPaint();
-          $("#ivLap").onclick = ivNext;
+          paintSens();
+          $("#ivLap").onclick = () => ivNext();
           $("#ivPause").onclick = () => {
-            r.paused = !r.paused;
-            r.last = performance.now();
-            render(true);
+            if (r.native) (r.paused ? LiveWorkout.resume() : LiveWorkout.pause()).catch(() => {});
+            ivSetPaused(!r.paused);
           };
           $("#ivEnd").onclick = ivFinish;
           $("#ivDiscard").onclick = async () => {
             if (!(await confirmBox("Discard this workout?", "The reps timed so far will be lost.", "Discard"))) return;
             ivStop();
-            if (r.gps)
+            if (r.native)
               try {
                 await LiveWorkout.discard();
               } catch {}
@@ -14615,6 +14807,7 @@
                 dist_km: km,
                 work_s: Math.round(reps.reduce((a, x) => a + x.secs, 0)),
                 notes: `Intervals, ${what}: ${reps.map((x) => fmtT(x.secs)).join(", ")}`,
+                ...recorded(r.gpsRes),
               });
             if (!res.ok) return toast("Could not save", res.error, "bad");
             IV.state = "setup";
@@ -14654,6 +14847,7 @@
         <label class="field"><span>Spoken cues</span><span class="row check-row"><input type="checkbox" name="voice" ${cfg.voice ? "checked" : ""}> Announce each rep</span></label>
         ${window.LiveWorkout && GPS_SPORTS.includes(cfg.sport) ? `<label class="field"><span>GPS</span><span class="row check-row"><input type="checkbox" name="gps" ${cfg.gps ? "checked" : ""}> Also track distance</span></label>` : ""}
       </div>
+      ${sensPill()}
       <div id="ivShape" style="margin-top:18px"></div>
       <div class="small muted" style="margin:12px 0">${cfg.by === "dist" ? "Tap Lap (or press space) as you cross the line to end each rep. Rests and the warm-up run themselves." : "Reps and rests run themselves; just follow the beeps."} The last 3 seconds of each step are beeped in.</div>
       <button type="submit" class="btn primary" style="width:100%;height:52px;font-size:var(--fs-lg);justify-content:center">${I("play")}Start</button>
@@ -14744,7 +14938,7 @@
             idx: 0,
             stepMs: 0,
             totalMs: 0,
-            last: performance.now(),
+            last: Date.now(),
             paused: false,
             reps: [],
             startedAt: new Date(),
@@ -14754,12 +14948,15 @@
           ivStop();
           IV.timer = setInterval(ivTick, 100);
           ivWake();
-          if (c2.gps && window.LiveWorkout && GPS_SPORTS.includes(c2.sport)) {
+          const gps = !!c2.gps && GPS_SPORTS.includes(c2.sport);
+          if (window.LiveWorkout && (gps || LiveWorkout.steps)) {
             wireLiveOnce();
             LIVE.unit = BOOT.dist_unit;
             try {
-              await LiveWorkout.start(c2.sport, LIVE.unit, null);
-              IV.run.gps = true;
+              // no auto-pause: standing still between reps is part of the session
+              await LiveWorkout.start(c2.sport, LIVE.unit, null, false, { gps });
+              IV.run.native = true;
+              ivTell((Date.now() - +IV.run.startedAt) / 1000);
             } catch {}
           }
           ivCue(steps[0]);
@@ -14786,7 +14983,118 @@
         splits: [],
         flag: null,
         wired: false,
+        indoor: false,
       };
+      // what a finished recording adds to the workout it is saved as
+      const recorded = (r) =>
+        !r ? {} : { ...(r.avg_hr ? { avg_hr: r.avg_hr } : {}), ...(r.avg_w ? { avg_w: r.avg_w } : {}), ...((r.track || []).length ? { track: r.track } : {}) };
+
+      // ------------------------------------------------------------------ heart rate straps and power meters (phone)
+      // window.EcSensors is the phone's Bluetooth (SensorsPlugin.swift). A reading counts for six seconds: a strap that
+      // slipped must not leave its last number standing on the screen.
+      const SENS = { st: { saved: [] }, last: {}, found: new Map(), wired: false };
+      const SENS_KIND = { hr: ["Heart rate", "heart", "bpm"], power: ["Power", "bolt", "W"] };
+      const sensNow = (k) => (SENS.last[k] && Date.now() - SENS.last[k].at < 6000 ? SENS.last[k].v : null);
+      const sensHas = (k) => SENS.st.saved.some((x) => x.kind === k);
+      async function wireSensors() {
+        if (!window.EcSensors) return;
+        if (!SENS.wired) {
+          SENS.wired = true;
+          EcSensors.on("reading", (r) => {
+            SENS.last[r.kind] = { v: r.value, at: Date.now() };
+            paintSens();
+          });
+          EcSensors.on("found", (r) => {
+            SENS.found.set(r.id, r);
+            sensDraw();
+          });
+          EcSensors.on("state", (st) => {
+            SENS.st = st;
+            sensDraw();
+          });
+        }
+        SENS.st = await EcSensors.state();
+      }
+      // heart rate with the zone it is in, by the athlete's own zones; power as a share of FTP
+      function sensZone(k, v) {
+        if (k === "power") return BOOT.ftp ? { name: Math.round((v / BOOT.ftp) * 100) + "% of FTP" } : null;
+        const z = BOOT.hr_zones || [];
+        let i = z.length - 1;
+        while (i > 0 && v < z[i][1]) i--;
+        return z[i] ? { name: z[i][0], i, n: z.length } : null;
+      }
+      function paintSens() {
+        $$("[data-sens]").forEach((box) => {
+          const kinds = ["hr", "power"].filter((k) => sensHas(k) || sensNow(k) != null);
+          if (!kinds.length) return void (box.innerHTML = "");
+          box.innerHTML = kinds
+            .map((k) => {
+              const v = sensNow(k),
+                z = v == null ? null : sensZone(k, v),
+                [label, , u] = SENS_KIND[k];
+              return `<div><span>${label}</span><b>${v ?? "–"}</b><small>${u}</small>${
+                k === "hr" && z ? `<div class="zladder" role="img" aria-label="${esc(z.name)}">${Array.from({ length: z.n }, (_, i) => `<i class="${i === z.i ? "on" : ""}" style="--c:${ZC[Math.min(ZC.length - 1, i)]}"></i>`).join("")}</div>` : ""
+              }<em>${v == null ? "Waiting for the sensor" : z ? esc(z.name) : ""}</em></div>`;
+            })
+            .join("");
+        });
+        const s = $("#senList");
+        if (s) $$("[data-val]", s).forEach((el) => (el.textContent = sensLine(SENS.st.saved.find((x) => x.id === el.dataset.val) || {})));
+      }
+      // a number that stopped coming has to go away by itself
+      setInterval(() => SENS.wired && $("[data-sens]") && paintSens(), 3000);
+      const sensLine = (x) => {
+        const v = sensNow(x.kind);
+        return [
+          v != null ? `${v} ${SENS_KIND[x.kind][2]}` : x.connected ? "Connected, waiting for a reading" : "Not in reach. It connects by itself when it wakes",
+          x.battery != null ? `battery ${x.battery}%` : "",
+        ].filter(Boolean).join(", ");
+      };
+      const sensRow = (x, btn) =>
+        `<div class="srow">${I(SENS_KIND[x.kind][1])}<div class="grow"><b>${esc(x.name)}</b><span${btn ? "" : ` data-val="${esc(x.id)}"`}>${btn ? SENS_KIND[x.kind][0] : esc(sensLine(x))}</span></div>${
+          btn ? `<button type="button" class="btn sm primary" data-use="${esc(x.id)}">Use</button>` : `<button type="button" class="btn sm" data-forget="${esc(x.id)}">Remove</button>`
+        }</div>`;
+      function sensDraw() {
+        drawSensorCard();
+        paintSens();
+        const el = $("#senList");
+        if (!el) return;
+        const { saved, problem } = SENS.st,
+          found = [...SENS.found.values()].filter((x) => !saved.some((y) => y.id === x.id));
+        el.innerHTML = `${problem ? `<div class="srow bad">${I("alert")}<div class="grow"><b>Bluetooth is not available</b><span>${esc(problem)}</span></div></div>` : ""}
+    ${saved.map((x) => sensRow(x)).join("")}
+    ${found.map((x) => sensRow(x, true)).join("")}
+    ${problem ? "" : `<div class="srow look"><span class="pulse"></span><div class="grow"><span>${found.length || saved.length ? "Still looking for more" : "Looking for sensors nearby"}. Put the strap on, or turn the cranks once, to wake them.</span></div></div>`}`;
+        $$("[data-use]", el).forEach((b) => (b.onclick = async () => (buzz("light"), (SENS.st = await EcSensors.add(b.dataset.use)), sensDraw())));
+        $$("[data-forget]", el).forEach((b) => (b.onclick = async () => ((SENS.st = await EcSensors.remove(b.dataset.forget)), sensDraw())));
+      }
+      async function openSensors() {
+        SENS.found.clear();
+        modal(
+          `<div class="modal-h"><div><h3>Sensors</h3><div class="small muted">Any heart rate strap or power meter with Bluetooth. One of each.</div></div><button class="icon-btn" data-close aria-label="Close">${I("x")}</button></div>
+    <div class="modal-b" id="senList"></div>
+    <div class="modal-f"><span class="grow"></span><button class="btn primary" data-close>Done</button></div>`,
+          { width: 440 },
+        );
+        await wireSensors();
+        sensDraw();
+        await EcSensors.connect();
+        SENS.st = await EcSensors.scan();
+        sensDraw();
+        const over = setInterval(() => {
+          if ($("#senList")) return;
+          clearInterval(over);
+          EcSensors.stop();
+          if (LIVE.state !== "active" && !(IV.run && IV.run.native && IV.state === "run")) EcSensors.disconnect();
+          if (PAGE === "live" || PAGE === "profile") render(true);
+        }, 400);
+      }
+      const sensNames = () => SENS.st.saved.map((x) => x.name).join(" and ");
+      // the line on the setup screens: what will be recorded, and the way to change it
+      const sensPill = () =>
+        !window.EcSensors
+          ? ""
+          : `<button type="button" class="mlv-sens" onclick="openSensors()">${I("heart")}<span class="grow">${SENS.st.saved.length ? esc(sensNames()) : "Add a heart rate strap or power meter"}<small>${SENS.st.saved.length ? "Connects when you start" : "Over Bluetooth, no Watch needed"}</small></span>${I("right", "i chev")}</button>`;
       const parsePace = (s) => {
         const m = String(s || "")
           .trim()
@@ -14823,6 +15131,12 @@
             if (PAGE === "live") paintLiveFlag();
           }, 4000);
         });
+        if (LiveWorkout.onPaused)
+          LiveWorkout.onPaused((paused) => {
+            LIVE.paused = paused;
+            if (IV.state === "run") ivSetPaused(paused);
+            else if (PAGE === "live" && LIVE.state === "active") render(true);
+          });
         if (LiveWorkout.onAutoPause)
           LiveWorkout.onAutoPause((paused) => {
             LIVE.autoPaused = paused;
@@ -14832,14 +15146,15 @@
       function paintLiveTick() {
         if (!$("#liveTime")) return;
         $("#liveTime").textContent = fmtClock(LIVE.elapsed);
+        if (!$("#liveDist")) return;
         $("#liveDist").textContent = (LIVE.dist / (LIVE.unit === "mi" ? 1609.344 : 1000)).toFixed(2);
-        $("#livePace").textContent = LIVE.pace ? fmtPace(LIVE.pace) : "–:––";
+        $("#livePace").textContent = LIVE.sport === "Bike" ? (LIVE.pace ? (3600 / LIVE.pace).toFixed(1) : "–") : LIVE.pace ? fmtPace(LIVE.pace) : "–:––";
         $("#liveSplits").innerHTML = LIVE.splits.length
           ? LIVE.splits
               .map(
                 (sp, i) =>
                   `<div class="row small" style="justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--border)">
-      <span class="muted">${LIVE.unit} ${i + 1}</span><span>${fmtPace(sp.dur_s / (sp.dist_m / (LIVE.unit === "mi" ? 1609.344 : 1000)))} /${LIVE.unit}</span></div>`,
+      <span class="muted">${LIVE.unit} ${i + 1}</span><span>${LIVE.sport === "Bike" ? `${((sp.dist_m / (LIVE.unit === "mi" ? 1609.344 : 1000) / sp.dur_s) * 3600).toFixed(1)} ${LIVE.unit === "mi" ? "mph" : "km/h"}` : `${fmtPace(sp.dur_s / (sp.dist_m / (LIVE.unit === "mi" ? 1609.344 : 1000)))} /${LIVE.unit}`}</span></div>`,
               )
               .join("")
           : `<div class="small muted">Splits appear here every ${LIVE.unit === "mi" ? "mile" : "kilometer"}.</div>`;
@@ -14848,121 +15163,18 @@
         const el = $("#livePill");
         if (!el) return;
         if (LIVE.autoPaused) {
+          el.hidden = false;
           el.className = "pill warn";
           el.textContent = "Auto-paused";
           return;
         }
+        el.hidden = !LIVE.target && !LIVE.flag; // with no pace to hold there is nothing to be on
         el.className = "pill " + (LIVE.flag === "fast" ? "warn" : LIVE.flag === "slow" ? "bad" : "ok");
         el.textContent = LIVE.flag === "fast" ? "Ease up, too fast" : LIVE.flag === "slow" ? "Speed up" : "On pace";
       }
+      // without a recorder (every computer) this page is the interval timer; see liveMode
       PAGES.live = async (c) => {
-        wireLiveOnce();
-        if (!window.LiveWorkout) {
-          c.innerHTML = `<div class="page">${liveModeSeg()}<div class="empty">${I("bolt")}<b>Live tracking needs the iPhone app</b>Open Endurance Coach on your phone to record a run or ride with GPS splits and pace alerts. Intervals work here too.</div></div>`;
-          return;
-        }
-        if (LIVE.state === "active") {
-          c.innerHTML = `<div class="page"><div class="card" style="text-align:center">
-      <div class="row" style="justify-content:center;gap:10px;margin-bottom:8px"><span class="dot" style="--c:${col(LIVE.sport)}"></span><b>${esc(LIVE.sport)}</b><span class="pill" id="livePill">On pace</span></div>
-      <div style="font-size:56px;font-weight:700;letter-spacing:-1px" id="liveTime">0:00</div>
-      <div class="grid g2" style="margin-top:18px;text-align:center">
-        <div><div class="l small muted">Distance</div><div style="font-size:var(--fs-3xl);font-weight:600" id="liveDist">0.00</div><div class="small muted">${LIVE.unit}</div></div>
-        <div><div class="l small muted">Current pace</div><div style="font-size:var(--fs-3xl);font-weight:600" id="livePace">–:––</div><div class="small muted">/${LIVE.unit}</div></div>
-      </div>
-      <div class="row live-btns" style="justify-content:center;gap:10px;margin-top:20px">
-        <button class="btn" id="livePauseBtn">${I(LIVE.paused ? "play" : "pause")}${LIVE.paused ? "Resume" : "Pause"}</button>
-        <button class="btn primary" id="liveEndBtn">${I("check")}End &amp; save</button>
-        <button class="btn danger" id="liveDiscardBtn">${I("trash")}Discard</button>
-      </div>
-      </div>
-      <div class="card mt"><div class="card-h"><h3>Splits</h3></div><div class="card-b" id="liveSplits"></div></div>
-    </div>`;
-          paintLiveTick();
-          paintLiveFlag();
-          $("#livePauseBtn").onclick = async () => {
-            LIVE.paused ? await LiveWorkout.resume() : await LiveWorkout.pause();
-            LIVE.paused = !LIVE.paused;
-            $("#livePauseBtn").innerHTML = `${I(LIVE.paused ? "play" : "pause")}${LIVE.paused ? "Resume" : "Pause"}`;
-          };
-          $("#liveEndBtn").onclick = async () => {
-            const r = await LiveWorkout.stop();
-            const was = await vitals();
-            const res = await call("save_live_workout", {
-              sport: LIVE.sport,
-              date: BOOT.today,
-              start: localIso(r.start),
-              dur_s: r.dur_s,
-              elapsed_s: r.elapsed_s,
-              dist_km: r.dist_km,
-              splits: r.splits,
-              track: r.track,
-            });
-            LIVE.state = "setup";
-            if (!res.ok) return toast("Could not save", res.error, "bad");
-            toast(
-              "Workout saved",
-              `${LIVE.sport} · ${fmtClock(r.dur_s)} · ${(r.dist_km * (LIVE.unit === "mi" ? 0.621371 : 1)).toFixed(2)} ${LIVE.unit}`,
-            );
-            await refreshAll();
-            await go("log");
-            promoteBests(res.new_bests, () => ripple(was, "Workout saved"));
-          };
-          $("#liveDiscardBtn").onclick = async () => {
-            if (
-              !(await confirmBox(
-                "Discard this workout?",
-                "The time and distance recorded so far will be lost.",
-                "Discard",
-              ))
-            )
-              return;
-            await LiveWorkout.discard();
-            LIVE.state = "setup";
-            render();
-          };
-          return;
-        }
-        const opts = GPS_SPORTS.filter((s) => BOOT.sports.includes(s));
-        const sport = opts.includes(LIVE.sport) ? LIVE.sport : opts[0] || "Run";
-        const defPace = BOOT.run_thr_pace * (BOOT.dist_unit === "mi" ? 1.609344 : 1);
-        c.innerHTML = `<div class="page">${liveModeSeg()}<div class="card" style="max-width:420px;margin:0 auto">
-    <div class="card-h"><div><h3>Start a workout</h3><div class="sub">GPS distance, pace, auto splits, and a buzz if you drift off pace.</div></div></div>
-    <div class="card-b">
-      <div class="seg" id="liveSport" style="margin-bottom:16px">${(opts.length ? opts : GPS_SPORTS).map((s) => `<label><input type="radio" name="liveSport" value="${s}" ${s === sport ? "checked" : ""}><span><i class="dot" style="--c:${col(s)}"></i>${s}</span></label>`).join("")}</div>
-      <label class="field" id="liveTargetWrap" style="${PACE_SPORTS.includes(sport) ? "" : "display:none"}"><span>Target pace <span class="faint" style="font-weight:400">optional · m:ss / ${BOOT.dist_unit}</span></span>
-        <input id="liveTargetPace" placeholder="${fmtPace(defPace)}" value="${fmtPace(defPace)}"></label>
-      <label class="field" style="margin-top:10px"><span>Auto-pause</span><span class="row" style="gap:8px"><input type="checkbox" id="liveAutoPause" ${store.get("autoPause", true) ? "checked" : ""}> Stop the clock when you stop moving</span></label>
-      <div class="small muted" style="margin:6px 0 16px">Leave pace blank to track without alerts. Needs location access the first time.</div>
-      <button class="btn primary" id="liveStartBtn" style="width:100%">${I("play")}Start</button>
-    </div></div></div>`;
-        $$("#liveSport input").forEach(
-          (r) =>
-            (r.onchange = () => {
-              LIVE.sport = r.value;
-              $("#liveTargetWrap").style.display = PACE_SPORTS.includes(r.value) ? "" : "none";
-            }),
-        );
-        $("#liveStartBtn").onclick = async () => {
-          const chosen = $("input[name=liveSport]:checked").value;
-          const target = PACE_SPORTS.includes(chosen)
-            ? parsePace($("#liveTargetPace") ? $("#liveTargetPace").value : "")
-            : null;
-          LIVE.sport = chosen;
-          LIVE.unit = BOOT.dist_unit;
-          LIVE.target = target;
-          LIVE.autoPause = $("#liveAutoPause").checked;
-          LIVE.autoPaused = false;
-          LIVE.paused = false;
-          LIVE.elapsed = 0;
-          LIVE.dist = 0;
-          LIVE.pace = null;
-          LIVE.splits = [];
-          LIVE.flag = null;
-          store.set("autoPause", LIVE.autoPause);
-          await LiveWorkout.start(chosen, LIVE.unit, target, LIVE.autoPause);
-          LIVE.state = "active";
-          render();
-        };
+        c.innerHTML = `<div class="page"><div class="empty">${I("bolt")}<b>Live tracking needs the iPhone app</b>Open Endurance Coach on your phone to record a run or ride with GPS splits and pace alerts. Intervals work here too.</div></div>`;
       };
 
       // ------------------------------------------------------------------ plan: drag a session, watch race day move
@@ -18653,6 +18865,65 @@
           };
       }
 
+      // ------------------------------------------------------------------ planned workouts on Apple Watch (phone)
+      const WATCH_ALERTS = [
+        ["auto", "What fits", "Pace or power, and heart rate on the bike until you have a power meter"],
+        ["target", "Pace or power", "Always the session's own target"],
+        ["hr", "Heart rate", "A range for the longer efforts"],
+        ["none", "Nothing", "Only the steps, no buzzing about pace"],
+      ];
+      async function drawWatch() {
+        if (!window.EcWatch || !$("#watchCard")) return;
+        const st = await EcWatch.state(),
+          el = $("#watchCard");
+        if (!el) return;
+        el.innerHTML = `<div class="card-h"><div><h3>${I("clock")} Workouts on Apple Watch</h3><div class="sub">Puts the next seven days of your plan into the Workout app on your Watch, with every warm-up, rep and rest. When the plan changes, the Watch follows.</div></div></div>
+    <div class="card-b">${
+      !st.supported
+        ? `<p class="muted" style="margin:0">Needs iOS 17 on this phone and watchOS 10 on the Watch.</p>`
+        : !st.on
+          ? `<button type="button" class="btn primary" id="wOn">${I("clock")}Send my plan to the Watch</button>`
+          : `${st.error ? `<div class="srow bad">${I("alert")}<div class="grow"><b>The Watch has not been updated</b><span>${esc(st.error)}</span></div></div>` : `<div class="small muted">${st.count} workout${st.count === 1 ? "" : "s"} waiting on the Watch${st.at ? `, sent ${new Date(st.at).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" })}` : ""}. Open the Workout app there and they are at the top.</div>`}
+        ${st.left.length ? `<div class="small muted" style="margin-top:6px">Not sent, because the Workout app can't run them: ${esc([...new Set(st.left)].join(", "))}.</div>` : ""}
+        <label class="field" style="margin:12px 0"><span>During hard steps, buzz about</span><select id="wAlerts">${WATCH_ALERTS.map(([v, n]) => `<option value="${v}" ${v === st.alerts ? "selected" : ""}>${n}</option>`).join("")}</select><small class="muted">${WATCH_ALERTS.find((x) => x[0] === st.alerts)[2]}</small></label>
+        <div class="row wrap"><button type="button" class="btn primary" id="wSend">${I("refresh")}Send again</button><button type="button" class="btn" id="wOff">Turn off</button></div>`
+    }</div>`;
+        const set = async (v, done) => {
+          const r = await EcWatch.set(v);
+          if (r && r.ok === false) toast("Apple Watch", r.error, "bad");
+          else if (done) toast("Apple Watch", done(r), "ok");
+          drawWatch();
+        };
+        const sent = (r) => `${r.sent} workout${r.sent === 1 ? "" : "s"} on the Watch`;
+        if ($("#wOn")) $("#wOn").onclick = () => set({ on: true }, sent);
+        if ($("#wSend")) $("#wSend").onclick = () => set({ on: true }, sent);
+        if ($("#wOff")) $("#wOff").onclick = () => set({ on: false }, () => "Taken off the Watch again");
+        // the settings form around this card saves on change; this choice belongs to the phone, not to the profile
+        if ($("#wAlerts"))
+          $("#wAlerts").onchange = (e) => {
+            e.stopPropagation();
+            set({ on: true, alerts: e.target.value });
+          };
+      }
+      async function watchNow(sport) {
+        const r = await EcWatch.open(sport);
+        r.ok ? toast("On your Watch", "Look at your wrist and press start.") : toast("Apple Watch", r.error, "bad");
+      }
+      function drawSensorCard() {
+        const el = $("#sensorCard");
+        if (!el) return;
+        const { saved } = SENS.st;
+        el.innerHTML = `<div class="card-h"><div><h3>${I("heart")} Sensors</h3><div class="sub">Heart rate straps and power meters over Bluetooth. They connect when you start a workout and let go when it ends.</div></div></div>
+    <div class="card-b">${saved.map((x) => `<div class="srow">${I(SENS_KIND[x.kind][1])}<div class="grow"><b>${esc(x.name)}</b><span>${SENS_KIND[x.kind][0]}${x.battery != null ? `, battery ${x.battery}%` : ""}</span></div></div>`).join("")}
+      <button type="button" class="btn${saved.length ? "" : " primary"}" onclick="openSensors()">${I(saved.length ? "edit" : "plus")}${saved.length ? "Change sensors" : "Pair a sensor"}</button></div>`;
+      }
+      async function drawWidgets() {
+        if (!window.EcWidgets || !(await EcWidgets.state()).ready || !$("#widgetCard")) return;
+        $("#widgetCard").hidden = false;
+        $("#widgetCard").innerHTML = `<div class="card-h"><div><h3>${I("grid")} Widgets</h3><div class="sub">Today's session, your readiness with a one-tap check-in, and the climb to race day, on the Home Screen or the Lock Screen.</div></div></div>
+    <div class="card-b small muted">Hold an empty spot on the Home Screen, tap Edit, then Add Widget, and look for Endurance Coach.</div>`;
+      }
+
       // ------------------------------------------------------------------ watch folder (desktop): Garmin
       // Express/Wahoo drop .fit/.tcx/.gpx into a folder on the PC; scanned on launch and by this card's button.
       const watchFolderMsg = (r) =>
@@ -20245,26 +20516,34 @@
         }
         if (LIVE.state === "active") {
           c.innerHTML = `<div class="page mlive" style="--c:${col(LIVE.sport)}">
-      <div class="mlv-top"><span class="mlv-sport"><i class="dot" style="--c:${col(LIVE.sport)}"></i>${esc(LIVE.sport)}</span><span class="pill" id="livePill">On pace</span></div>
+      <div class="mlv-top"><span class="mlv-sport"><i class="dot" style="--c:${col(LIVE.sport)}"></i>${esc(LIVE.sport)}${LIVE.indoor ? ", indoors" : ""}</span>${LIVE.indoor ? "" : `<span class="pill" id="livePill">On pace</span>`}</div>
       <div class="mlv-time" id="liveTime">0:00</div>
-      <div class="mlv-metrics">
+      ${
+        LIVE.indoor
+          ? ""
+          : `<div class="mlv-metrics">
         <div><span>Distance</span><b id="liveDist">0.00</b><small>${LIVE.unit}</small></div>
-        <div><span>Pace</span><b id="livePace">–:––</b><small>/${LIVE.unit}</small></div></div>
+        ${LIVE.sport === "Bike" ? `<div><span>Speed</span><b id="livePace">–</b><small>${LIVE.unit === "mi" ? "mph" : "km/h"}</small></div>` : `<div><span>Pace</span><b id="livePace">–:––</b><small>/${LIVE.unit}</small></div>`}</div>`
+      }
+      <div class="mlv-metrics" data-sens data-noterm></div>
       <div class="mlv-ctl">
         <button class="mlv-pause" id="livePauseBtn">${I(LIVE.paused ? "play" : "pause")}${LIVE.paused ? "Resume" : "Pause"}</button>
         <button class="mlv-end" id="liveEndBtn">${I("check")}End &amp; save</button></div>
       <button class="mlv-discard" id="liveDiscardBtn">${I("trash")}Discard workout</button>
-      <div class="msec"><h3>Splits</h3><div class="mcard"><div class="p" id="liveSplits"></div></div></div>
+      ${LIVE.indoor ? "" : `<div class="msec"><h3>Splits</h3><div class="mcard"><div class="p" id="liveSplits"></div></div></div>`}
     </div>`;
           paintLiveTick();
           paintLiveFlag();
+          paintSens();
           $("#livePauseBtn").onclick = async () => {
-            LIVE.paused ? await LiveWorkout.resume() : await LiveWorkout.pause();
-            LIVE.paused = !LIVE.paused;
+            const on = !LIVE.paused;
+            on ? await LiveWorkout.pause() : await LiveWorkout.resume();
+            LIVE.paused = on;
             $("#livePauseBtn").innerHTML = `${I(LIVE.paused ? "play" : "pause")}${LIVE.paused ? "Resume" : "Pause"}`;
           };
           $("#liveEndBtn").onclick = async () => {
             const r = await LiveWorkout.stop();
+            if (LIVE.indoor && PACE_SPORTS.includes(LIVE.sport)) r.dist_km = await askDistance();
             const was = await vitals();
             const res = await call("save_live_workout", {
               sport: LIVE.sport,
@@ -20273,14 +20552,15 @@
               dur_s: r.dur_s,
               elapsed_s: r.elapsed_s,
               dist_km: r.dist_km,
-              splits: r.splits,
-              track: r.track,
+              splits: LIVE.indoor ? [] : r.splits,
+              indoor: LIVE.indoor,
+              ...recorded(r),
             });
             LIVE.state = "setup";
             if (!res.ok) return toast("Could not save", res.error, "bad");
             toast(
               "Workout saved",
-              `${LIVE.sport} · ${fmtClock(r.dur_s)} · ${(r.dist_km * (LIVE.unit === "mi" ? 0.621371 : 1)).toFixed(2)} ${LIVE.unit}`,
+              [LIVE.sport, fmtClock(r.dur_s), r.dist_km > 0 && `${(r.dist_km * (LIVE.unit === "mi" ? 0.621371 : 1)).toFixed(2)} ${LIVE.unit}`, r.avg_w && `${r.avg_w} W`, r.avg_hr && `${r.avg_hr} bpm`].filter(Boolean).join(" · "),
             );
             await refreshAll();
             await go("log");
@@ -20307,24 +20587,38 @@
         c.innerHTML = `<div class="page mlive">${liveModeSeg()}
     <div class="mday"><b>Start a workout</b><span>GPS distance, pace, auto splits</span></div>
     <div class="mlv-sports" id="liveSport">${(opts.length ? opts : GPS_SPORTS).map((s) => `<label style="--c:${col(s)}"><input type="radio" name="liveSport" value="${s}" ${s === sport ? "checked" : ""}><span><i class="dot" style="--c:${col(s)}"></i>${s}</span></label>`).join("")}</div>
+    ${sensPill()}
+    ${LiveWorkout.steps ? `<div class="mcard" style="margin-top:12px"><div class="p"><label class="switch tall"><input type="checkbox" id="liveIndoor" ${LIVE.indoor ? "checked" : ""}><b></b><span>Indoors<small>Treadmill or trainer: no GPS, just the clock and your sensors</small></span></label></div></div>` : ""}
     <div class="mcard" id="liveTargetWrap" style="margin-top:12px;${PACE_SPORTS.includes(sport) ? "" : "display:none"}"><div class="p">
       <label class="field"><span>Target pace <span class="faint" style="font-weight:400">optional · m:ss / ${BOOT.dist_unit}</span></span>
         <input id="liveTargetPace" inputmode="numeric" placeholder="${fmtPace(defPace)}" value="${fmtPace(defPace)}"></label>
       <div class="small muted" style="margin-top:8px">Leave it blank to track without alerts. You get a buzz if you drift off pace.</div></div></div>
-    <div class="mcard" style="margin-top:12px"><div class="p"><label class="field"><span>Auto-pause</span><span class="row" style="gap:8px"><input type="checkbox" id="liveAutoPause" ${store.get("autoPause", true) ? "checked" : ""}> Stop the clock when you stop moving</span></label></div></div>
-    <div class="small muted" style="margin:12px 2px 0">${I("info")} Needs location access the first time.</div>
+    <div class="mcard" id="liveAutoWrap" style="margin-top:12px"><div class="p"><label class="switch tall"><input type="checkbox" id="liveAutoPause" ${store.get("autoPause", true) ? "checked" : ""}><b></b><span>Auto-pause<small>Stops the clock when you stop moving</small></span></label></div></div>
+    <div class="small muted" id="liveLoc" style="margin:12px 2px 0">${I("info")} Needs location access the first time.</div>
     <button class="mlv-start" id="liveStartBtn">${I("play")}Start</button>
   </div>`;
+        const fit = () => {
+          const out = !LIVE.indoor;
+          $("#liveTargetWrap").style.display = out && PACE_SPORTS.includes($("input[name=liveSport]:checked").value) ? "" : "none";
+          $("#liveAutoWrap").style.display = $("#liveLoc").style.display = out ? "" : "none";
+        };
+        if (!LiveWorkout.steps) LIVE.indoor = false;
+        if ($("#liveIndoor"))
+          $("#liveIndoor").onchange = (e) => {
+            LIVE.indoor = e.target.checked;
+            fit();
+          };
         $$("#liveSport input").forEach(
           (r) =>
             (r.onchange = () => {
               LIVE.sport = r.value;
-              $("#liveTargetWrap").style.display = PACE_SPORTS.includes(r.value) ? "" : "none";
+              fit();
             }),
         );
+        fit();
         $("#liveStartBtn").onclick = async () => {
           const chosen = $("input[name=liveSport]:checked").value;
-          const target = PACE_SPORTS.includes(chosen)
+          const target = PACE_SPORTS.includes(chosen) && !LIVE.indoor
             ? parsePace($("#liveTargetPace") ? $("#liveTargetPace").value : "")
             : null;
           LIVE.sport = chosen;
@@ -20339,11 +20633,29 @@
           LIVE.splits = [];
           LIVE.flag = null;
           store.set("autoPause", LIVE.autoPause);
-          await LiveWorkout.start(chosen, LIVE.unit, target, LIVE.autoPause);
+          await LiveWorkout.start(chosen, LIVE.unit, target, LIVE.autoPause && !LIVE.indoor, { gps: !LIVE.indoor });
           LIVE.state = "active";
           render();
         };
       };
+
+      // a treadmill knows how far it was and the phone does not; blank is fine, the time still counts
+      function askDistance() {
+        return new Promise((done) => {
+          modal(
+            `<div class="modal-h"><h3>How far was it?</h3></div>
+    <form class="modal-b" id="adf"><label class="field"><span>Distance on the treadmill <span class="faint" style="font-weight:400">optional</span></span><div class="adorn"><input id="adKm" type="number" step="any" min="0" inputmode="decimal"><em>${LIVE.unit}</em></div></label></form>
+    <div class="modal-f"><span class="grow"></span><button class="btn primary" type="submit" form="adf">${I("check")}Save workout</button></div>`,
+            { width: 380, locked: true },
+          );
+          $("#adf").onsubmit = (e) => {
+            e.preventDefault();
+            const v = +$("#adKm").value || 0;
+            closeModal();
+            done(v * (LIVE.unit === "mi" ? 1.609344 : 1));
+          };
+        });
+      }
 
       // ---- Start workout: one page for both ways to train. Free is the GPS screen above; Intervals lays a structure
       // (reps, rests, warm-up, cool-down) over the clock, with GPS distance on top when this device has it.
@@ -20353,7 +20665,7 @@
       const liveModeSeg = () =>
         !window.LiveWorkout
           ? ""
-          : `<div class="seg" id="liveMode" style="max-width:420px;margin:0 auto 12px">${[
+          : `<div class="seg" id="liveMode" style="width:fit-content;margin:0 auto 12px">${[
           ["free", "bolt", "Free workout"],
           ["intervals", "clock", "Intervals"],
         ]
@@ -20363,16 +20675,18 @@
           )
           .join("")}</div>`;
       // Start on a planned interval session: the timer is set up with that session's reps, rests, warm-up and cool-down
-      function startSession(timer) {
+      function startSession(timer, sport) {
+        if (GPS_SPORTS.includes(sport)) LIVE.sport = sport;
         if (timer) {
           IV.cfg = { ...IV_DEFAULT, ...timer, voice: IV.cfg.voice, gps: IV.cfg.gps };
           IV.state = "setup";
           store.set("liveMode", "intervals");
-        }
+        } else if (window.LiveWorkout) store.set("liveMode", "free");
         go("live");
       }
       function wrapLive(gps) {
         return async (c) => {
+          await wireSensors();
           if (IV.state !== "setup") return ivView(c);
           if (LIVE.state === "active") return gps(c);
           await (liveMode() === "intervals" ? ivView(c) : gps(c));
@@ -20422,6 +20736,9 @@
       <div class="card" id="syncCard" style="margin-top:10px"></div>
       <div class="card" id="appSrcCard" style="margin-top:10px"></div>
       <div class="card" id="healthCard" style="margin-top:10px"></div>
+      ${window.EcWatch ? `<div class="card" id="watchCard" style="margin-top:10px"></div>` : ""}
+      ${window.EcSensors ? `<div class="card" id="sensorCard" style="margin-top:10px"></div>` : ""}
+      ${window.EcWidgets ? `<div class="card" id="widgetCard" style="margin-top:10px" hidden></div>` : ""}
       <div class="card" id="gearCard" style="margin-top:10px"></div></div>
     </form></div>`;
         $$(".mpfold").forEach((f) => {
@@ -20438,6 +20755,9 @@
         drawPhoneSync();
         drawAppSource();
         drawHealth();
+        drawWatch();
+        drawWidgets();
+        wireSensors().then(drawSensorCard);
         drawGear();
         $("#expAll").onclick = async () => {
           const r = await call("export_all");
@@ -20520,7 +20840,7 @@
         if (MOBILE) wireKeyboard();
         buildNav();
         shell();
-        const last = store.get("page", "dashboard");
+        const last = window.EC_OPEN || store.get("page", "dashboard"); // EC_OPEN: a widget was tapped (bridge.js)
         await go(NAV.flatMap((x) => x[1]).some((x) => x[0] === last) ? last : "dashboard");
         if (!BOOT.setup_done) openSetup();
         const wxTick = async () => {
