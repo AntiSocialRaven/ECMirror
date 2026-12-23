@@ -2,7 +2,7 @@
 <html lang="en" data-theme="light" data-skin="terrain">
   <head>
     <meta charset="utf-8" />
-    <title>Endurance Coach</title>
+    <title>Massif</title>
     <style>
       :root {
         /* one type scale and two small radii; sizes outside it (display numerals) are set where used */
@@ -10188,9 +10188,9 @@
       <aside class="sidebar">
         <div class="brand">
           <div class="logo">
-            <svg viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4" /></svg>
+            <svg viewBox="0 0 24 24"><path d="M2.5 18.5 6 14.6l2.4 1.9L13 7.4l2.4 4.4 2.1-2.3 4 9" /><circle cx="13" cy="5.6" r="1.7" /></svg>
           </div>
-          <b>Endurance Coach</b>
+          <b>Massif</b>
         </div>
         <div class="nav" id="nav"></div>
         <div class="side-foot">
@@ -16141,7 +16141,7 @@
       }
       // without a recorder (every computer) this page is the interval timer; see liveMode
       PAGES.live = async (c) => {
-        c.innerHTML = `<div class="page"><div class="empty">${I("bolt")}<b>Live tracking needs the iPhone app</b>Open Endurance Coach on your phone to record a run or ride with GPS splits and pace alerts. Intervals work here too.</div></div>`;
+        c.innerHTML = `<div class="page"><div class="empty">${I("bolt")}<b>Live tracking needs the iPhone app</b>Open Massif on your phone to record a run or ride with GPS splits and pace alerts. Intervals work here too.</div></div>`;
       };
 
       // ------------------------------------------------------------------ plan: drag a session, watch race day move
@@ -19370,7 +19370,7 @@
       ${(c.lines || []).slice(0, 4).map((x, i) => `<circle cx="84" cy="${592 + i * 62}" r="7" fill="${k.route}"/>` + T(112, 604 + i * 62, 38, x)).join("")}
       ${cardRidge(c.ridge, top, c.days ? 1235 : 1250, k, c.days)}
       ${c.days ? c.days.map((d, i) => T((i + 0.5) * (CARD_W / 7), 1262, 28, d, { c: k["on-near"], mid: 1, o: 0.9 })).join("") : ""}
-      ${T(72, 1312, 30, "Endurance Coach", { c: k["on-near"], w: 700 })}${T(CARD_W - 72, 1312, 28, c.foot, { c: k["on-near"], end: 1, o: 0.85 })}</svg>`;
+      ${T(72, 1312, 30, "Massif", { c: k["on-near"], w: 700 })}${T(CARD_W - 72, 1312, 28, c.foot, { c: k["on-near"], end: 1, o: 0.85 })}</svg>`;
       }
       const svgPng = (svg) =>
         new Promise((yes, no) => {
@@ -19526,7 +19526,7 @@
           swim: imperial() ? "/100yd" : "/100m",
         });
         const m = modal(
-          `<div class="modal-h"><div><h3>${info.done ? "Run setup again" : "Welcome to Endurance Coach"}</h3><div class="small muted">A few questions so plans, zones and predictions fit you. About 2 minutes.</div></div>
+          `<div class="modal-h"><div><h3>${info.done ? "Run setup again" : "Welcome to Massif"}</h3><div class="small muted">A few questions so plans, zones and predictions fit you. About 2 minutes.</div></div>
       ${info.done ? `<button class="icon-btn" data-close aria-label="Close">${I("x")}</button>` : ""}</div>
     <div class="steps" id="steps"></div><form class="modal-b" id="sf" autocomplete="off"></form>
     <div class="modal-f" id="sfoot"></div>`,
@@ -19888,7 +19888,7 @@
         if (!window.EcWidgets || !(await EcWidgets.state()).ready || !$("#widgetCard")) return;
         $("#widgetCard").hidden = false;
         $("#widgetCard").innerHTML = `<div class="card-h"><div><h3>${I("grid")} Widgets</h3><div class="sub">Today's session, your readiness with a one-tap check-in, and the climb to race day, on the Home Screen or the Lock Screen.</div></div></div>
-    <div class="card-b small muted">Hold an empty spot on the Home Screen, tap Edit, then Add Widget, and look for Endurance Coach.</div>`;
+    <div class="card-b small muted">Hold an empty spot on the Home Screen, tap Edit, then Add Widget, and look for Massif.</div>`;
       }
 
       // ------------------------------------------------------------------ watch folder (desktop): Garmin
@@ -20028,7 +20028,7 @@
           ? `<div class="row small muted"><div class="spin sm"></div>Checking for updates…</div>`
           : u.installed
             ? `<div class="row"><span class="pill ok">${I("check")}Update ready</span>
-        <span class="small">Version ${esc(u.latest)} is installed. Restart Endurance Coach to start using it.</span></div>`
+        <span class="small">Version ${esc(u.latest)} is installed. Restart Massif to start using it.</span></div>`
             : !u.ok
               ? `<div class="small muted">${esc(u.error)}</div>
         <button type="button" class="btn sm" style="margin-top:10px" id="upCheck">${I("refresh")}Try again</button>`
@@ -20076,7 +20076,7 @@
             }
             UPDATE = { ...UPDATE, installed: true };
             drawUpdates();
-            toast("Update installed", `Restart Endurance Coach to use version ${UPDATE.latest}.`, "ok");
+            toast("Update installed", `Restart Massif to use version ${UPDATE.latest}.`, "ok");
           };
       }
       async function checkUpdates(loud) {
@@ -20143,7 +20143,7 @@
               <li>On the other PC: Profile &amp; settings &rarr; Device sync &rarr; <b>Join another device</b>.</li>
               <li>On your iPhone: Settings in the app &rarr; <b>Pair with PC</b>.</li>
               <li>Pick <b>${esc(h.me.name)}</b> from the list and enter the code. Keep this app open while they sync.</li>
-              <li>If Windows asks, allow Endurance Coach on <b>private networks</b>.</li></ol>
+              <li>If Windows asks, allow Massif on <b>private networks</b>.</li></ol>
             <details class="manual" style="margin-top:10px"><summary class="small muted">Addresses, if a device cannot find this one</summary>
               <div style="margin-top:6px">${
                 h.addresses.length
@@ -20256,7 +20256,7 @@
         // phone: pairing state and what this phone calls itself
         const me = (await call("devices")).me;
         $("#syncCard").innerHTML =
-          `<div class="card-h"><div><h3>${I("wifi")} Sync with your PCs</h3><div class="sub">Syncs over home Wi-Fi with the Endurance Coach desktop app, on as many PCs as you like. Your phone is the main copy: where it and a PC changed the same thing, the phone's version is kept.</div></div>
+          `<div class="card-h"><div><h3>${I("wifi")} Sync with your PCs</h3><div class="sub">Syncs over home Wi-Fi with the Massif desktop app, on as many PCs as you like. Your phone is the main copy: where it and a PC changed the same thing, the phone's version is kept.</div></div>
       <button type="button" class="btn sm" id="devRename">${I("edit")}${esc(me.name)}</button></div>
     <div class="card-b">${
       BOOT.peers.length
@@ -20363,7 +20363,7 @@
                 "App source changed",
                 res.settings.mode === "pc" && !res.settings.host
                   ? "Sync with your PC once so the app knows where to find it."
-                  : "Close and reopen Endurance Coach to use it.",
+                  : "Close and reopen Massif to use it.",
                 "info",
               );
             }),
@@ -21513,7 +21513,7 @@
       MPAGES.live = async (c) => {
         wireLiveOnce();
         if (!window.LiveWorkout) {
-          c.innerHTML = `<div class="page">${liveModeSeg()}<div class="empty">${I("bolt")}<b>Live tracking needs the app</b>Open Endurance Coach on your phone to record a run or ride with GPS splits and pace alerts.</div></div>`;
+          c.innerHTML = `<div class="page">${liveModeSeg()}<div class="empty">${I("bolt")}<b>Live tracking needs the app</b>Open Massif on your phone to record a run or ride with GPS splits and pace alerts.</div></div>`;
           return;
         }
         if (LIVE.state === "active") {

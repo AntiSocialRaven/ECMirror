@@ -1,4 +1,4 @@
-"""Endurance Coach - training log, load tracking, race predictions, plans and nutrition for any endurance sport.
+"""Massif - training log, load tracking, race predictions, plans and nutrition for any endurance sport.
 
 Run:        python endurance.py
 Self-test:  python endurance.py --selftest
@@ -31,7 +31,10 @@ import xml.etree.ElementTree as ET
 # FIXED - plumbing, formats and wire protocols. Changing these breaks things; rarely touched.
 # ============================================================================
 
-APP = "Endurance Coach"
+APP = "Massif"  # what people see
+# What devices recognise each other by, and what files are marked with. The app's first name, and it stays: a phone and a
+# PC on different versions have to go on finding each other. The same goes for DATA_DIR, SERVICE_TYPE and ASSET_NAME.
+APP_ID = "Endurance Coach"
 
 def _data_root():
     if os.environ.get("APPDATA"):
@@ -4196,10 +4199,10 @@ def ics_fold(line):
     return "\r\n ".join(out + [cur])
 
 
-def build_ics(events, name="Endurance Coach"):
+def build_ics(events, name=APP):
     """events: dicts with uid, summary, day (date) and either time (datetime) + dur_s or neither (all-day)."""
     stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Endurance Coach//Plan//EN", "CALSCALE:GREGORIAN"]
+    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", f"PRODID:-//{APP}//Plan//EN", "CALSCALE:GREGORIAN"]
     lines.append("X-WR-CALNAME:" + ics_text(name))
     for e in events:
         lines += ["BEGIN:VEVENT", f"UID:{e['uid']}@endurancecoach", f"DTSTAMP:{stamp}", f"LAST-MODIFIED:{stamp}"]
@@ -12460,7 +12463,7 @@ class Api:
         )
         rows = self._db.execute("SELECT name, cfg FROM session_templates")
         tpls = [dict(name=t["name"], cfg=json.loads(t["cfg"])) for t in rows]
-        return json.dumps(dict(app=APP, kind="plan", v=1, change=change, templates=tpls), indent=1)
+        return json.dumps(dict(app=APP_ID, kind="plan", v=1, change=change, templates=tpls), indent=1)
 
     def export_plan(self):
         path = self._save_dialog("training-plan.json", ("JSON (*.json)",))
@@ -12480,7 +12483,7 @@ class Api:
         except ValueError:
             ok = False
         if not ok:
-            return dict(ok=False, error="That isn't a plan file from Endurance Coach, or it has nothing in it")
+            return dict(ok=False, error="That isn't a plan file from Massif, or it has nothing in it")
         r = self.save_scenario("Shared plan " + dt.date.today().isoformat(), data["change"])
         have = {t["name"] for t in self._db.execute("SELECT name FROM session_templates")}
         added = 0
@@ -15112,7 +15115,7 @@ class Api:
             subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", folder])
 
     def export_all(self):
-        path = self._save_dialog(f"endurance-coach-{dt.date.today()}.json", ("JSON (*.json)",))
+        path = self._save_dialog(f"massif-{dt.date.today()}.json", ("JSON (*.json)",))
         if not path:
             return dict(cancelled=True)
         with self._lock:
@@ -15139,7 +15142,7 @@ class Api:
 
     def _restore(self, data):
         if not isinstance(data, dict) or "profile" not in data:
-            return dict(ok=False, error="Not an Endurance Coach export")
+            return dict(ok=False, error="Not a Massif export")
         if self._path != ":memory:":
             backup_db(self._path)  # snapshot before replacing anything
         db = self._db
@@ -15191,7 +15194,7 @@ def advertise_hub(port, name):
             _zc_name(name),
             addresses=addrs,
             port=port,
-            properties={"app": APP, "name": str(name or "")[:40]},
+            properties={"app": APP_ID, "name": str(name or "")[:40]},
         )
         zc.register_service(info, allow_name_change=True)  # two PCs can share a name; mDNS renames the second
         return (zc, info)
@@ -15305,7 +15308,7 @@ def probe_hub(host, code, timeout=0.8):
     req = urllib.request.Request(f"http://{host}/hello", headers={"X-Sync-Code": code})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
-            return "hit" if json.loads(r.read() or b"{}").get("app") == APP else "alive"
+            return "hit" if json.loads(r.read() or b"{}").get("app") == APP_ID else "alive"
     except urllib.error.HTTPError:
         return "alive"  # something answered - wrong code, or not us
     except (urllib.error.URLError, OSError, ValueError):
@@ -15374,7 +15377,7 @@ def asset_manifest():
         raw = asset_bytes(name)
         if raw is not None:
             out[name] = dict(size=len(raw), digest=hashlib.sha256(raw).hexdigest()[:16])
-    return dict(app=APP, version=VERSION, name=P["name"], device=P.get("device_name") or device_label(), files=out)
+    return dict(app=APP_ID, version=VERSION, name=P["name"], device=P.get("device_name") or device_label(), files=out)
 
 
 def start_hub(api, port=8977):
@@ -15455,7 +15458,7 @@ def start_hub(api, port=8977):
                 return self.wfile.write(body)
             if route == "/hello":
                 if self._authorised():
-                    self._send(200, dict(app=APP, name=P["name"], serves_assets=bool(P.get("serve_assets"))))
+                    self._send(200, dict(app=APP_ID, name=P["name"], serves_assets=bool(P.get("serve_assets"))))
             elif route == "/assets" or route.startswith("/assets/"):
                 if not self._authorised():
                     return
