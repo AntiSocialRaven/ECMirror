@@ -1097,8 +1097,8 @@ COPY = {
     "pr.source.profile": "Profile benchmark race",
     "pr.trend.none": "Not enough dated history here yet to project a trend",
     "pr.trend.flat": "Your times here aren't trending down, so there's no honest rate to project from",
-    "pr.trend.eta": "At your current rate of improvement, around {date}",
-    "pr.trend.arrived": "Your recent trend already clears it - log one more effort to confirm",
+    "pr.trend.eta": "{rank} around {date}, at the rate you are improving",
+    "pr.trend.arrived": "Your recent results point past {rank} already: one more go should show it",
 }
 
 # verdict -> (label, how much of the planned session survives, what it turns into)
@@ -3383,7 +3383,7 @@ def _thr_steps(p, sport, ref=None):
     return steps
 
 
-def _rank_trend(hits, goal_secs):
+def _rank_trend(hits, goal_secs, rank=""):
     """How this event's logged times are moving, in plain words, toward goal_secs - the next rank's time.
 
     Fit a line through dated efforts only (the undated profile benchmark can't anchor a rate), collapsing
@@ -3393,9 +3393,9 @@ def _rank_trend(hits, goal_secs):
     """
     if not goal_secs:
         return None
-    by_date = {}
+    by_date, since = {}, (dt.date.today() - ONE * 365).isoformat()
     for secs, date, *_ in hits:
-        if date:
+        if date and date >= since:  # who they were as a runner three years ago says nothing about next spring
             by_date[date] = min(secs, by_date.get(date, secs))
     pts = sorted(by_date.items())
     if len(pts) < 3:
@@ -3414,13 +3414,13 @@ def _rank_trend(hits, goal_secs):
     today_x = dt.date.today().toordinal() - x0
     pred_today = my + slope * (today_x - mx)
     if pred_today <= goal_secs:
-        return say("pr.trend.arrived")
+        return say("pr.trend.arrived", rank=rank)
     days = (goal_secs - pred_today) / slope
-    if days > 5 * 365:  # barely improving: a date that far out is noise, and centuries out it overflows date
+    if days > 365:  # barely improving: a date that far out is noise, and centuries out it overflows date
         return say("pr.trend.flat")
     eta = dt.date.today() + dt.timedelta(days=days)
     year = f", {eta.year}" if (eta - dt.date.today()).days > 300 else ""  # a far-out date needs its year too
-    return say("pr.trend.eta", date=f"{eta:%b} {eta.day}{year}")
+    return say("pr.trend.eta", rank=rank, date=f"{eta:%b} {eta.day}{year}")
 
 
 def only_average(hit):
@@ -3429,17 +3429,18 @@ def only_average(hit):
 
 
 def next_step(steps, score, now, power=False):
-    """The next division up and what it takes: `gap` in time or watts, `pct` as a share of the result it starts from."""
-    up = next((x for x in reversed(steps) if x["at"] > score), None)
-    if not up:
+    """The next division up and what it takes: `gap` in time or watts, `pct` as a share of the result it starts from.
+    The target is the one the ladder quotes, to the second, so no two places can disagree about it."""
+    order, cur = list(reversed(steps)), rank_of(tier_of(score))
+    at = next((i for i, x in enumerate(order) if rank_of(x) == cur), -1) + 1
+    if at >= len(order):
         return None
-    need = now * up["at"] / score if power else now * score / up["at"]
-    gap = need - now if power else now - need
-    if gap <= 0:
-        return None
-    return dict(tier=up["tier"], div=up["div"], colour=up["colour"], need=f"{need:.0f} W" if power else hms(need),
-                gap=f"{max(1, math.ceil(gap))} W" if power else hms(max(1, math.ceil(gap))), pct=gap / now,
-                pace="" if power else up["pace"])
+    up = order[at]
+    shown = up["pace"] if power else up["time"]
+    need = float(shown.split()[0]) if power else to_secs(shown)
+    gap = max(1, math.ceil(need - now if power else now - need))
+    return dict(tier=up["tier"], div=up["div"], colour=up["colour"], need=shown, gap=f"{gap} W" if power else hms(gap),
+                pct=gap / now, pace="" if power else up["pace"])
 
 
 def rank_of(e):
@@ -3541,7 +3542,8 @@ def _ranked(hits, ref, p, label, **extra):
         gain=hms(prev - secs) if prev and prev > secs else "",
         to_next=hms(secs - goal) if goal and goal < secs else "",
         next_time=hms(goal) if goal else "",
-        trend=_rank_trend(hits, goal),
+        # jogging the distance is not trying it: only hard efforts over it can say how fast someone is getting faster
+        trend=_rank_trend([h for h in hits if not only_average(h) and (len(h) < 6 or h[5])], goal, t["next"]),
         age_graded=af != 1.0,
         open=tier_of(round(ref / max(1.0, secs) * 100, 1)),
         **extra,
@@ -3574,6 +3576,15 @@ def _near_hint(sport, label, km, miss):
     return say(
         "pr.near", logged=leg_label(sport, d), date=_nice_date(dt.date.fromisoformat(date)), target=leg_label(sport, km)
     )
+
+
+def event_ref(p, sport, key):
+    """The world-class time an event is graded against: a distance's own, a multisport total, or a run off the bike."""
+    i = 1 if _female(p) else 0
+    if sport == "Brick":
+        return REF_OFF_BIKE[float(key[2:])][i]
+    whole = next((ref for k, _, _, ref in MULTI_EVENTS if k == key), None)
+    return whole[i] if whole else ref_for(p, (sport, key))
 
 
 def leg_rank(p, sport, km, secs):
@@ -3762,6 +3773,20 @@ def records(rows, races, p):
     )
 
 
+def rank_guess(p, r, e, ctl):
+    """(result, score) the athlete's other results say they could get at `e` today, or None where nothing honest does:
+    runs from other runs, twenty and sixty minute power from FTP."""
+    if e["sport"] == "Run" and e.get("km"):
+        if any(x.get("have") and not x["floor"] for x in r["events"] if x["sport"] == "Run"):
+            secs = run_estimate(p, e["km"], ctl)[0]
+            return secs, grade_time(p, ("Run", e["key"]), secs)
+    elif e["key"] in ("p1200", "p3600") and p.get("ftp") and p.get("weight_kg"):
+        watts = p["ftp"] / (0.95 if e["key"] == "p1200" else 1)
+        ref = next(x[2] for x in POWER_EVENTS if x[0] == int(e["key"][1:]))[1 if _female(p) else 0]
+        return watts, watts / p["weight_kg"] / age_factor(p.get("age", 30), _female(p)) / ref * 100
+    return None
+
+
 def rank_reach(r, p, ctl, n=3):
     """The few results worth going after. `close`: a real result a small step from its next division, nearest first and a
     new tier before a new division. `untested`: a distance only ever covered inside something longer, where the athlete's
@@ -3777,17 +3802,9 @@ def rank_reach(r, p, ctl, n=3):
                     base, kind="close", now=e["time"], tier=st["tier"], div=st["div"], colour=st["colour"],
                     need=st["need"], gap=st["gap"], pace=st["pace"], new=new)))
             continue
-        guess = None
         if not e.get("have"):
             continue  # a distance never covered at all is a project, not something within reach
-        if e["sport"] == "Run" and e.get("km") and any(x.get("have") and not x["floor"] for x in r["events"]
-                                                       if x["sport"] == "Run"):
-            guess = run_estimate(p, e["km"], ctl)[0]
-            score = grade_time(p, ("Run", e["key"]), guess)
-        elif e["key"] in ("p1200", "p3600") and p.get("ftp") and p.get("weight_kg"):
-            guess = p["ftp"] / (0.95 if e["key"] == "p1200" else 1)
-            ref = next(x[2] for x in POWER_EVENTS if x[0] == int(e["key"][1:]))[1 if _female(p) else 0]
-            score = guess / p["weight_kg"] / age_factor(p.get("age", 30), _female(p)) / ref * 100
+        guess, score = rank_guess(p, r, e, ctl) or (None, 0)
         if guess and score > e["score"] + 2.3:  # a division or so better than what is on record
             t = tier_of(score)
             untested.append((e["score"] - score, dict(
@@ -15074,20 +15091,44 @@ class Api:
 
     @_locked
     def pr_history(self, sport, key):
-        """Read-only: every dated effort at an event and the running best, for the step chart in its detail."""
-        rows, races = self._workouts(), self._races(forecast=False)
-        found, _ = _efforts(rows, races, P)
-        multi, _off = _multi_efforts(races)
-        hits = _kept(P, f"{sport}:{key}", found.get((sport, key)) or multi.get(key))
-        hits = sorted((h for h in hits if h[1]), key=lambda h: (h[1], h[0]))
+        """Read-only: every dated go at a result, a distance, a power or a threshold, best of each day, oldest first and
+        graded the way its rank is. `floor` marks the average of a longer session. `guess` is what the athlete's other
+        results say about it today, where there is anything honest to go by."""
+        rows, races, af = self._workouts(), self._races(forecast=False), age_factor(P.get("age", 30), _female(P))
+        watts, kg = key[0] == "p" or (sport, key) == ("Bike", "thr"), P.get("weight_kg") or 0
+        if key == "thr":
+            name = {"Bike": "ftp", "Run": "run_thr_pace", "Swim": "css"}[sport]
+            hits = [(v, day, "", 0) for v, day in P["thr_log"].get(name, []) if day]
+            ref = ref_for(P, (sport, "thr"))
+            show = (lambda v: f"{v:.0f} W") if watts else (lambda v: fd("pace" if sport == "Run" else "swim", v))
+        elif watts:
+            secs = int(key[1:])
+            ref = next(x[2] for x in POWER_EVENTS if x[0] == secs)[1 if _female(P) else 0]
+            hits = [(b[secs], w["date"], say("pr.source.pace", dist=w["sport"].lower()) if any(
+                        b[secs] == v for n, v in b.items() if n > secs) else say("pr.source.power"), w["id"])
+                    for w in rows if SPORT_FAMILY.get(w["sport"], w["sport"]) == "Bike"
+                    for b in (ride_bests(w),) if secs in b]
+            show = lambda v: f"{v:.0f} W"
+        else:
+            multi, off = _multi_efforts(races)
+            hits = (off.get(float(key[2:])) if sport == "Brick" else None) or multi.get(key) or _efforts(
+                rows, races, P)[0].get((sport, key)) or []
+            show, ref = hms, event_ref(P, sport, key)
+        grade = (lambda v: v / kg / af / ref * 100) if watts else (lambda v: ref / (v * af) * 100)
         by_day = {}
-        for secs, date, *_ in hits:
-            by_day[date] = min(secs, by_day.get(date, secs))
-        best, out = None, []
-        for date, secs in sorted(by_day.items()):
-            best = secs if best is None else min(best, secs)
-            out.append(dict(date=date, secs=round(secs, 1), best=round(best, 1), pr=secs <= best))
-        return dict(ok=True, points=out)
+        for h in _kept(P, f"{sport}:{key}", hits):
+            if h[1] and (not watts or kg):
+                old = by_day.get(h[1])
+                if not old or (h[0] > old[0] if watts else h[0] < old[0]):
+                    by_day[h[1]] = h
+        points = [dict(date=d, val=round(h[0], 1), time=show(h[0]), score=round(grade(h[0]), 1), source=h[2],
+                       floor=key != "thr" and only_average(h), wid=h[3] if len(h) > 3 else 0)
+                  for d, h in sorted(by_day.items())]
+        r = records(rows, races, P)
+        e = next((x for x in r["events"] + r["power"] if (x["sport"], x["key"]) == (sport, key)), None)
+        got = rank_guess(P, r, e, self._series()[-1][1]) if e else None
+        guess = dict(tier_of(got[1]), time=show(got[0])) if got else None
+        return dict(ok=True, points=points, guess=guess, today=dt.date.today().isoformat())
 
     @_locked
     def estimate(self, f):

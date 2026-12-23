@@ -2380,6 +2380,9 @@
         padding: 14px 18px;
         border-bottom: 1px solid var(--border);
       }
+      .modal-h h3 .badge {
+        margin-right: 9px;
+      }
       .modal-h h3 {
         margin: 0;
         font-size: var(--fs-lg);
@@ -5597,114 +5600,6 @@
         background: var(--panel);
         font-size: var(--fs-sm);
       }
-      /* the whole rank ladder. Its own class, not .steps - that one belongs to the setup wizard's stepper.
-   25 rungs as a flat list is a spreadsheet; grouped into their 9 tiers it reads as something you climb */
-      .rankladder {
-        display: grid;
-        gap: 5px;
-      }
-      .rankladder .band {
-        display: grid;
-        grid-template-columns: 104px minmax(0, 1fr);
-        gap: 10px;
-        align-items: center;
-        padding: 6px 10px;
-        border: 1px solid var(--rim-soft);
-        border-radius: var(--r-sm);
-        background: var(--panel2);
-      }
-      /* tiers already behind you step back so the climb ahead is what stands out */
-      .rankladder .band.done {
-        opacity: 0.5;
-      }
-      .rankladder .band.cur {
-        background: color-mix(in srgb, var(--c) 11%, transparent);
-        border-color: color-mix(in srgb, var(--c) 38%, transparent);
-        box-shadow: inset 3px 0 var(--c);
-      }
-      .rankladder .name {
-        display: flex;
-        align-items: center;
-        gap: 7px;
-        min-width: 0;
-        font-size: var(--fs-sm);
-        font-weight: 640;
-        color: var(--c);
-      }
-      .rankladder .name span {
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      .rankladder .you {
-        font-style: normal;
-        font-size: var(--fs-2xs);
-        font-weight: 800;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
-        color: var(--on-brand);
-        background: var(--c);
-        border-radius: var(--r-pill);
-        padding: 1px 6px;
-        flex: none;
-      }
-      .rankladder .rungs {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 5px;
-      }
-      .rankladder .band.solo .rungs {
-        grid-template-columns: minmax(0, 1fr);
-      }
-      .rankladder .rung {
-        display: grid;
-        grid-template-columns: auto minmax(0, 1fr);
-        gap: 0 6px;
-        align-items: baseline;
-        padding: 4px 8px;
-        border-radius: var(--r-md);
-        border: 1px solid transparent;
-        font-variant-numeric: tabular-nums;
-      }
-      .rankladder .rung em {
-        grid-row: span 2;
-        align-self: center;
-        font-style: normal;
-        font-size: var(--fs-2xs);
-        font-weight: 750;
-        letter-spacing: 0.05em;
-        color: var(--muted);
-      }
-      .rankladder .rung b {
-        font-size: var(--fs-md);
-        font-weight: 650;
-        letter-spacing: -0.01em;
-      }
-      .rankladder .rung i {
-        font-style: normal;
-        font-size: var(--fs-2xs);
-        color: var(--muted);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      /* where you stand, and the one rung that is actually in reach */
-      .rankladder .rung.here {
-        background: color-mix(in srgb, var(--c) 22%, transparent);
-        border-color: var(--c);
-      }
-      .rankladder .rung.here em {
-        color: var(--c);
-      }
-      .rankladder .rung.next {
-        border-style: dashed;
-        border-color: color-mix(in srgb, var(--c) 55%, transparent);
-      }
-      .rankladder-wrap {
-        position: relative;
-        max-height: 330px;
-        overflow-y: auto;
-        margin: 12px 0 6px;
-      }
       .rank-facts span {
         color: var(--muted);
       }
@@ -5712,6 +5607,349 @@
         font-weight: 620;
         text-align: right;
         font-variant-numeric: tabular-nums;
+      }
+      /* one result: where it stands, what the next rank takes, every go at it, what every rank takes */
+      .rs {
+        display: grid;
+        gap: 14px;
+        align-content: start;
+      }
+      .rs > * {
+        margin: 0;
+        min-width: 0;
+      }
+      .rs > #goesBox:empty {
+        display: none;
+      }
+      .rs-top {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+      }
+      .rs-crest {
+        flex: none;
+        display: grid;
+        justify-items: center;
+        gap: 2px;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--muted);
+        font: inherit;
+      }
+      button.rs-crest {
+        cursor: pointer;
+      }
+      button.rs-crest .tb {
+        transition: transform 0.25s cubic-bezier(0.2, 1.5, 0.4, 1);
+      }
+      button.rs-crest:hover .tb {
+        transform: scale(1.07) rotate(-3deg);
+      }
+      .rs-crest small {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: var(--fs-xs);
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      button.rs-crest:hover small {
+        color: var(--text);
+      }
+      .rs-crest small .i {
+        width: 13px;
+        height: 13px;
+      }
+      .rs-top .who {
+        flex: 1;
+        min-width: 0;
+      }
+      .rs-top .rk {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 2px 9px;
+        font-size: var(--fs-xl);
+        font-weight: 680;
+      }
+      .rs-top .rk span {
+        color: var(--muted);
+        font-size: var(--fs-sm);
+        font-weight: 500;
+      }
+      .rs-top .t {
+        font-family: var(--num);
+        font-size: 46px;
+        font-weight: 740;
+        line-height: 1.02;
+        letter-spacing: -0.02em;
+        font-variant-numeric: tabular-nums;
+      }
+      .rs-top .s {
+        margin-top: 2px;
+        color: var(--text2);
+        font-size: var(--fs-sm);
+      }
+      .rs .lnk {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        margin-top: 4px;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: var(--text2);
+        font: inherit;
+        font-size: var(--fs-sm);
+        font-weight: 600;
+        text-align: left;
+        cursor: pointer;
+      }
+      .rs .lnk:not(:disabled):hover {
+        color: var(--brand);
+      }
+      .rs .lnk:disabled {
+        cursor: default;
+        font-weight: 500;
+      }
+      .rs .lnk .i {
+        width: 14px;
+        height: 14px;
+      }
+      .rs-none {
+        color: var(--text2);
+      }
+      .rs-next {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 14px;
+        padding: 13px 15px;
+        border: 1px solid color-mix(in srgb, var(--c) 45%, var(--border));
+        border-radius: var(--r-md);
+        background: color-mix(in srgb, var(--c) 9%, var(--panel));
+      }
+      .rs-next > div {
+        display: grid;
+        gap: 2px;
+      }
+      .rs-next b {
+        font-weight: 700;
+      }
+      .rs-next div > b {
+        font-size: var(--fs-xl);
+        line-height: 1.2;
+      }
+      .rs-next span {
+        color: var(--text2);
+        font-size: var(--fs-sm);
+      }
+      .rs-next i {
+        position: relative;
+        height: 6px;
+        margin: 5px 0 4px;
+        border-radius: 3px;
+        background: color-mix(in srgb, var(--c) 22%, var(--well));
+        overflow: hidden;
+      }
+      .rs-next i::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        width: var(--p);
+        border-radius: 3px;
+        background: var(--c);
+      }
+      .rs .survey .cl-head {
+        left: 16px;
+        top: 12px;
+      }
+      .rs .survey .cl-head h2 {
+        font-size: var(--fs-2xl);
+      }
+      .rs .survey .cl-head p {
+        margin-top: 1px;
+        font-size: var(--fs-sm);
+      }
+      .rs .survey .cl-read {
+        align-items: center;
+        min-height: 46px;
+        padding: 7px 16px;
+      }
+      .rs .cl-read .key path {
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+      }
+      .rs .cl-read .key {
+        margin-right: 6px;
+        vertical-align: -1px;
+      }
+      .survey .lv line {
+        stroke: color-mix(in srgb, var(--c) 50%, var(--panel));
+        stroke-width: 1;
+      }
+      .survey .lv text {
+        fill: var(--text2);
+        font-variant-numeric: tabular-nums;
+      }
+      .survey .lv .d {
+        fill: var(--muted);
+        font-weight: 500;
+      }
+      .survey .lv.next line {
+        stroke: color-mix(in srgb, var(--c) 80%, var(--text));
+        stroke-width: 2;
+        stroke-dasharray: 5 4;
+      }
+      .survey .lv.next text {
+        fill: var(--text);
+        font-weight: 800;
+      }
+      .survey .go {
+        cursor: pointer;
+      }
+      .survey .go:focus {
+        outline: none;
+      }
+      .survey .go .hit {
+        fill: transparent;
+      }
+      .survey .go:is(.on, :focus-visible) .hit {
+        fill: color-mix(in srgb, var(--text) 12%, transparent);
+      }
+      .survey .go .dot {
+        fill: var(--s);
+        stroke: var(--panel);
+        stroke-width: 1.5;
+      }
+      .survey .go.floor .dot {
+        fill: var(--panel);
+        stroke: var(--s);
+        opacity: 0.7;
+      }
+      .survey .go.low {
+        opacity: 0.55;
+      }
+      .survey .go.best path {
+        fill: var(--panel);
+        stroke: var(--brand);
+        stroke-width: 3;
+        stroke-linejoin: round;
+      }
+      .survey svg:has(.go) .way {
+        stroke: var(--brand);
+      }
+      .survey .guess path {
+        fill: var(--panel);
+        stroke: var(--text);
+        stroke-width: 2;
+        stroke-linejoin: round;
+      }
+      .rs .survey {
+        margin: 0;
+      }
+      .rs-fold {
+        margin-block: -4px;
+      }
+      .rs-fold > summary {
+        padding-left: 0;
+      }
+      .rs-all {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 3px;
+        table-layout: fixed;
+        font-variant-numeric: tabular-nums;
+      }
+      .rs-all th {
+        width: 27%;
+        padding: 4px 4px 4px 0;
+        color: color-mix(in srgb, var(--c) 55%, var(--text));
+        font-size: var(--fs-sm);
+        font-weight: 680;
+        text-align: left;
+        white-space: nowrap;
+      }
+      .rs-all th .tb {
+        margin-right: 7px;
+        vertical-align: -6px;
+      }
+      .rs-all td {
+        padding: 5px 9px 6px;
+        border: 1px solid transparent;
+        border-radius: var(--r-sm);
+        background: color-mix(in srgb, var(--c) 9%, var(--panel));
+        vertical-align: top;
+      }
+      .rs-all b,
+      .rs-all i {
+        display: block;
+        font-size: var(--fs-md);
+        font-weight: 650;
+        white-space: nowrap;
+      }
+      .rs-all i {
+        color: var(--muted);
+        font-size: var(--fs-xs);
+        font-style: normal;
+        font-weight: 500;
+      }
+      .rs-all em {
+        display: inline-block;
+        min-width: 15px;
+        margin-right: 3px;
+        color: var(--muted);
+        font-size: var(--fs-xs);
+        font-style: normal;
+        font-weight: 600;
+      }
+      /* behind you, where you are, and the one to go for */
+      .rs-all td.done b {
+        color: var(--muted);
+        font-weight: 550;
+      }
+      .rs-all td.here {
+        background: color-mix(in srgb, var(--c) 34%, var(--panel));
+        border-color: var(--c);
+      }
+      .rs-all td.here i {
+        color: var(--text);
+        font-weight: 700;
+      }
+      .rs-all td.next {
+        border: 1.5px dashed color-mix(in srgb, var(--c) 80%, var(--text));
+      }
+      html.mobile .rs-top {
+        gap: 14px;
+      }
+      html.mobile .rs-top .t {
+        font-size: 40px;
+      }
+      html.mobile .rs-next {
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: 12px;
+      }
+      html.mobile .rs-next .btn {
+        grid-column: 1 / -1;
+        justify-content: center;
+      }
+      html.mobile .rs-foot {
+        flex-wrap: nowrap;
+      }
+      html.mobile .rs-foot .grow {
+        display: none;
+      }
+      html.mobile .rs-foot .btn {
+        flex: 1;
+        justify-content: center;
+      }
+      html.mobile .rs-all td {
+        padding: 5px 6px 6px;
+      }
+      html.mobile .rs-all th {
+        width: 29%;
       }
 
       /* phone-shaped compositions (MPAGES) - the desktop cards are not reflowed, these replace them */
@@ -14478,169 +14716,218 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
     }</div></button>`;
       }
 
-      function stepsTable(e) {
-        const at = e.have ? e.steps.findIndex((x) => x.tier === e.tier && x.div === e.div) : -1;
-        // the flat run of rungs comes back tier by tier, so a fold over it rebuilds the nine tiers
-        const bands = [];
-        e.steps.forEach((x, i) => {
-          const b = bands[bands.length - 1];
-          if (b && b.tier === x.tier) b.rungs.push({ ...x, i });
-          else bands.push({ tier: x.tier, colour: x.colour, rungs: [{ ...x, i }] });
-        });
-        const per = (/\/\w+$/.exec((e.steps[0] || {}).time || "") || [""])[0]; // said once below, not in all 25 cells
-        const rung = (r) => {
-          // with nothing logged there is no "next" rung to chase - Iron is the floor, not a target
-          const state = at < 0 ? "" : r.i === at ? "here" : r.i < at ? "done" : r.i === at + 1 ? "next" : "";
-          return `<div class="rung ${state}">${r.div ? `<em>${r.div}</em>` : "<em></em>"}
-      <b>${esc(per ? r.time.replace(per, "") : r.time)}</b>${r.pace ? `<i>${esc(r.pace)}</i>` : ""}</div>`;
-        };
-        return `<div class="rankladder-wrap"><div class="rankladder">${bands
-          .map((b) => {
-            const cur = b.rungs.some((r) => r.i === at);
-            const state = cur ? "cur" : at > -1 && b.rungs.every((r) => r.i < at) ? "done" : "";
-            return `<div class="band ${state}${b.rungs.length === 1 ? " solo" : ""}" style="--c:${b.colour}">
-      <div class="name">${tierBadge({ tier: b.tier, div: "", colour: b.colour }, 24)}<span>${esc(b.tier)}</span>${cur ? '<i class="you">you</i>' : ""}</div>
-      <div class="rungs">${b.rungs.map(rung).join("")}</div></div>`;
+      // ---- one result, whichever kind it is: a distance, a race, a power, a threshold, or one still to be done. Where it
+      // stands, what the next rank takes, every go at it drawn over the ranks, and what each of them costs.
+      const isWatts = (e) => isPow(e) || (e.key === "thr" && e.sport === "Bike");
+      // what a rung takes, in the unit the athlete's own result is shown in
+      const rungNeed = (e, x) => (isWatts(e) ? x.pace || x.time : x.time);
+      // how much quicker (or stronger) one pace is than another: "20 s/mi quicker", "1.3 km/h faster"
+      function paceGap(from, to) {
+        const unit = (/[/a-z].*$/i.exec(to || "") || [""])[0].trim();
+        if (!from || !to || !unit) return "";
+        if (/:/.test(to)) {
+          const s = Math.round(clockSecs(from.replace(/[^\d:].*$/, "")) - clockSecs(to.replace(/[^\d:].*$/, "")));
+          return s > 0 ? `${s < 60 ? `${s} s` : fmtClock(s)}${unit} quicker` : "";
+        }
+        const up = parseFloat(to) - parseFloat(from);
+        return up > 0 ? `${up.toFixed(/W\/kg/.test(unit) ? 2 : 1)} ${unit} ${/W/.test(unit) ? "more" : "faster"}` : "";
+      }
+      // every rank with what it takes, the summit at the top and each tier climbing left to right, like the mountain does
+      function everyRank(e) {
+        const tiers = [];
+        for (const x of e.steps) {
+          const t = tiers[tiers.length - 1];
+          t && t.tier === x.tier ? t.rungs.unshift(x) : tiers.push({ ...x, rungs: [x] });
+        }
+        const here = e.have ? e.steps.findIndex((x) => x.tier === e.tier && x.div === e.div) : -1,
+          score = e.have ? e.score : -1,
+          mine = e.time || (isWatts(e) && (/^\d+ W/.exec(e.detail) || [""])[0]) || e.value,
+          per = (/\/\w+$/.exec((e.steps[0] || {}).time || "") || [""])[0], // said once below, not in all 25 cells
+          cell = (x) => {
+            const i = e.steps.indexOf(x),
+              main = rungNeed(e, x),
+              sub = main === x.time ? x.pace : x.time,
+              state = !e.have ? "" : i === here ? "here" : x.at <= score || (here >= 0 && i > here) ? "done" : i === here - 1 || (here < 0 && i === e.steps.length - 1) ? "next" : "";
+            return `<td class="${state}"${x.div ? "" : ' colspan="3"'}><b>${x.div ? `<em>${x.div}</em>` : ""}${esc(per ? main.replace(per, "") : main)}</b>${state === "here" ? `<i>you: ${esc(per ? mine.replace(per, "") : mine)}</i>` : sub ? `<i>${esc(sub)}</i>` : ""}</td>`;
+          };
+        return `<table class="rs-all"><tbody>${tiers
+          .map((t) => `<tr style="--c:${t.colour}" class="${e.have && t.tier === e.tier ? "cur" : ""}"><th scope="row">${tierBadge({ tier: t.tier, div: "", colour: t.colour }, 22)}${esc(t.tier)}</th>${t.rungs.map(cell).join("")}</tr>`)
+          .join("")}</tbody></table>
+    <p class="small muted">What just reaches each rank, for your age and sex${per ? `, in minutes ${esc(per.replace("/", "per ").replace(/(\d)(\D)/, "$1 $2"))}` : ""}. Anything below Bronze III is Iron.</p>`;
+      }
+      // every go at it, drawn over the ranks: solid is a real effort, hollow only the average of something longer. The
+      // line is the best real one so far; the dashed level is the next rank.
+      function goesPicture(el, e, d) {
+        if (!el) return;
+        const W = el.clientWidth || 560,
+          small = W < 480,
+          H = small ? 268 : 288,
+          top = 74,
+          foot = H - 26,
+          right = small ? 74 : 92,
+          left = 78,
+          day = (iso) => Date.parse(iso + "T00:00Z") / 864e5,
+          t1 = day(d.today),
+          t0 = Math.min(day(d.points[0].date), t1 - 56),
+          X = (iso) => left + 8 + ((day(iso) - t0) / (t1 - t0)) * (W - left - right - 18),
+          real = d.points.filter((p) => !p.floor),
+          best = (real.length ? real : d.points).reduce((a, b) => (b.score > a.score ? b : a)),
+          up = [...e.steps].reverse(),
+          next = up[up.findIndex((x) => x.tier === e.tier && x.div === e.div) + 1],
+          after = next && up[up.indexOf(next) + 1],
+          peak = Math.max(e.score, next ? next.at : 0, d.guess ? d.guess.score : 0),
+          hi = Math.min(100, Math.max(peak + 1.2, after && after.at < peak + 4 ? after.at + 0.8 : 0)),
+          lo = Math.max(0, Math.min(e.score - 4, Math.max(e.score - 14, Math.min(...d.points.map((p) => p.score)) - 1.5))),
+          Y = (v) => foot - ((clamp(v, lo, hi) - lo) / (hi - lo)) * (foot - top);
+        // the times at the edge: the next rank first, then whatever fits around it
+        const taken = [],
+          tag = (y, gap = 15) => (taken.every((o) => Math.abs(o - y) >= gap) ? taken.push(y) : 0),
+          levels = up.filter((x) => x.at > lo && x.at < hi).sort((a, b) => (b === next) - (a === next) || Math.abs(a.at - e.score) - Math.abs(b.at - e.score));
+        const lines = levels
+          .map((x) => {
+            const y = Y(x.at),
+              ty = y < top + 14 ? y + 12 : y - 4;
+            return `<g class="lv${x === next ? " next" : ""}" style="--c:${x.colour}"><line x1="78" x2="${W}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}"/>${tag(ty) ? `<text x="${W - 10}" y="${ty.toFixed(1)}" text-anchor="end">${x.div ? `<tspan class="d">${x.div}</tspan> ` : ""}${esc(rungNeed(e, x))}</text>` : ""}</g>`;
           })
-          .join("")}</div></div>
-    <div class="small muted">The time that just reaches each rank, for your age and sex${per ? `, in minutes ${esc(per.replace("/", "per ").replace(/(\d)(\D)/, "$1 $2"))}` : ""}. Iron is anything slower than Bronze III.</div>`;
-      }
-      // the ladder opens where you already stand, not down at Iron
-      const scrollToHere = (root) => {
-        const wrap = $(".rankladder-wrap", root),
-          cur = wrap && $(".band.cur", wrap);
-        if (cur) wrap.scrollTop = Math.max(0, cur.offsetTop - wrap.clientHeight / 2 + cur.offsetHeight / 2);
-      };
-
-      function prTargets(e) {
-        const m = modal(
-          `<div class="modal-h"><h3>${badge(e.sport)}${esc(e.label)}</h3><button class="icon-btn" data-close aria-label="Close">${I("x")}</button></div>
-    <div class="modal-b">
-      <div class="small muted" style="margin-bottom:10px">${esc(e.hint)}</div>
-      ${stepsTable(e)}
-    </div>
-    <div class="modal-f"><span class="grow"></span><button class="btn" data-close>Close</button></div>`,
-          { width: 600 },
-        );
-        scrollToHere(m);
-      }
-
-      function thrDetail(t) {
-        const m = modal(
-          `<div class="modal-h"><h3>${badge(t.sport)}${esc(THR_NAME[t.sport] || t.sport)}</h3><button class="icon-btn" data-close aria-label="Close">${I("x")}</button></div>
-    <div class="modal-b">
-      <div class="rank-hero">${tierBadge(t, 64)}<div class="who">
-        <div class="tier">${esc(t.value)}</div><div class="cls">${esc(t.tier)}${t.div ? " " + t.div : ""}${t.coggan ? " · " + esc(t.coggan) : ""}</div></div></div>
-      ${ladder(t, "", 26)}
-      <div class="small muted" style="margin:10px 0">${esc(t.detail)}. What you can hold for an hour; each row is the value that just reaches that rank, for your age and sex.</div>
-      ${stepsTable(t)}
-    </div>
-    <div class="modal-f"><span class="grow"></span><button class="btn" data-close>Close</button></div>`,
-          { width: 600 },
-        );
-        scrollToHere(m);
-      }
-
-      function prDetail(key) {
-        if (key === "Run:mental") return mentalDetail(RANKS.mental);
-        const e = rankRows().find((x) => `${x.sport}:${x.key}` === key);
-        if (e.key === "thr") return thrDetail(e);
-        if (!e.have) return prTargets(e);
-        modal(
-          `<div class="modal-h"><h3>${badge(e.sport)}${esc(e.label)}</h3><button class="icon-btn" data-close aria-label="Close">${I("x")}</button></div>
-    <div class="modal-b">
-      <div class="rank-hero">${tierBadge(e, 64)}<div class="who">
-        <div class="tier">${esc(e.time)}</div><div class="cls">${e.pace ? esc(e.pace) + " · " : ""}${esc(e.tier)}${e.div ? " " + e.div : ""}${e.cls ? " · " + esc(e.cls) : ""}</div></div>${e.floor ? "" : `<button class="btn" id="prPlay">${I("medal")}See the medal</button>`}</div>
-      ${ladder(e, e.to_next ? `${e.to_next} to ` : "", 26)}
-      <div class="seg split mt" id="prTabs" role="tablist">
-        <button class="on" data-tab="facts">${I("info")}This effort</button>
-        <button data-tab="steps">${I("medal")}Every rank</button></div>
-      <div id="prFacts">
-        <div class="rank-facts">
-        ${[
-          [e.age_graded ? "Age-graded score" : "Score", `${e.score} / 100`],
-          ["Better than", `${e.better}% of people who train and race`],
-          [
-            "Set",
-            e.date
-              ? new Date(e.date + "T00:00").toLocaleDateString("en-US", {
-                  month: "long",
-                  day: "numeric",
-                  year: "numeric",
-                })
-              : "from your profile",
-          ],
-          ["Source", e.source],
-          ["Qualifying efforts", `${e.count}`],
-          ...(e.prev ? [["Previous best", `${e.prev} (${e.gain} ${isPow(e) ? "less" : "slower"})`]] : []),
-          ...(e.next_time ? [[`${e.next} needs`, `${e.next_time}${e.to_next ? ` · ${e.to_next} to find` : ""}`]] : []),
-          ...(e.trend ? [[`Reaching ${e.next}`, e.trend]] : []),
-          ...(e.age_graded
-            ? [["Open standard", `${e.open.tier}${e.open.div ? " " + e.open.div : ""} · ${e.open.score}/100 (no age adjustment)`]]
-            : []),
-        ]
-          .map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`)
-          .join("")}
-        </div>
-        <div class="small muted mt">${
-          isPow(e)
-            ? "Beating this means a higher average power over this long inside any ride, from a power meter or a GPS estimate."
-            : { Run: "run", Swim: "swim", Bike: "ride" }[e.sport]
-            ? `Beating this means a faster logged session, a race result, or a faster block inside a longer ${{ Run: "run", Swim: "swim", Bike: "ride" }[e.sport]} &mdash; all three count.`
-            : "Beating this means a faster finish in a logged race of this distance."
-        }</div>
-      </div>
-      <div id="prSteps" hidden>${stepsTable(e)}</div>
-      <div id="prHist" class="mt"></div>
-    </div>
-    <div class="modal-f">${e.skip_id ? `<button class="btn" id="prSkip" title="The session stays in your log; it just stops counting for this PR">${I("x")}Exclude from this PR</button>` : ""}<span class="grow"></span><button class="btn" data-close>Close</button>
-      ${e.wid ? `<button class="btn primary" id="prWk">${I("bolt")}Open that workout</button>` : `<button class="btn primary" onclick="closeModal();go('log')">Open training log</button>`}</div>`,
-          { width: 600 },
-        );
-        if ($("#prWk")) $("#prWk").onclick = () => (closeModal(), openWorkoutId(e.wid));
-        // the climb that reached this rank, played again
-        if ($("#prPlay"))
-          $("#prPlay").onclick = async () => {
-            const r = await call("last_climb", key);
-            if (r.ok) rankUp(r.climb, null, [], $(".rank-hero .tb"));
+          .join("");
+        let line = "",
+          top1 = -1;
+        for (const p of real) {
+          if (p.score <= top1) continue;
+          line += line ? `H${X(p.date).toFixed(1)}V${Y(p.score).toFixed(1)}` : `M${X(p.date).toFixed(1)},${Y(p.score).toFixed(1)}`;
+          top1 = p.score;
+        }
+        if (line) line += `H${X(d.today).toFixed(1)}`;
+        const gy = d.guess && Y(d.guess.score),
+          gx = X(d.today),
+          months = [];
+        for (let t = new Date(t0 * 864e5), free = 0; day(t.toISOString().slice(0, 10)) <= t1; t.setUTCDate(t.getUTCDate() + 1)) {
+          const x = X(t.toISOString().slice(0, 10));
+          if (t.getUTCDate() !== 1 || x < free || x > W - right - 6) continue;
+          months.push(`<text class="ax" x="${x.toFixed(1)}" y="${foot + 17}">${t.toLocaleDateString("en-US", { month: "short", ...(t.getUTCMonth() === 0 && t.getUTCDate() === 1 ? { year: "2-digit" } : {}), timeZone: "UTC" })}</text>`);
+          free = x + 42;
+        }
+        el.innerHTML = `<svg width="${W}" height="${H}" style="--s:${col(e.sport)}" role="group" aria-label="${d.points.length} results since ${esc(shortDate(d.points[0].date))}, best ${esc(best.time)}">${rankBands(RANKS.tiers, lo, hi, Y, W, true)}${lines}
+      ${line ? `<path class="held" d="${line}V${foot}H${X(real[0].date).toFixed(1)}Z"/><path class="way" d="${line}"/>` : ""}
+      ${d.guess ? `<g class="guess"><path d="M${gx},${(gy - 7).toFixed(1)}l7,7l-7,7l-7,-7z"/></g>` : ""}
+      ${d.points
+        .map((p, i) => {
+          if (p.floor && p.score < lo) return ""; // an average far below the picture is no news
+          const x = X(p.date).toFixed(1),
+            y = Y(p.score).toFixed(1);
+          return `<g class="go${p.floor ? " floor" : ""}${p === best ? " best" : ""}${p.score < lo ? " low" : ""}" data-i="${i}" role="button" tabindex="0" aria-label="${esc(shortDate(p.date))}, ${esc(p.time)}${p.floor ? ", an average" : ""}"><circle class="hit" cx="${x}" cy="${y}" r="15"/>${p === best ? `<path d="M${x},${+y - 11}l10,17h-20z"/>` : `<circle class="dot" cx="${x}" cy="${y}" r="${p.floor ? 3 : 5}"/>`}</g>`;
+        })
+        .join("")}
+      <line class="ground" x1="0" x2="${W}" y1="${foot}" y2="${foot}"/>${months.join("")}</svg>`;
+        const read = el.nextElementSibling,
+          averages = d.points.length - real.length,
+          tierAt = (s) => up.filter((x) => x.at <= s).pop() || { tier: "Iron", div: "" },
+          say = (p) => {
+            const t = tierAt(p.score);
+            read.innerHTML = `<span><b>${esc(p.time)}</b> ${p.floor ? "at least " : ""}${esc(t.tier)}${t.div ? " " + t.div : ""}, ${esc(shortDate(p.date))}. ${p.floor ? `Only the average of a longer ${e.sport === "Bike" ? "ride" : e.sport === "Swim" ? "swim" : "run"}` : p.wid || !p.source ? "" : esc(p.source)}</span>${p.wid ? `<button class="btn sm" data-open="${p.wid}">Open</button>` : "<span></span>"}`;
+            $$("[data-open]", read).forEach((b) => (b.onclick = () => (closeModal(), openWorkoutId(+b.dataset.open))));
           };
-        if ($("#prSkip"))
-          $("#prSkip").onclick = async () => {
-            await call("exclude_pr", key, e.skip_id);
-            closeModal();
-            toast("Excluded from this PR", "The session stays in your log. Restore it from the bottom of Ranks.");
-            render();
-          };
-        call("pr_history", e.sport, e.key).then((hd) => {
-          const pts = hd.points;
-          if (!pts || pts.length < 2 || !$("#prHist")) return;
-          const t = (s) => fmtClock(Math.round(s));
-          $("#prHist").innerHTML = `<div class="small muted" style="margin-bottom:6px;font-weight:600;text-transform:uppercase;letter-spacing:.06em">Your best over time</div><div class="small muted" style="margin-bottom:6px">The faint line is each effort; the solid line is your best so far.</div><div id="prHistC"></div>`;
-          lineChart($("#prHistC"), {
-            labels: pts.map((p) => p.date),
-            xs: pts.map((p) => Date.parse(p.date + "T00:00Z") / 864e5),
-            series: [
-              { name: "Each effort", color: "var(--muted)", data: pts.map((p) => p.secs), thin: true },
-              { name: "Best so far", color: col(e.sport), data: pts.map((p) => p.best), area: true },
-            ],
-            height: 150,
-            yfmt: (v) => t(v),
-            tipfmt: (v) => t(v),
-          });
+        read.innerHTML = `<span>${d.guess ? `<svg class="key" width="13" height="13" viewBox="-7 -7 14 14" aria-hidden="true"><path d="M0,-6l6,6l-6,6l-6,-6z"/></svg><b>${esc(d.guess.time)}</b> is about what you could do today, going by your ${isWatts(e) ? "FTP" : "recent runs"}` : averages ? "Hollow dots are averages of longer sessions" : "Point at a result to read it"}</span><span></span>`;
+        $$(".go", el).forEach((g) => {
+          const p = d.points[+g.dataset.i],
+            pick = () => {
+              $$(".go.on", el).forEach((x) => x.classList.remove("on"));
+              g.classList.add("on");
+              say(p);
+            };
+          g.onpointerenter = g.onfocus = g.onclick = pick;
         });
-        // one view at a time: on a phone the two stacked meant the ladder pushed everything around
-        const tabs = $$("#prTabs [data-tab]");
-        tabs.forEach(
-          (b) =>
-            (b.onclick = () => {
-              const steps = b.dataset.tab === "steps";
-              tabs.forEach((x) => x.classList.toggle("on", x === b));
-              $("#prFacts").hidden = steps;
-              $("#prSteps").hidden = !steps;
-              if (steps) scrollToHere($("#prSteps"));
-            }),
-        );
       }
+      function resultSheet(e) {
+        const thr = e.key === "thr",
+          watts = thr && isWatts(e) ? (/^\d+ W/.exec(e.detail) || [""])[0] : "", // FTP is ranked by weight but set in watts
+          mine = e.time || watts || e.value,
+          short = (t) => t.replace(/^0:0?(\d+)$/, "$1 s"),
+          name = thr ? THR_NAME[e.sport] || e.sport : e.label,
+          rank = (t) => esc(t.tier) + (t.div ? " " + t.div : ""),
+          up = [...e.steps].reverse(),
+          mineAt = e.have ? up.findIndex((x) => x.tier === e.tier && x.div === e.div) : -2, // -1 is somewhere in Iron
+          next = e.have ? up[mineAt + 1] : null,
+          from = up[mineAt] || { at: 0 },
+          need = next && (e.step ? e.step.need : rungNeed(e, next)),
+          gap = next && (e.step ? e.step.gap : isWatts(e) ? `${Math.max(1, Math.ceil(parseFloat(need) - parseFloat(watts)))} W` : `${Math.max(1, Math.ceil(clockSecs(mine.replace(/[^\d:].*$/, "")) - clockSecs(need.replace(/[^\d:].*$/, ""))))} s${(/\/.*$/.exec(need) || [""])[0]}`),
+          at = next && next.pace && !isWatts(e) ? next.pace : isPow(e) && next ? next.time : "",
+          faster = at && paceGap(e.pace, at),
+          when = e.date ? new Date(e.date + "T00:00").toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }) : "";
+        const m = modal(
+          `<div class="modal-h"><h3>${badge(e.sport)}${esc(name)}</h3><button class="icon-btn" data-close aria-label="Close">${I("x")}</button></div>
+    <div class="modal-b rs">
+      ${
+        e.have
+          ? `<div class="rs-top" style="--c:${e.colour}">${
+              e.floor || thr
+                ? `<span class="rs-crest">${tierBadge(e, 92)}</span>`
+                : `<button class="rs-crest" id="prPlay" aria-label="See the medal and the climb to it">${tierBadge(e, 92)}<small>${I("medal")}See the medal</small></button>`
+            }
+        <div class="who"><div class="rk">${e.floor ? "At least " : ""}${rank(e)}${thr && e.coggan ? `<span>${esc(e.coggan)}</span>` : ""}</div><div class="t">${esc(mine)}</div>
+          <div class="s">${esc(watts ? e.detail.replace(watts, e.value) : thr ? e.detail : e.pace || "")}</div>
+          ${e.floor ? `<div class="s">Nobody went for this: it is the average of a longer session. A real go should beat it.${e.went ? ` Your best real one is ${esc(e.went.time)}, ${rank(e.went)}.` : ""}</div>` : ""}
+          ${when || e.wid ? `<button class="lnk" id="prWk" ${e.wid ? "" : "disabled"}>${esc([when, e.wid || e.source === "Logged session" ? "" : e.source].filter(Boolean).join(", "))}${e.wid ? I("right") : ""}</button>` : e.source ? `<div class="s">${esc(e.source)}</div>` : ""}</div></div>`
+          : `<p class="rs-none">${esc(e.hint)}</p>`
+      }
+      ${
+        next
+          ? `<section class="rs-next" style="--c:${next.colour};--p:${(clamp((e.score - from.at) / (next.at - from.at || 1), 0.02, 1) * 100).toFixed(1)}%">${tierBadge(next, 44)}
+        <div><b>${esc(short(gap))} to ${rank(next)}</b><span>${esc(need)} gets it${at ? `, at ${esc(at)}` : ""}${faster ? `: ${esc(faster)} than you held` : ""}</span><i></i><span id="prGuess" hidden></span>${e.trend && e.trend.includes(e.next) ? `<span>${esc(e.trend)}</span>` : ""}</div>
+        ${thr ? `<button class="btn" id="prTest">${I("pulse")}Test it</button>` : e.course || e.sport === "Brick" ? "" : `<button class="btn primary" id="prTry">${I("cal")}Plan an attempt</button>`}</section>`
+          : e.have
+            ? `<p class="rs-none">There is no rank above this one.</p>`
+            : ""
+      }
+      <div id="goesBox"></div>
+      <details class="rfold rs-fold" ${!e.have || store.get("allRanks", false) ? "open" : ""}><summary>${I("right", "i chev")}What every rank takes</summary>${everyRank(e)}</details>
+      ${e.have ? `<p class="small muted">${e.better ? `Better than ${e.better}% of people who train and race. ` : ""}Scored ${e.score} of 100${e.age_graded ? `, adjusted for your age. Without that it is ${e.open.score}, ${rank(e.open)}` : ""}.</p>` : ""}
+    </div>
+    ${e.skip_id ? `<div class="modal-f rs-foot"><button class="btn" id="prSkip" title="The session stays in your log; it just stops counting here">${I("x")}Leave it out</button><span class="grow"></span>${e.wid ? `<button class="btn" id="prOpen">${I("bolt")}Open the workout</button>` : ""}</div>` : ""}`,
+          { width: 640 },
+        );
+        const key = `${e.sport}:${e.key}`,
+          on = (id, fn) => $(id, m) && ($(id, m).onclick = fn),
+          open = () => (closeModal(), openWorkoutId(e.wid));
+        on("#prWk", open);
+        on("#prOpen", open);
+        on("#prTest", () => (closeModal(), go("zones")));
+        on("#prTry", () => planTry({ sport: e.sport, key: e.key, label: e.label, need, tier: next.tier, div: next.div }));
+        // the climb that reached this rank, played again
+        on("#prPlay", async () => {
+          const r = await call("last_climb", key);
+          if (r.ok) rankUp(r.climb, null, [], $(".rs-crest .tb"));
+        });
+        on("#prSkip", async () => {
+          await call("exclude_pr", key, e.skip_id);
+          closeModal();
+          toast("Left out", "The session stays in your log. Bring it back from the bottom of Ranks.");
+          render();
+        });
+        const fold = $(".rs-fold", m);
+        if (e.have) fold.ontoggle = () => store.set("allRanks", fold.open);
+        call("pr_history", e.sport, e.key).then((d) => {
+          const box = $("#goesBox", m);
+          if (!box || !box.isConnected) return;
+          const g = d.guess,
+            hint = $("#prGuess", m);
+          // the picture shows the estimate; up here it is only news when it is already good enough
+          if (g && hint && g.score >= next.at) {
+            hint.hidden = false;
+            hint.innerHTML = `Going by your ${isWatts(e) ? "FTP" : "recent runs"} you could do <b>${esc(g.time)}</b> today, so it is within reach now`;
+          }
+          if (g && !e.have) box.insertAdjacentHTML("beforebegin", `<section class="rs-next" style="--c:${g.colour};--p:0%">${tierBadge(g, 44)}<div><b>Probably ${rank(g)}</b><span>About ${esc(g.time)} today, going by your ${isWatts(e) ? "FTP" : "recent runs"}</span></div><button class="btn primary" id="prTry">${I("cal")}Plan an attempt</button></section>`), on("#prTry", () => planTry({ sport: e.sport, key: e.key, label: e.label, need: g.time, tier: g.tier, div: g.div }));
+          if (!e.have || !d.points.length || (d.points.length < 2 && !g)) return;
+          const real = d.points.filter((p) => !p.floor).length,
+            loose = d.points.length - real;
+          box.innerHTML = pic("goes", `<h2>Every go at it</h2><p>${real ? `${real} real effort${real === 1 ? "" : "s"}` : "No real effort yet"}${loose ? `, ${loose} average${loose === 1 ? "" : "s"} of longer sessions` : ""}</p>`);
+          const draw = () => goesPicture($("#goes"), e, d);
+          draw();
+          CHARTS.push(draw);
+        });
+        return m;
+      }
+      const prDetail = (key) => (key === "Run:mental" ? mentalDetail(RANKS.mental) : resultSheet(rankRows().find((x) => `${x.sport}:${x.key}` === key)));
 
       async function openEstimator() {
         const d = await call("race_form", null),
