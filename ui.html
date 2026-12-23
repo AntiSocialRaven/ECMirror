@@ -6003,6 +6003,28 @@
       .rs-fold > summary {
         padding-left: 0;
       }
+      .rs-out > b {
+        font-size: var(--fs-sm);
+      }
+      .left-out {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 9px 0;
+        border-bottom: 1px solid var(--border);
+      }
+      .left-out:last-child {
+        border-bottom: 0;
+      }
+      .left-out span {
+        flex: 1;
+        min-width: 0;
+      }
+      .left-out small {
+        display: block;
+        color: var(--muted);
+        font-size: var(--fs-sm);
+      }
       .rs-all {
         width: 100%;
         border-collapse: separate;
@@ -14840,15 +14862,41 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
       };
 
       let RANKS = null;
-      // results the athlete kept out of a PR, with the one way to bring them all back
-      const exclNote = (d) =>
-        d.excluded
-          ? `<div style="margin-top:10px"><button class="btn sm" onclick="restorePrs()">${I("undo")}${d.excluded} result${d.excluded === 1 ? "" : "s"} excluded from PRs &middot; restore</button></div>`
-          : "";
-      async function restorePrs() {
-        const x = await call("restore_prs");
-        toast("Results restored", `${x.n} excluded result${x.n === 1 ? "" : "s"} count toward your PRs again.`);
-        render();
+      // results the athlete left out of their bests: how many, what they were, and each its own way back
+      const exclNote = (d) => (d.excluded ? `<div style="margin-top:10px"><button class="btn sm" onclick="leftOutSheet()">${I("undo")}${d.excluded} result${d.excluded === 1 ? "" : "s"} left out</button></div>` : "");
+      const leftOutRow = (x) =>
+        `<div class="left-out"><span><b>${esc(x.time)}</b> ${esc(x.label)}<small>${esc([x.date ? shortDate(x.date) : "", x.source].filter(Boolean).join(", "))}</small></span><button type="button" class="btn sm" data-back="${esc(x.id)}">${I("undo")}Bring back</button></div>`;
+      const wireLeftOut = (root, then) =>
+        $$("[data-back]", root).forEach(
+          (b) =>
+            (b.onclick = async () => {
+              b.disabled = true;
+              await bringBack(b.dataset.back);
+              then?.();
+            }),
+        );
+      async function bringBack(id) {
+        await call("restore_pr", id);
+        await render();
+        toast("It counts again");
+      }
+      function leftOutSheet() {
+        const list = (RANKS && RANKS.left) || [];
+        if (!list.length) return closeModal();
+        const m = modal(
+          `<div class="modal-h"><div><h3>Left out of your bests</h3><div class="sub">These sessions are still in your log. They just don't count here.</div></div><button class="icon-btn" data-close aria-label="Close">${I("x")}</button></div>
+    <div class="modal-b">${list.map(leftOutRow).join("")}</div>
+    ${list.length > 1 ? `<div class="modal-f"><span class="grow"></span><button class="btn" id="loAll">Bring all back</button></div>` : ""}`,
+          { width: 520 },
+        );
+        wireLeftOut(m, leftOutSheet);
+        if ($("#loAll", m))
+          $("#loAll", m).onclick = async () => {
+            const x = await call("restore_prs");
+            closeModal();
+            await render();
+            toast(`${x.n} results count again`);
+          };
       }
       // one discipline: its ridge, and every result behind it for whoever wants the list
       const rankSection = (id, title, rank, list, body, sport) =>
@@ -15262,7 +15310,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
           tierAt = (s) => up.filter((x) => x.at <= s).pop() || { tier: "Iron", div: "" },
           say = (p) => {
             const t = tierAt(p.score);
-            read.innerHTML = `<span><b>${esc(p.time)}</b> ${p.floor ? "at least " : ""}${esc(t.tier)}${t.div ? " " + t.div : ""}, ${esc(shortDate(p.date))}. ${p.floor ? `Only the average of a longer ${e.sport === "Bike" ? "ride" : e.sport === "Swim" ? "swim" : "run"}` : p.wid || !p.source ? "" : esc(p.source)}</span>${p.wid ? `<button class="btn sm" data-open="${p.wid}">Open</button>` : "<span></span>"}`;
+            read.innerHTML = `<span><b>${esc(p.time)}</b> ${p.floor ? "at least " : ""}${esc(t.tier)}${t.div ? " " + t.div : ""}, ${esc(shortDate(p.date))}. ${p.floor ? (/^Fastest/.test(p.source) ? esc(p.source) : `Only the average of a longer ${e.sport === "Bike" ? "ride" : e.sport === "Swim" ? "swim" : "run"}`) : !p.source || p.source === "Logged session" || p.source === "Power meter" ? "" : esc(p.source)}</span>${p.wid ? `<button class="btn sm" data-open="${p.wid}">Open</button>` : "<span></span>"}`;
             $$("[data-open]", read).forEach((b) => (b.onclick = () => (closeModal(), openWorkoutId(+b.dataset.open))));
           };
         read.innerHTML = `<span>${d.guess ? `<svg class="key" width="13" height="13" viewBox="-7 -7 14 14" aria-hidden="true"><path d="M0,-6l6,6l-6,6l-6,-6z"/></svg><b>${esc(d.guess.time)}</b> is about what you could do today, going by your ${isWatts(e) ? "FTP" : "recent runs"}` : averages ? "Hollow dots are averages of longer sessions" : "Point at a result to read it"}</span><span></span>`;
@@ -15282,6 +15330,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
           mine = e.time || watts || e.value,
           short = (t) => t.replace(/^0:0?(\d+)$/, "$1 s"),
           name = thr ? THR_NAME[e.sport] || e.sport : e.label,
+          out = (RANKS.left || []).filter((x) => x.key === `${e.sport}:${e.key}`),
           rank = (t) => esc(t.tier) + (t.div ? " " + t.div : ""),
           up = [...e.steps].reverse(),
           mineAt = e.have ? up.findIndex((x) => x.tier === e.tier && x.div === e.div) : -2, // -1 is somewhere in Iron
@@ -15304,7 +15353,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
             }
         <div class="who"><div class="rk">${e.floor ? "At least " : ""}${rank(e)}${thr && e.coggan ? `<span>${esc(e.coggan)}</span>` : ""}</div><div class="t">${esc(mine)}</div>
           <div class="s">${esc(watts ? e.detail.replace(watts, e.value) : thr ? e.detail : e.pace || "")}</div>
-          ${e.floor ? `<div class="s">Nobody went for this: it is the average of a longer session. A real go should beat it.${e.went ? ` Your best real one is ${esc(e.went.time)}, ${rank(e.went)}.` : ""}</div>` : ""}
+          ${e.floor ? `<div class="s">Nobody went for this: ${isPow(e) ? "the average of a longer ride" : esc(e.source[0].toLowerCase() + e.source.slice(1))}. A real go should beat it.${e.went ? ` Your best real one is ${esc(e.went.time)}, ${rank(e.went)}.` : ""}</div>` : ""}
           ${when || e.wid ? `<button class="lnk" id="prWk" ${e.wid ? "" : "disabled"}>${esc([when, e.wid || e.source === "Logged session" ? "" : e.source].filter(Boolean).join(", "))}${e.wid ? I("right") : ""}</button>` : e.source ? `<div class="s">${esc(e.source)}</div>` : ""}</div></div>`
           : `<p class="rs-none">${esc(e.hint)}</p>`
       }
@@ -15320,6 +15369,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
       <div id="goesBox"></div>
       <details class="rfold rs-fold" ${!e.have || store.get("allRanks", false) ? "open" : ""}><summary>${I("right", "i chev")}What every rank takes</summary>${everyRank(e)}</details>
       ${e.have ? `<p class="small muted">${e.better ? `Better than ${e.better}% of people who train and race. ` : ""}Scored ${e.score} of 100${e.age_graded ? `, adjusted for your age. Without that it is ${e.open.score}, ${rank(e.open)}` : ""}.</p>` : ""}
+      ${out.length ? `<div class="rs-out"><b>Left out by you</b>${out.map(leftOutRow).join("")}</div>` : ""}
     </div>
     ${e.skip_id ? `<div class="modal-f rs-foot"><button class="btn" id="prSkip" title="The session stays in your log; it just stops counting here">${I("x")}Leave it out</button><span class="grow"></span>${e.wid ? `<button class="btn" id="prOpen">${I("bolt")}Open the workout</button>` : ""}</div>` : ""}`,
           { width: 640 },
@@ -15333,11 +15383,12 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         on("#prTry", () => planTry({ sport: e.sport, key: e.key, label: e.label, need, tier: next.tier, div: next.div }));
         on("#prPlay", () => medalRoom(key, $(".rs-crest .tb", m)));
         on("#prSkip", async () => {
-          await call("exclude_pr", key, e.skip_id);
+          const r = await call("exclude_pr", key, e.skip_id);
           closeModal();
-          toast("Left out", "The session stays in your log. Bring it back from the bottom of Ranks.");
+          toast(`${e.time} left out`, "The session stays in your log.", "ok", { label: "Undo", run: () => bringBack(r.id) });
           render();
         });
+        wireLeftOut(m, () => resultSheet(rankRows().find((x) => `${x.sport}:${x.key}` === key)));
         const fold = $(".rs-fold", m);
         if (e.have) fold.ontoggle = () => store.set("allRanks", fold.open);
         call("pr_history", e.sport, e.key).then((d) => {

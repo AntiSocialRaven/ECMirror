@@ -1093,6 +1093,8 @@ COPY = {
     "pr.source.logged": "Logged session",
     "pr.source.adjusted": "Logged as {logged}, adjusted",
     "pr.source.block": "Best block of a longer session",
+    "pr.source.within": "Inside {name}",
+    "pr.source.passing": "Fastest stretch of an easy run",
     "pr.source.power": "Power meter",
     "pr.source.est_power": "Estimated from GPS",
     "pr.unclaimed.power": "Ride with a power meter, or outdoors with GPS, to set a {label} best",
@@ -2590,6 +2592,47 @@ def track_peaks(raw):
     return pw, pd
 
 
+RUN_KM = [km for sp, _, _, km in RECORD_EVENTS if sp == "Run"]
+
+
+def _fastest(ts, ds, span):
+    """The least time any `span` metres took, to the split second between two fixes, or None."""
+    best, j = None, 0
+    for i in range(len(ds)):
+        while j < len(ds) and ds[j] - ds[i] < span:
+            j += 1
+        if j == len(ds):
+            break
+        step = ds[j] - ds[j - 1]
+        t = ts[j] - (ts[j] - ts[j - 1]) * ((ds[j] - ds[i] - span) / step if step > 0 else 0) - ts[i]
+        best = t if best is None or t < best else best
+    return best
+
+
+@functools.lru_cache(maxsize=4096)
+def run_stretches(raw, km, race_km=0.0, race_s=0.0):
+    """{event km: secs}: the fastest stretch of a run's GPS track at every ranked distance shorter than the run. The
+    track is stretched to the distance on record. Was the run a race, the official result decides instead: the most
+    ground covered in that time was the course, whatever the watch made of it. Otherwise the fastest two miles of a 5K
+    can come out slower than its average. A track that doesn't fit its run, or jumps, says nothing."""
+    pts = [(p["t_s"], p["dist_m"]) for p in json.loads(raw or "[]")
+           if p.get("t_s") is not None and p.get("dist_m") is not None]
+    ts, ds = [t for t, _ in pts], [d for _, d in pts]
+    far = (ds[-1] - ds[0]) / 1000 if len(pts) > 20 else 0
+    if not far or not 0.94 <= km / far <= 1.06:
+        return {}
+    if any(b[1] - a[1] > 40 and b[1] - a[1] > 10 * (b[0] - a[0]) for a, b in zip(pts, pts[1:])):
+        return {}
+    fix = km / far
+    if race_s:
+        window = best_span(ts, ds, race_s)
+        # a watch stopped on the line can be a second short of the official time: then all of it was the race
+        ground = window[0] * race_s if window else (ds[-1] - ds[0]) * (ts[-1] - ts[0] > 0.95 * race_s)
+        fits = ground and race_km * 1000 / ground
+        fix = fits if 0.94 <= fits <= 1.08 else fix
+    return {e: t for e in RUN_KM if e < (race_km or km) * 0.97 for t in (_fastest(ts, ds, e * 1000 / fix),) if t}
+
+
 @functools.lru_cache(maxsize=1024)
 def track_top_hr(raw):
     """The third highest heart rate on a stored track (one stray beat is a sensor, not a heart), or None."""
@@ -3202,6 +3245,17 @@ def _efforts(rows, races, p):
     add = lambda k, secs, date, src, wid=0, real=True, whole=True: found.setdefault(k, []).append(
         (secs, date, src, wid, real, whole))
     rk, rs = p.get("recent_race_km") or 0, p.get("recent_race_s") or 0
+    raced, inside = {}, {}  # workout id -> the race it was, and the fastest stretches of its track
+    for r in races:
+        if r["result_s"] and len(r["legs"]) == 1 and r["legs"][0]["sport"] == "Run":
+            far = r["legs"][0]["km"]
+            near_ = [(abs((w["dist_km"] or 0) - far), w["id"]) for w in rows
+                     if w["sport"] == "Run" and w["date"] == r["date"] and "id" in w.keys()]
+            if near_ and min(near_)[0] <= far * 0.06:
+                raced[min(near_)[1]] = (far, float(r["result_s"]), r["name"])
+    for w in rows:
+        if w["sport"] == "Run" and w["dist_km"] and "track" in w.keys() and w["track"]:
+            inside[w["id"]] = run_stretches(w["track"], round(w["dist_km"], 3), *raced.get(w["id"], (0.0, 0.0))[:2])
     for sport, key, label, km in RECORD_EVENTS:
         for w in rows:
             if SPORT_FAMILY.get(w["sport"], w["sport"]) != sport or not w["dur_s"] or w["sport"] == "Brick":
@@ -3219,7 +3273,15 @@ def _efforts(rows, races, p):
                 t = _best_window(splits, km)
                 if t:
                     add((sport, key), t, w["date"], say("pr.source.block"), wid, True, hard)
-            if (not splits or t is None) and d > event_window(km, sport)[1]:
+            if t is None and sport == "Run" and inside.get(wid, {}).get(km):
+                # measured by GPS. A race, or a time that proves itself, was gone for; in an easy run it was only passed
+                t = inside[wid][km]
+                race = raced.get(wid)
+                tried = bool(race) or hard or proves_effort(p, sport, km, t)
+                src = (say("pr.source.within", name=race[2]) if race else
+                       say("pr.source.block" if tried else "pr.source.passing"))
+                add((sport, key), t, w["date"], src, wid, tried, False)
+            if t is None and d > event_window(km, sport)[1]:
                 # a longer run at this average pace means some stretch of it was at least that fast, however much
                 # shorter the distance: a safe floor, never an overstatement, so it counts until real splits show
                 # something quicker. No upper cap - a 5K PR lifts the mile and 2 mile too, not just the next step
@@ -3246,6 +3308,10 @@ def _efforts(rows, races, p):
             legs = r["legs"]
             if r["result_s"] and len(legs) == 1 and legs[0]["sport"] == sport and counts_as(legs[0]["km"], km, sport):
                 add((sport, key), _scale(r["result_s"], legs[0]["km"], km), r["date"], r["name"])
+            elif r["result_s"] and len(legs) == 1 and legs[0]["sport"] == sport and sport == "Run" and (
+                    legs[0]["km"] > event_window(km, sport)[1]):  # a 5K result says something about the mile as well
+                src = say("pr.source.pace", dist=leg_label(sport, legs[0]["km"]))
+                add((sport, key), r["result_s"] * km / legs[0]["km"], r["date"], src, 0, True, False)
         # the profile's benchmark race is usually one of the sessions above under another name, so it only
         # fills a gap - it never adds a second entry for an event the log already covers
         if sport == "Run" and rk and rs and counts_as(rk, km) and not found.get((sport, key)):
@@ -3427,8 +3493,9 @@ def _rank_trend(hits, goal_secs, rank=""):
 
 
 def only_average(hit):
-    """Whether a result is just the average pace of a longer session: true as a lower bound, but nobody went for it."""
-    return hit[2].startswith(say("pr.source.pace", dist="|").split("|")[0])
+    """Whether a result is just the average pace of a longer session, or a stretch of an easy one: true as a lower
+    bound, but nobody went for it."""
+    return hit[2].startswith((say("pr.source.pace", dist="|").split("|")[0], say("pr.source.passing")))
 
 
 def next_step(steps, score, now, power=False):
@@ -3493,6 +3560,8 @@ def climbed(key, old, e):
     gain = abs(worth(e["time"]) - worth(old["time"])) if old else 0
     amount = lambda x: f"{x:.0f} W" if watts else f"{x:.0f} s" if x < 60 else hms(x)
     day = dt.date.fromisoformat(e["date"]) if e.get("date") else None
+    within, src = say("pr.source.within", name="|").split("|")[0], e.get("source", "")
+    race = src[len(within):] if src.startswith(within) else "" if e.get("wid") or not day else src
     return dict(
         key=key, sport=e["sport"], label=e["label"], time=e["time"], prev=old["time"] if old else "",
         gain=(f"{gain:.0f} W" if watts else hms(gain)) if old else "", gain_s=round(gain),
@@ -3505,7 +3574,7 @@ def climbed(key, old, e):
         at=way[at]["at"],  # where on the 0-100 scale the rank just reached begins
         lines=way[start + 1:at + 1], inside=amount(spare) if spare >= 1 and not e["key"] == "thr" else "",
         next=way[at + 1] if at + 1 < len(way) else None,
-        on=f"{day.day} {day:%b %Y}" if day else "", race="" if e.get("wid") or not day else e.get("source", ""),
+        on=f"{day.day} {day:%b %Y}" if day else "", race=race,
         wid=e.get("wid", 0))
 
 
@@ -15358,7 +15427,9 @@ class Api:
     def records(self):
         rows, races = self._workouts(), self._races(forecast=False)
         r, today = records(rows, races, P), dt.date.today()
-        return dict(r, mental=mental_profile(rows, P, self._vo2(), run_race_dates(races)), today=today.isoformat(),
+        left = self._left_out(rows, races)
+        return dict(r, excluded=len(left), left=left, today=today.isoformat(),
+                    mental=mental_profile(rows, P, self._vo2(), run_race_dates(races)),
                     reach=rank_reach(r, P, self._series()[-1][1]), climbed=rank_climbed(rows, races, P, today))
 
     def _standing(self, until=None):
@@ -15428,6 +15499,38 @@ class Api:
         if k not in P["pr_skip"]:
             P["pr_skip"] = P["pr_skip"] + [k]
             self._save()
+        return dict(ok=True, id=k)
+
+    def _left_out(self, rows, races):
+        """What the athlete keeps out of a best, the last one first, each as the result it would be. One whose workout
+        is gone has nothing to come back to."""
+        if not P["pr_skip"]:
+            return []
+        found, (multi, off) = _efforts(rows, races, P)[0], _multi_efforts(races)
+        names = {f"{s}:{k}": ev_label(s, lab, km) for s, k, lab, km in RECORD_EVENTS}
+        names.update({f"Bike:p{n}": f"{lab} power" for n, lab, _ in POWER_EVENTS})
+        whole = {k: lab for k, lab, _, _ in MULTI_EVENTS}
+        out = []
+        for skip in reversed(P["pr_skip"]):
+            event, _, ident = skip.partition("@")
+            sport, _, key = event.partition(":")
+            if re.fullmatch(r"p\d+", key):
+                hits = [(b[int(key[1:])], w["date"], say("pr.source.power"), w["id"]) for w in rows
+                        if f"w{w['id']}" == ident for b in (ride_bests(w),) if int(key[1:]) in b]
+            else:
+                hits = off.get(float(key[2:])) if sport == "Brick" else found.get((sport, key)) or multi.get(key)
+            hit = next((h for h in sorted(hits or []) if pr_ident(h) == ident), None)
+            if hit:
+                name = OFF_BIKE_LABEL.get(float(key[2:])) if sport == "Brick" else names.get(event) or whole.get(key)
+                out.append(dict(id=skip, key=event, sport=sport, label=name or key, source=hit[2], date=hit[1],
+                                time=f"{hit[0]:.0f} W" if key[0] == "p" and key[1:].isdigit() else hms(hit[0])))
+        return out
+
+    @_locked
+    def restore_pr(self, ident):
+        """Let one excluded result count again."""
+        P["pr_skip"] = [k for k in P["pr_skip"] if k != ident]
+        self._save()
         return dict(ok=True)
 
     @_locked
