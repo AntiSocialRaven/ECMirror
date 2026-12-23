@@ -4220,7 +4220,7 @@
         height: 20px;
       }
       html.mobile .content {
-        padding: 12px 12px calc(84px + env(safe-area-inset-bottom) + var(--kb, 0px));
+        padding: 12px 12px calc(84px + env(safe-area-inset-bottom));
       }
       html.mobile .g2,
       html.mobile .g3,
@@ -4309,13 +4309,14 @@
       :root .mw .macro-row {
         grid-template-columns: repeat(2, 1fr);
       }
-      html.mobile input,
-      html.mobile select,
-      html.mobile textarea,
       :root .mw input,
       :root .mw select,
       :root .mw textarea {
         font-size: var(--fs-lg) !important;
+      }
+      /* 16px and not a size from the scale: iOS zooms the page in on any field smaller than that, and there is no way back */
+      html.mobile :is(input, select, textarea, [contenteditable]) {
+        font-size: 16px !important;
       }
       html.mobile .btn {
         height: 42px;
@@ -4350,6 +4351,9 @@
       html.mobile .heat-grid,
       :root .mw .heat-grid {
         --cell: 22px;
+      }
+      html.mobile .mcard + .mcard {
+        margin-top: 10px;
       }
       html.mobile .search input {
         width: 100% !important;
@@ -4420,12 +4424,28 @@
       :root .mw .splitin input {
         padding-right: 10px !important;
       }
-      /* --kb is how much of the window the on-screen keyboard is covering, measured in wireKeyboard(). The
-   sheet sits on the bottom edge, which is exactly where the keyboard lands, so it has to be lifted clear. */
+      /* While a keyboard is up (wireKeyboard) the shell and any dialog are exactly the part of the screen it leaves, so
+   nothing can sit behind it and every scroller ends where the eye does. iOS may also slide the screen up by itself;
+   --vvt is by how much, and the app goes along. The tab bar gives its room to the field. */
+      html.mobile.kb .app,
+      html.mobile.kb .overlay {
+        position: fixed;
+        inset: var(--vvt, 0px) 0 auto;
+        height: var(--vvh);
+      }
+      html.mobile.kb .tabbar,
+      html.mobile.kb .stat-chips {
+        display: none;
+      }
+      html.mobile.kb .content {
+        padding-bottom: 28px;
+      }
+      html.mobile.kb .modal-f {
+        padding-bottom: 12px;
+      }
       html.mobile .overlay {
         place-items: end stretch;
         grid-template-columns: minmax(0, 1fr);
-        padding-bottom: var(--kb, 0px);
       }
       html.mobile .modal {
         min-width: 0;
@@ -8022,6 +8042,379 @@
         border-bottom-color: var(--border);
       }
 
+      /* ---------------------------------------------------------------- the roadbook skin
+   A season is a stage race, so this one is printed like the poster and the roadbook of one: cream paper, two inks laid
+   on thick, flat colour, no soft shadows. Three colours keep the meaning they have in the race. Yellow is where the
+   leader is: today, the page you are on. Red is the road ahead. Polka dots are the mountains: fatigue. The sky takes
+   the jersey of the hour: pink at dawn (the Giro), yellow by day (the Tour), red at dusk (the Vuelta). */
+      [data-skin="roadbook"] {
+        --num: "Bahnschrift Condensed", "Bahnschrift", "Avenir Next Condensed", "DIN Condensed", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
+        --ink: #1f2a44;
+        --jersey: #f7c600;
+        --polka: #fff8e6;
+        --polka-dot: #c8102e;
+        --bg: #efe4c9;
+        --panel: #fcf7e9;
+        --panel2: #f5ecd4;
+        --well: #ebe0c4;
+        --hover: #f2e8cd;
+        --border: #d9caa4;
+        --border2: #1f2a44;
+        --text: #1b2338;
+        --text2: #39435f;
+        --muted: #555b70;
+        --faint: #5c6276;
+        --brand: #c00f2c;
+        --brand-hover: #9c0c23;
+        --brand-soft: #fae0d0;
+        --on-brand: #ffffff;
+        --side: #1f2a44;
+        --side-border: transparent;
+        --ok: #1d7a46;
+        --ok-text: #146238;
+        --warn: #c46a00;
+        --warn-text: #864900;
+        --bad: #8f1414;
+        --grid: #e3d7b8;
+        --overlay: rgba(27, 35, 56, 0.55);
+        --shadow-lg: 7px 7px 0 rgba(27, 35, 56, 0.28);
+        --rim: transparent;
+        --rim-soft: var(--ink);
+        --float: #fcf7e9;
+        --glass-blur: none;
+        --glass-blur-sm: none;
+        --r: 5px;
+        --r-md: 5px;
+        --r-sm: 3px;
+        --r-pill: 3px;
+        --press: 3px;
+        --c-swim: #1f62a8;
+        --c-bike: #1d7a46;
+        --c-run: #b94600;
+        --m-ctl: #1f62a8;
+        --m-atl: #b0246e;
+        --m-tsb: #9a6a00;
+        --p-a: #c8102e;
+        --p-b: #f7c600;
+        --p-c: #1f62a8;
+        --m-life: #cdbb8a;
+      }
+      /* the night stage: the same print in negative */
+      [data-skin="roadbook"][data-theme="dark"] {
+        --ink: #5f6b98;
+        --polka: #d9cba8;
+        --bg: #10152a;
+        --panel: #1a2140;
+        --panel2: #20284b;
+        --well: #141a34;
+        --hover: #28315a;
+        --border: #323c66;
+        --border2: #5f6b98;
+        --text: #f6eed8;
+        --text2: #d5ceba;
+        --muted: #a9aabb;
+        --faint: #9c9eb3;
+        --brand: #ff6a5c;
+        --brand-hover: #ff8a7f;
+        --brand-soft: #47223a;
+        --on-brand: #2a0605;
+        --side: #0b0f20;
+        --ok: #45b97a;
+        --ok-text: #6bd098;
+        --warn: #e8a23c;
+        --warn-text: #f0b661;
+        --bad: #ff8d7a;
+        --grid: #2a335b;
+        --overlay: rgba(6, 9, 20, 0.7);
+        --shadow-lg: 7px 7px 0 rgba(0, 0, 0, 0.45);
+        --float: #1e2648;
+        --c-swim: #5da2ea;
+        --c-bike: #45b97a;
+        --c-run: #f58443;
+        --m-ctl: #5da2ea;
+        --m-atl: #ee6aa7;
+        --m-tsb: #d9a92f;
+        --p-a: #d8303f;
+        --p-c: #3f7cc4;
+        --m-life: #67739f;
+      }
+      [data-skin="roadbook"] body::before {
+        display: none;
+      }
+      [data-skin="roadbook"] .sidebar {
+        --text: #fdf6e3;
+        --muted: #aab1c9;
+        --side-text: #cfd4e4;
+        --side-muted: #98a1bd;
+        --hover: rgba(255, 255, 255, 0.08);
+        --panel2: rgba(255, 255, 255, 0.07);
+        --rim-soft: rgba(255, 255, 255, 0.16);
+        --grid: rgba(255, 255, 255, 0.18);
+        --brand: var(--jersey);
+        --brand-soft: rgba(255, 255, 255, 0.12);
+        box-shadow: none;
+      }
+      [data-skin="roadbook"] .logo {
+        background: var(--jersey);
+        color: #1b2338;
+        border-radius: 50%;
+      }
+      [data-skin="roadbook"] .topbar {
+        background: var(--bg);
+        border-bottom-color: transparent;
+        box-shadow: none;
+      }
+      [data-skin="roadbook"] .topbar h1,
+      [data-skin="roadbook"] .cl-head h2,
+      [data-skin="roadbook"] .bib .top,
+      [data-skin="roadbook"] .rk-name {
+        font-family: var(--num);
+        font-stretch: condensed;
+        text-transform: uppercase;
+        letter-spacing: 0;
+      }
+      [data-skin="roadbook"] .topbar h1 {
+        font-weight: 800;
+      }
+      /* two inks and a slipped plate: a hard outline, and its shadow a little off register */
+      html[data-skin="roadbook"][data-theme] body :is(.card, .climb, .bib, .modal, .mcard, .mstat, .mnext, .mhero, .mfold, .mlv-metrics > div, .whatif, .coachstrip) {
+        border: 2px solid var(--ink);
+        border-radius: var(--r);
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+      }
+      html[data-skin="roadbook"] :is(.card, .climb, .bib, .mhero, .coachstrip) {
+        box-shadow: var(--press) var(--press) 0 color-mix(in srgb, var(--ink) 26%, transparent);
+      }
+      html[data-skin="roadbook"][data-theme] body :is(.card, .mcard) :is(.card, .mcard, .mstat) {
+        border-width: 1.5px;
+        box-shadow: none;
+      }
+      html[data-skin="roadbook"] :is(.mhero, .coachstrip) {
+        background: color-mix(in srgb, var(--c) 9%, var(--panel));
+      }
+      html[data-skin="roadbook"] .mfold > .body {
+        border-top-color: var(--ink);
+      }
+      [data-skin="roadbook"] .modal {
+        box-shadow: var(--shadow-lg);
+      }
+      [data-skin="roadbook"] .btn {
+        background: var(--panel);
+        border: 1.5px solid var(--ink);
+        color: var(--text);
+        box-shadow: 2px 2px 0 color-mix(in srgb, var(--ink) 30%, transparent);
+        font-weight: 650;
+        transition: transform 0.06s, box-shadow 0.06s, background 0.12s;
+      }
+      [data-skin="roadbook"] .btn.primary {
+        background: var(--brand);
+        color: var(--on-brand);
+        border-color: var(--ink);
+      }
+      [data-skin="roadbook"] .btn:hover {
+        background: var(--hover);
+        transform: none;
+      }
+      [data-skin="roadbook"] .btn.primary:hover {
+        background: var(--brand-hover);
+      }
+      [data-skin="roadbook"] .btn:active {
+        transform: translate(2px, 2px);
+        box-shadow: none;
+      }
+      [data-skin="roadbook"] .btn.danger-solid {
+        background: var(--bad);
+        color: var(--panel);
+      }
+      [data-skin="roadbook"] :is(.input, .field input, .field select, .field textarea, select.input, .seg) {
+        box-shadow: none;
+      }
+      html[data-skin="roadbook"] :is(.input, .field select, .field textarea),
+      html[data-skin="roadbook"] .field input:not([type="range"]):not([type="radio"]):not([type="checkbox"]) {
+        background: var(--panel);
+        border: 1.5px solid var(--ink);
+      }
+      html[data-skin="roadbook"] .seg {
+        border-color: var(--ink);
+      }
+      /* yellow is the leader's: the page you are on, the day it is */
+      [data-skin="roadbook"] .nav-ink {
+        background: var(--jersey);
+        border-radius: 3px;
+        box-shadow: none;
+      }
+      [data-skin="roadbook"] .nav a.active,
+      [data-skin="roadbook"] .nav a.active svg {
+        color: #1b2338;
+      }
+      html[data-skin="roadbook"].mobile .tabbar {
+        background: var(--panel);
+        border-top: 2px solid var(--ink);
+      }
+      html[data-skin="roadbook"].mobile .tabbar::before {
+        background: var(--jersey);
+        height: 6px;
+      }
+      html[data-skin="roadbook"].mobile .topbar {
+        border-bottom: 2px solid var(--ink);
+      }
+      [data-skin="roadbook"] .tbl thead th {
+        border-bottom: 2px solid var(--ink);
+      }
+      [data-skin="roadbook"] .empty > svg.i:first-child {
+        background: radial-gradient(circle, var(--polka-dot) 3px, transparent 3.6px) 0 0 / 14px 14px, var(--polka);
+        color: var(--ink);
+      }
+      /* the skies. A poster has flat colour with a coarse screen in it, not a haze */
+      [data-skin="roadbook"] .climb:not(.survey) {
+        --sky: linear-gradient(180deg, #f7c600, #fbdf80 84%);
+        --sky-ink: #1b2338;
+        --orb: #fff6d8;
+        --far: #e9a53a;
+        --near: #1f2a44;
+        --ahead: #56639a;
+        --contour: #1f2a44;
+        --route: #c8102e;
+        --halo: #fff8e6;
+        --on-near: #ffffff;
+      }
+      [data-skin="roadbook"] .climb:not(.survey)[data-sky="dawn"] {
+        --sky: linear-gradient(180deg, #ef8fb0, #fbd6d6 84%);
+        --sky-ink: #2a1630;
+        --orb: #fff3e0;
+        --far: #d9718f;
+        --near: #43204a;
+        --ahead: #8a5488;
+        --contour: #43204a;
+      }
+      [data-skin="roadbook"] .climb:not(.survey)[data-sky="dusk"] {
+        --sky: linear-gradient(180deg, #ab1a22, #d9632c 84%);
+        --sky-ink: #fff5df;
+        --orb: #f7c600;
+        --far: #d9542f;
+        --near: #2b1030;
+        --ahead: #63284f;
+        --contour: #2b1030;
+        --route: #f7c600;
+        --halo: #2b1030;
+      }
+      [data-skin="roadbook"] .climb:not(.survey)[data-sky="night"] {
+        --sky: linear-gradient(180deg, #131a38, #2c3a70 84%);
+        --sky-ink: #f8efd6;
+        --orb: #f8efd6;
+        --far: #46548c;
+        --near: #0a0e1e;
+        --ahead: #1e2952;
+        --contour: #0a0e1e;
+        --route: #f7c600;
+        --halo: #0a0e1e;
+      }
+      [data-skin="roadbook"][data-theme="dark"] .climb:not(.survey)[data-sky="day"] {
+        --sky: linear-gradient(180deg, #6b5000, #a17c10 84%);
+        --sky-ink: #fff6d6;
+        --orb: #f7d64a;
+        --near: #10152a;
+        --ahead: #2c3767;
+        --route: #ff6a5c;
+        --halo: #10152a;
+      }
+      [data-skin="roadbook"][data-theme="dark"] .climb:not(.survey)[data-sky="dawn"] {
+        --sky: linear-gradient(180deg, #5c2440, #a65a78 84%);
+        --sky-ink: #fff0f3;
+        --orb: #ffd9c2;
+        --near: #180d22;
+        --ahead: #41264d;
+        --route: #ffd23a;
+        --halo: #180d22;
+      }
+      [data-skin="roadbook"] .climb:not(.survey)::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background: radial-gradient(circle, var(--sky-ink) 1.1px, transparent 1.6px) 0 0 / 7px 7px;
+        -webkit-mask: linear-gradient(180deg, var(--text), transparent 58%);
+        mask: linear-gradient(180deg, var(--text), transparent 58%);
+        opacity: 0.13;
+      }
+      [data-skin="roadbook"] .cl-far {
+        fill: url(#polka) !important;
+        stroke: var(--ink);
+        stroke-width: 1.5;
+      }
+      [data-skin="roadbook"] .cl-pic .contour {
+        opacity: 0;
+      }
+      [data-skin="roadbook"] .cl-pic .route {
+        stroke-width: 3.6;
+      }
+      /* a finish is a flag and not a map symbol */
+      [data-skin="roadbook"] .cl-pic .mk .ctrl {
+        display: none;
+      }
+      [data-skin="roadbook"] .cl-pic .stem {
+        stroke: var(--sky-ink);
+        stroke-width: 2;
+        stroke-dasharray: none;
+      }
+      .cl-pic .kite,
+      .survey .cat {
+        display: none;
+      }
+      [data-skin="roadbook"] .cl-pic .kite {
+        display: inline;
+        fill: var(--route);
+        stroke: var(--sky-ink);
+        stroke-width: 1.5;
+        stroke-linejoin: round;
+      }
+      [data-skin="roadbook"] .season.hills svg path {
+        opacity: 0.72 !important;
+        stroke: var(--ink);
+        stroke-width: 1.5;
+        vector-effect: non-scaling-stroke;
+      }
+      [data-skin="roadbook"] .survey {
+        --near: color-mix(in srgb, var(--c-bike) 78%, var(--ink));
+      }
+      [data-skin="roadbook"] .survey .pk {
+        stroke: var(--ink);
+        stroke-width: 1.2;
+      }
+      [data-skin="roadbook"] .survey .pk.on {
+        stroke-width: 2.6;
+      }
+      [data-skin="roadbook"] .survey .cat {
+        display: inline;
+      }
+      .survey .cat circle {
+        fill: var(--polka);
+        stroke: var(--polka-dot);
+        stroke-width: 2;
+      }
+      .survey .cat text {
+        font-family: var(--num);
+        font-size: 10.5px;
+        font-weight: 800;
+        fill: #1b2338;
+      }
+      [data-skin="roadbook"] .survey .ground {
+        stroke: var(--ink);
+        stroke-width: 2;
+      }
+      [data-skin="roadbook"] .survey .cl-read {
+        border-top: 2px solid var(--ink);
+      }
+      [data-skin="roadbook"] .survey .sel {
+        fill: color-mix(in srgb, var(--jersey) 42%, transparent);
+      }
+      [data-skin="roadbook"] :is(.mhero, #ivShape, .modal) .shape rect {
+        stroke: var(--ink);
+        stroke-width: 1.5;
+        vector-effect: non-scaling-stroke;
+      }
+
       /* ---------------------------------------------------------------- shared by every skin */
       .topbar h1,
       .kpi .v,
@@ -9225,7 +9618,7 @@
       }
       .skins {
         display: grid;
-        grid-template-columns: repeat(3, 1fr);
+        grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
         gap: 10px;
       }
       .skins button {
@@ -9271,6 +9664,7 @@
         z-index: 1;
       }
       .nav a.active,
+      [data-skin="roadbook"] .nav a.active,
       [data-skin="terrain"] .nav a.active {
         background: none;
         box-shadow: none;
@@ -9289,9 +9683,13 @@
       [data-skin="terrain"] .nav-ink {
         box-shadow: inset 3px 0 0 var(--brand);
       }
-      [data-skin="flat"] .nav-ink {
+      [data-skin="flat"] .nav-ink,
+      [data-skin="roadbook"] .nav-ink {
         border-radius: var(--r-sm);
         box-shadow: none;
+      }
+      [data-skin="roadbook"] .nav-ink {
+        background: var(--jersey);
       }
       html.mobile .tabbar::before {
         content: "";
@@ -9785,6 +10183,7 @@
     </script>
   </head>
   <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs><pattern id="polka" width="15" height="15" patternUnits="userSpaceOnUse" patternTransform="rotate(18)"><rect width="15" height="15" style="fill: var(--polka)" /><circle cx="7.5" cy="7.5" r="3.9" style="fill: var(--polka-dot)" /></pattern></defs></svg>
     <div class="app">
       <aside class="sidebar">
         <div class="brand">
@@ -9951,7 +10350,7 @@
         sleep: "#8b5cf6",
         vo2: "#12b76a",
         basal: "var(--muted)",
-        life: "var(--border2)",
+        life: "var(--m-life, var(--border2))",
         train: "#f97316",
         Carbs: "#ff9f0a",
         Protein: "#5b5bff",
@@ -10902,7 +11301,7 @@
               x0 = end ? W - 8 - w : x - w / 2,
               clash = taken.some(([a, b]) => x0 < b + 6 && x0 + w > a - 6);
             if (!clash && lab) taken.push([x0, x0 + w]);
-            return `<g ${lk("race", m.name)}><title>${esc(m.name)}, ${m.days} days</title><line class="stem" x1="${x}" x2="${x}" y1="${fy + r}" y2="${y}"/><circle class="ctrl" cx="${x}" cy="${fy}" r="${r}"/>${m.focus ? `<circle class="ctrl" cx="${x}" cy="${fy}" r="4.5"/>` : ""}
+            return `<g class="mk" ${lk("race", m.name)}><title>${esc(m.name)}, ${m.days} days</title><line class="stem" x1="${x}" x2="${x}" y1="${fy + r}" y2="${y}"/><circle class="ctrl" cx="${x}" cy="${fy}" r="${r}"/>${m.focus ? `<circle class="ctrl" cx="${x}" cy="${fy}" r="4.5"/>` : ""}<path class="kite" d="M${x},${fy - r}l${x > W - 40 ? -1.9 * r : 1.9 * r},${r * 0.85}l${x > W - 40 ? 1.9 * r : -1.9 * r},${r * 0.85}z"/>
         ${clash || !lab ? "" : `<text x="${end ? W - 8 : x}" y="${fy - r - 6}" text-anchor="${end ? "end" : "middle"}">${esc(lab)}</text>`}</g>`;
           })
           .join("");
@@ -11103,6 +11502,8 @@
       const pic = (id, head, extra = "") => `<section class="climb survey mw-full" ${extra}><div class="cl-head">${head}</div><div class="cl-pic" id="${id}"></div><div class="cl-read" aria-live="polite"></div></section>`;
       const peak = (x, half, y, foot) =>
         `M${(x - half).toFixed(1)},${foot}Q${(x - half * 0.42).toFixed(1)},${(foot - (foot - y) * 0.34).toFixed(1)} ${x.toFixed(1)},${y.toFixed(1)}Q${(x + half * 0.5).toFixed(1)},${(foot - (foot - y) * 0.42).toFixed(1)} ${(x + half).toFixed(1)},${foot}Z`;
+      // days rated the way a race rates its climbs, by what they cost: four is a rise, HC is beyond category
+      const climbCat = (tss) => (tss >= 220 ? "HC" : tss >= 160 ? "1" : tss >= 120 ? "2" : tss >= 90 ? "3" : tss >= 65 ? "4" : "");
       function trail(el, rows) {
         if (!el) return;
         if (!rows.length) return void (el.closest(".climb").hidden = true);
@@ -11113,9 +11514,10 @@
           dow = (new Date(now).getUTCDay() + 6) % 7,
           t0 = now - (dow + (weeks - 1) * 7) * 864e5,
           days = weeks * 7,
-          H = small ? 232 : 262,
+          rated = skin() === "roadbook" ? 20 : 0,
+          H = (small ? 232 : 262) + rated,
           foot = H - 42,
-          top = small ? 96 : 84,
+          top = (small ? 96 : 84) + rated,
           X = (d) => (d / days) * W,
           iso = (d) => new Date(t0 + d * 864e5).toISOString().slice(0, 10);
         const by = Array.from({ length: days }, () => []);
@@ -11138,6 +11540,11 @@
         .sort((a, b) => b.tss - a.tss)
         .map((p) => `<path class="pk" data-id="${p.w.id}" style="--c:${col(p.w.sport)}" d="${peak(p.x, Math.max(5, X(1) * (small ? 0.62 + p.h * 0.72 : 1.1 + p.h * 1.25)), Y(p.tss), foot)}"/>`)
         .join("")}</g>
+      ${hours
+        .map((_, i) => all.filter((p) => p.d >= i * 7 && p.d < i * 7 + 7).reduce((a, p) => (p.tss > (a ? a.tss : 0) ? p : a), null))
+        .filter((p) => p && p !== big && climbCat(p.tss))
+        .map((p) => `<g class="cat"><circle cx="${p.x.toFixed(1)}" cy="${(Y(p.tss) - 11).toFixed(1)}" r="8"/><text x="${p.x.toFixed(1)}" y="${(Y(p.tss) - 7.2).toFixed(1)}" text-anchor="middle">${climbCat(p.tss)}</text></g>`)
+        .join("")}
       <line class="ground" x1="0" x2="${W}" y1="${foot}" y2="${foot}"/>
       ${big ? `<g class="cl-late"><circle class="ctrl" cx="${big.x}" cy="${Y(big.tss) - 13}" r="7"/><circle class="ctrl" cx="${big.x}" cy="${Y(big.tss) - 13}" r="3"/></g>` : ""}
       <g class="cl-late"><path class="ctrl" style="fill:var(--route);fill-opacity:1" d="M${X(days - 7 + dow + 0.5)},${foot + 2}l5,8h-10z"/></g>
@@ -11158,7 +11565,7 @@
         const rest = () => {
           cur.style.visibility = "hidden";
           $$(".pk.on", el).forEach((x) => x.classList.remove("on"));
-          read.innerHTML = `<span>${big ? `<b>Biggest day out</b> ${esc(big.w.nice)}, ${esc(big.w.sport.toLowerCase())} ${esc(big.w.dur)}` : ""}</span><span>${small ? "" : "A peak is a session, the numbers are hours a week"}</span>`;
+          read.innerHTML = `<span>${big ? `<b>Biggest day out</b> ${esc(big.w.nice)}, ${esc(big.w.sport.toLowerCase())} ${esc(big.w.dur)}` : ""}</span><span>${small ? "" : skin() === "roadbook" ? "A peak is a session. Its circle rates the day like a climb, 4 up to HC" : "A peak is a session, the numbers are hours a week"}</span>`;
         };
         const show = (d) => {
           at = clamp(d, 0, days - 1);
@@ -19873,6 +20280,7 @@
       // theme, style and street maps are all paint, so each applies the moment it's picked instead of on Save
       const SKINS = [
         ["terrain", "Terrain", "Map paper, spruce and the magenta a course is printed in.", '<rect width="120" height="64" fill="#e7ece5"/><rect width="26" height="64" fill="#14302a"/><path d="M26 44l18-14 14 9 20-23 16 15 26-9v42H26z" fill="#2c5b4c"/><path d="M26 44l18-14 14 9 20-23 16 15 26-9" fill="none" stroke="#a3157f" stroke-width="2.5"/>'],
+        ["roadbook", "Roadbook", "A stage race on a poster: thick ink, the leader's yellow, polka dots for the mountains. The sky changes jersey through the day.", '<rect width="120" height="64" fill="#efe4c9"/><rect x="6" y="6" width="108" height="52" fill="#f7c600" stroke="#1f2a44" stroke-width="2.5"/><path d="M34 46l16-22 14 12 14-18 20 28z" fill="#fff8e6" stroke="#1f2a44" stroke-width="1.5"/><g fill="#c8102e"><circle cx="50" cy="32" r="2.4"/><circle cx="58" cy="38" r="2.4"/><circle cx="78" cy="26" r="2.4"/><circle cx="72" cy="36" r="2.4"/><circle cx="84" cy="36" r="2.4"/></g><path d="M7 48l20-6 18 4 24-8 20 5 24-9v23H7z" fill="#1f2a44"/><path d="M7 48l20-6 18 4 24-8 20 5 24-9" fill="none" stroke="#c8102e" stroke-width="3"/>'],
         ["glass", "Glass", "Tinted panels that pick up the colour wash behind them.", '<rect width="120" height="64" fill="#e7e0ff"/><rect x="60" width="60" height="64" fill="#ffe3ea"/><rect x="8" y="10" width="46" height="44" rx="8" fill="#ffffff" opacity=".75"/><rect x="62" y="10" width="50" height="20" rx="8" fill="#ffffff" opacity=".75"/><rect x="62" y="36" width="50" height="18" rx="8" fill="#0a6cff"/>'],
         ["flat", "Flat", "Solid panels, square corners, no blur.", '<rect width="120" height="64" fill="#f5f6f8"/><rect x="8" y="10" width="46" height="44" rx="2" fill="#ffffff" stroke="#d0d5dd"/><rect x="62" y="10" width="50" height="20" rx="2" fill="#ffffff" stroke="#d0d5dd"/><rect x="62" y="36" width="50" height="18" rx="2" fill="#0a6cff"/>'],
       ];
@@ -21378,44 +21786,71 @@
         };
       };
 
-      // iOS slides the keyboard over the page rather than reflowing it, and this shell is position:fixed with
-      // its own scrollers - so nothing moves on its own and a field in the lower half simply sits behind the
-      // keyboard. Measure the overlap for the CSS above, then scroll the field's own scroller until it clears.
-      const KB_FIELD = "input:not([type=checkbox]):not([type=radio]), textarea, select, [contenteditable]";
+      // iOS lays the keyboard over the page instead of reflowing it, slides the page up when it feels like it, and zooms in
+      // on any field whose text is under 16px, which a shell that can't be panned then can't get out of. So: no zooming at
+      // all (fields are 16px as well), the app takes the size of what is left of the screen, and the field in use is
+      // scrolled to where it can be seen.
+      const KB_FIELD = "input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea, select, [contenteditable]";
+      const kbField = () => (document.activeElement?.matches?.(KB_FIELD) ? document.activeElement : null);
+      function revealField() {
+        const el = kbField(),
+          vv = window.visualViewport;
+        if (!el) return;
+        // with its label, unless the two together are most of what there is to see
+        const wrap = el.closest(".field"),
+          box = wrap && wrap.offsetHeight < vv.height * 0.45 ? wrap : el;
+        for (let q = el.parentElement; q && q !== document.body; q = q.parentElement) {
+          if (!/auto|scroll/.test(getComputedStyle(q).overflowY) || q.scrollHeight <= q.clientHeight + 1) continue;
+          const v = q.getBoundingClientRect(),
+            r = box.getBoundingClientRect();
+          let top = Math.max(v.top, vv.offsetTop) + 10;
+          const bottom = Math.min(v.bottom, vv.offsetTop + vv.height) - 12;
+          // a bar that sticks to the top of the list covers what is scrolled under it
+          $$(".msticky", q).forEach((b) => !b.contains(el) && (top = Math.max(top, v.top + b.offsetHeight + 10)));
+          const by = r.bottom > bottom ? Math.min(r.bottom - bottom, r.top - top) : r.top < top ? r.top - top : 0;
+          if (by) q.scrollTop += by;
+        }
+      }
       function wireKeyboard() {
-        const vv = window.visualViewport;
+        const vv = window.visualViewport,
+          root = document.documentElement,
+          meta = $('meta[name="viewport"]');
         if (!vv) return;
-        const root = document.documentElement;
+        const still = "width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover";
+        if (meta) meta.content = still;
         let t = 0;
-        const reveal = () => {
-          const el = document.activeElement;
-          if (!el || !el.matches || !el.matches(KB_FIELD)) return;
-          const r = el.getBoundingClientRect(),
-            top = vv.offsetTop + 12,
-            bottom = vv.offsetTop + vv.height - 12;
-          const by = r.bottom > bottom ? r.bottom - bottom : r.top < top ? r.top - top : 0;
-          if (!by) return;
-          for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
-            const oy = getComputedStyle(p).overflowY;
-            if ((oy === "auto" || oy === "scroll") && p.scrollHeight > p.clientHeight) {
-              const was = p.scrollTop;
-              p.scrollTop += by;
-              if (p.scrollTop !== was) return;
-            }
-          }
-        };
         const after = (ms) => {
           clearTimeout(t);
-          t = setTimeout(reveal, ms);
+          t = setTimeout(revealField, ms);
         };
         const sync = () => {
-          root.style.setProperty("--kb", Math.max(0, window.innerHeight - vv.height - vv.offsetTop) + "px");
+          // against the layout's height: iOS shrinks innerHeight along with the keyboard on some versions and not on others
+          const up = root.clientHeight - vv.height * vv.scale > 120 && !!kbField();
           root.style.setProperty("--vvh", vv.height + "px");
-          after(60);
+          root.style.setProperty("--vvt", (up ? vv.offsetTop : 0) + "px");
+          const was = root.classList.toggle("kb", up);
+          if (was) after(60);
         };
         vv.addEventListener("resize", sync);
-        // tapping straight from one field to the next never resizes anything - the keyboard is already up
-        document.addEventListener("focusin", (e) => e.target.matches && e.target.matches(KB_FIELD) && after(250));
+        vv.addEventListener("scroll", sync);
+        document.addEventListener("focusin", () => {
+          if (!kbField()) return;
+          sync();
+          // going from one field to the next resizes nothing: the keyboard is already up
+          after(250);
+        });
+        document.addEventListener("focusout", () =>
+          setTimeout(() => {
+            if (kbField()) return;
+            // iOS can leave the page slid up, or zoomed, after the keyboard has gone
+            if (window.scrollY || root.scrollTop) window.scrollTo(0, 0);
+            if (vv.scale > 1.01 && meta) {
+              meta.content = still + ", minimum-scale=1";
+              setTimeout(() => (meta.content = still), 60);
+            }
+            sync();
+          }, 60),
+        );
         sync();
       }
 
