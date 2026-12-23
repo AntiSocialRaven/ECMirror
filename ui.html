@@ -11826,7 +11826,7 @@
           s.ref ? [I("right") + "Move to tomorrow", () => moveTomorrow(s.ref)] : null,
           s.ref ? [I("folder") + "Set aside", () => planDo("skip_session", [s.ref], "Set aside")] : null,
           [I("sun") + "Briefing", () => openBrief(s.sched || null, BOOT.today, s.k)],
-          window.EcWatch && s.dur_s !== 0 ? [I("clock") + "Start on Apple Watch", () => watchNow(s.sport)] : null,
+          window.EcWatch && s.dur_s !== 0 ? [I("clock") + "Send to Apple Watch", () => watchNow(s.sport)] : null,
         ]);
       }
       function actSheet(title, sub, list) {
@@ -18907,7 +18907,7 @@
       }
       async function watchNow(sport) {
         const r = await EcWatch.open(sport);
-        r.ok ? toast("On your Watch", "Look at your wrist and press start.") : toast("Apple Watch", r.error, "bad");
+        if (!r.ok) toast("Apple Watch", r.error, "bad"); // otherwise Apple's preview is up, with the button to send it
       }
       function drawSensorCard() {
         const el = $("#sensorCard");
