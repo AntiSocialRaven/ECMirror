@@ -3304,8 +3304,15 @@
         white-space: nowrap;
       }
       /* the header gives up what it can spare, never the title: the date first, then the end of a chip's text */
-      .topbar .stat-chip {
+      html:not(.mobile) .topbar .stat-chip {
+        flex: 0 1 auto;
         min-width: 0;
+        overflow: hidden;
+      }
+      .stat-chip i {
+        flex: none;
+      }
+      .stat-chip span {
         overflow: hidden;
         text-overflow: ellipsis;
       }
@@ -5284,15 +5291,64 @@
         overflow: hidden;
         padding: 24px 26px 18px;
       }
-      .rk-hero::before {
-        content: "";
+      /* the crest beside the mountain: a scene behind the words (rankHero), or the flat badge and ridge without WebGL */
+      .rk-live {
         position: absolute;
-        left: -80px;
-        top: -110px;
-        width: 460px;
-        height: 340px;
-        background: radial-gradient(closest-side, color-mix(in srgb, var(--c) 30%, transparent), transparent);
+        inset: 0 0 auto;
+        overflow: hidden;
+        border-radius: inherit;
         pointer-events: none;
+        z-index: 0;
+      }
+      .rk-live canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        -webkit-mask-image: linear-gradient(#000 calc(100% - 64px), transparent);
+        mask-image: linear-gradient(#000 calc(100% - 64px), transparent);
+      }
+      .rk-live .was {
+        opacity: 0.95;
+      }
+      .rk-live .on {
+        stroke-width: 2.5;
+        stroke-dasharray: 0.5 7;
+      }
+      .rk-live .ties path {
+        stroke-width: 1.5;
+      }
+      .rk-live .ties circle {
+        stroke: var(--panel);
+        stroke-width: 1.5;
+      }
+      .live .peak > .pins {
+        position: absolute;
+        visibility: visible;
+      }
+      .live .peak .pins .pk-pin {
+        animation: none;
+        background: var(--float);
+        color: var(--text);
+        font-family: inherit;
+      }
+      .live > :not(.rk-live) {
+        position: relative;
+      }
+      .rk-hero.live .peak {
+        margin-top: -14px;
+      }
+      .live .peak {
+        cursor: grab;
+        touch-action: pan-y;
+      }
+      .live .peak:active {
+        cursor: grabbing;
+      }
+      .live .peak > * {
+        visibility: hidden;
+      }
+      .live .rk-crest .tb {
+        visibility: hidden;
       }
       .rk-top {
         position: relative;
@@ -5302,10 +5358,51 @@
         flex-wrap: wrap;
       }
       .rk-crest {
+        flex: none;
+        display: grid;
+        place-items: center;
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
+        background: none;
         line-height: 0;
         cursor: pointer;
-        filter: drop-shadow(0 6px 22px color-mix(in srgb, var(--c) 45%, transparent));
         animation: rkCrest 0.7s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+      }
+      .live .rk-crest {
+        --s: 172px;
+        width: var(--s);
+        height: var(--s);
+        margin: 14px 14px 0 18px;
+        cursor: grab;
+        touch-action: pan-y;
+        animation: none;
+      }
+      .live .rk-crest:active {
+        cursor: grabbing;
+      }
+      .live .rk-top {
+        pointer-events: none;
+      }
+      .live .rk-top > * {
+        pointer-events: auto;
+      }
+      .rk-hero.live .rk-id {
+        flex: 0 1 auto;
+      }
+      .rk-hero.live :is(.rk-eyebrow, .rk-score span),
+      html.mobile .mrk-hero.live .hw :is(.small, p) {
+        color: color-mix(in srgb, var(--c) 18%, var(--text));
+      }
+      .live .rk-name em,
+      html.mobile .mrk-hero.live h2 em {
+        color: color-mix(in srgb, var(--c) 42%, var(--text));
+      }
+      .rk-hero.live .rk-next {
+        background: var(--panel);
+      }
+      .rk-hero.live .rk-acts {
+        margin-left: auto;
       }
       .rk-id {
         flex: 1 1 240px;
@@ -7289,12 +7386,36 @@
         text-align: left;
         font: inherit;
         color: inherit;
-        cursor: pointer;
+        position: relative;
+        overflow: hidden;
         padding: 16px;
       }
       html.mobile .mrk-hero .hb,
       :root .mw .mrk-hero .hb {
         grid-row: 1;
+      }
+      html.mobile .mrk-hero.live {
+        border-left: 1px solid var(--border);
+      }
+      html.mobile .mrk-hero .rk-crest {
+        --s: 110px;
+        margin: 10px 12px 6px 10px;
+      }
+      html.mobile .mrk-hero:not(.live) .rk-crest {
+        margin: 0;
+      }
+      html.mobile .mrk-hero :is(.hw, .hf) {
+        padding: 0;
+        border: 0;
+        background: none;
+        font-family: inherit;
+        text-align: left;
+      }
+      html.mobile .mrk-hero .hw {
+        color: inherit;
+      }
+      html.mobile .mrk-hero.live .hf {
+        color: var(--text2);
       }
       html.mobile .mrk-hero .hw,
       :root .mw .mrk-hero .hw {
@@ -10974,6 +11095,7 @@
         $("#modalRoot").innerHTML = "";
         if (OPENER && document.contains(OPENER) && document.activeElement === document.body) OPENER.focus({ preventScroll: true });
         OPENER = null;
+        heroWake();
       }
       async function deleted(res, what, after) {
         // every delete is undoable instead of asking "are you sure?"
@@ -12694,7 +12816,7 @@
         el.innerHTML = shown
           .map(
             (x, i) =>
-              `<button class="stat-chip" data-i="${i}" style="--c:${x.kind === "issue" ? KIND_C[x.issue] || col.warn : col[x.level]}" title="${esc(x.tip)}"><i></i>${esc(x.text)}</button>`,
+              `<button class="stat-chip" data-i="${i}" style="--c:${x.kind === "issue" ? KIND_C[x.issue] || col.warn : col[x.level]}" title="${esc(x.tip)}"><i></i><span>${esc(x.text)}</span></button>`,
           )
           .join("");
         $$("#statChips .stat-chip").forEach((b) => (b.onclick = () => go(shown[+b.dataset.i].go)));
@@ -13703,6 +13825,43 @@ void main(){
   a = max(a, sea); a = max(a, push * .6 * step(.001, a + push));
   o = vec4(inked(c, f, 0.) * a, a);
 }`,
+        // the top of the Ranks page: a lamp stands behind the crest, and what gets past its edge is seen in the mist. It turns
+        // with the crest. The ring is the way to the next rank, from the top round to a full circle.
+        air: `uniform vec3 uSun; uniform mat3 uRot; uniform sampler2D uSdf; uniform float uMorph, uRay, uFar, uAlpha, uWay, uHeat; out vec4 o;
+float off(vec2 p){ vec2 s = textureLod(uSdf, (vec2(p.x, -p.y) * 24. + 32.) / 64., 0.).rg; return mix(s.r, s.g, uMorph) + length(max(abs(p) - 1.3, 0.)); }
+float grain(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+void main(){
+  vec2 f = gl_FragCoord.xy, q = (f - uSun.xy) / uSun.z, dir = normalize(q + 1e-4); float y = f.y / uRes.y, r = length(q), g = uDots > .5 ? .5 : grain(f);
+  float cw = max(abs(uRot[0][0]), .16), far = min(r, 2.1), lamp = 0.;
+  for (int i = 0; i < 20; i++) { float t = far * (float(i) + g) / 20.; vec2 p = dir * t; lamp += smoothstep(-.03, .06, off(vec2(p.x / cw, p.y))) * exp(-t * t * 1.35); }
+  lamp *= far / 20.;
+  float an = atan(dir.y, dir.x) / 6.2832, fine = texture(uNoise, vec2(an * 2., uT * .007)).r * .6 + texture(uNoise, vec2(an * 5. + .3, uT * -.011)).g * .4;
+  if (uSteps > .5 && uDots > .5) fine = mix(.34, .74, step(.5, fract(an * 16. + uT * .01)));
+  float beam = pow(clamp(lamp * 4.4, 0., 1.4), 1.35) * mix(1., .25 + smoothstep(.36, .66, fine) * 1.35, smoothstep(.8, 2.4, r)) * exp(-r * .19);
+  vec2 m = vec2(f.x, f.y) / uRes.y * .34 + vec2(uT * .0035, uT * .0012); float mist = puff(m), lift = puff(m + vec2(-.012, .02));
+  float edge = max(off(vec2(q.x / cw, q.y)), 0.) * mix(cw, 1., abs(dir.y));
+  beam *= mix(1., smoothstep(.45, 1.5, abs(q.y)), smoothstep(1.1, 1.7, q.x) * .6); // it keeps off the words beside the crest
+  float light = (beam * (.42 + .95 * mist) + exp(-edge * 5.5) * .42) * uRay * (1. + uHeat);
+  vec3 tint = uC, sky = mix(mix(uBg, tint, uDark > .5 ? .05 : .14), mix(uBg, tint, uDark > .5 ? .17 : .42), smoothstep(.1, 1., y));
+  vec3 lit = uDark > .5 ? mix(tint, vec3(1.), .12) : mix(uPanel, tint, .02);
+  vec3 cloud = mix(sky, uDark > .5 ? mix(uBg, uInk, .17) : uPanel, clamp(.45 + (mist - lift) * 5., 0., 1.));
+  vec3 c = mix(sky, cloud, smoothstep(.40, .72, mist) * .5 + smoothstep(0., .35, (uFar - y) * 1.7 + (mist - .5) * .6) * .6);
+  c = mix(c, lit, clamp(light, 0., 1.) * (uDark > .5 ? .74 : .92));
+  // dust in the beam
+  if (uSteps < .5) for (int k = 0; k < 2; k++) {
+    float z = float(k), n = 26. + 15. * z; vec2 u = q * n * .11 + vec2(uT * .05, -uT * (.045 + .03 * z)) + z * 7.3, id = floor(u); float h = grain(id + z * 31.);
+    vec2 at = u - id - .5 - (vec2(h, fract(h * 57.)) - .5) * .7; float tw = .5 + .5 * sin(uT * (.8 + h) + h * 40.);
+    c = mix(c, uDark > .5 ? vec3(1.) : mix(tint, vec3(1.), .1), smoothstep(.055, .0, length(at)) * step(.55, h) * tw * clamp(light * 1.5, 0., 1.) * smoothstep(1.2, 1.7, r) * .75);
+  }
+  float turn = fract(.25 - an), px = 1.5 / uSun.z, rim = abs(r - 1.32), on = smoothstep(uWay + .002, uWay - .002, turn);
+  float line = smoothstep(.016 + px, .016, rim), thin = smoothstep(.004 + px, .004, rim);
+  float a0 = (.25 - uWay) * 6.2832; vec2 head = vec2(cos(a0), sin(a0)) * 1.32; float bead = length(q - head);
+  vec3 ink = uDark > .5 ? mix(tint, vec3(1.), .45) : tint * .82;
+  c = mix(c, uInk, thin * (1. - on) * .22 * uRay);
+  c = mix(c, ink, (line * on * .95 + exp(-rim * 15.) * smoothstep(0., .05, turn) * smoothstep(uWay, uWay - .05, turn) * (uDark > .5 ? .20 : .10)) * uRay);
+  c = mix(c, uDark > .5 ? vec3(1.) : tint * .7, (smoothstep(.055 + px, .055, bead) + exp(-bead * 9.) * .35) * uRay);
+  o = vec4(((uDots > .5 ? inked(c, f, .4) : c) + (g - .5) / 255.) * uAlpha, uAlpha);
+}`,
         medal: `uniform vec3 uSun; uniform mat3 uRot; uniform sampler2D uSdf, uArt; uniform float uMorph, uHeat, uFill, uGem0, uGem1, uDisp, uHalo, uAlpha; out vec4 o;
 vec2 st(vec2 p){ return (vec2(p.x, -p.y) * 24. + 32.) / 64.; }
 float shape(vec2 p){ vec2 s = textureLod(uSdf, st(p), 0.).rg; return mix(s.r, s.g, uMorph) + length(max(abs(p) - 1.3, 0.)); }
@@ -13901,11 +14060,11 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
       }
       const RU_M = {
         mul: (a, b) => Array.from({ length: 16 }, (_, i) => [0, 1, 2, 3].reduce((s, k) => s + a[(i % 4) + k * 4] * b[(i - (i % 4)) + k], 0)),
-        // looks from `e` to `c`; `up` moves the picture on the glass (in half screens) without tilting it
-        view(e, c, fov, asp, up) {
+        // looks from `e` to `c`; `up` and `side` move the picture on the glass (in half screens) without tilting it
+        view(e, c, fov, asp, up, side = 0) {
           const z = e.map((v, i) => v - c[i]), zl = Math.hypot(...z), Z = z.map((v) => v / zl), xl = Math.hypot(Z[2], Z[0]), X = [Z[2] / xl, 0, -Z[0] / xl],
             Y = [Z[1] * X[2] - Z[2] * X[1], Z[2] * X[0] - Z[0] * X[2], Z[0] * X[1] - Z[1] * X[0]], dot = (a) => -(a[0] * e[0] + a[1] * e[1] + a[2] * e[2]), f = 1 / Math.tan(fov / 2), n = 0.05, r = 30;
-          return RU_M.mul([f / asp, 0, 0, 0, 0, f, 0, 0, 0, -up, (r + n) / (n - r), -1, 0, 0, (2 * r * n) / (n - r), 0], [X[0], Y[0], Z[0], 0, X[1], Y[1], Z[1], 0, X[2], Y[2], Z[2], 0, dot(X), dot(Y), dot(Z), 1]);
+          return RU_M.mul([f / asp, 0, 0, 0, 0, f, 0, 0, -side, -up, (r + n) / (n - r), -1, 0, 0, (2 * r * n) / (n - r), 0], [X[0], Y[0], Z[0], 0, X[1], Y[1], Z[1], 0, X[2], Y[2], Z[2], 0, dot(X), dot(Y), dot(Z), 1]);
         },
         // turns the medal: yaw about its upright, then pitch; handed over inside out, the way the shader wants it
         turn(yaw, pitch) {
@@ -13915,23 +14074,34 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
       };
       const GEMS = { Emerald: 0.55, Ruby: 1, Diamond: 1, Elite: 1 }, // how much of the face is cut stone rather than metal
         RU_TALL = 0.95;
-      function summitScene(canvas, { from, to, tiers, back, power }) {
-        const gl = canvas.getContext("webgl2", { alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: "high-performance" });
+      // `card` is the card it is painted on, when it is a part of a page: the light behind the crest and no sky of its own
+      function summitScene(canvas, { from, to, tiers, back, power, card }) {
+        const gl = canvas.getContext("webgl2", { alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: card ? "default" : "high-performance" });
         if (!gl) return null;
-        const skinNow = skin(), look = { roadbook: { steps: 5, dots: 1, lines: 0.75 }, flat: { steps: 7, dots: 0, lines: 0.35 }, glass: { steps: 0, dots: 0, lines: 0.5 } }[skinNow] || { steps: 0, dots: 0, lines: 1 },
-          probe = document.createElement("i"),
-          rgb = (c) => {
-            probe.style.color = "";
-            probe.style.color = c;
-            return (getComputedStyle(probe).color.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map((v) => v / (/^color/.test(getComputedStyle(probe).color) ? 1 : 255));
+        const base = {}, rise = tiers.map((t) => t.at);
+        let look, colours, tint;
+        const colour = (c) => colours[c] || base.uInk,
+          paint = (on) => {
+            look = { roadbook: { steps: 5, dots: 1, lines: 0.75 }, flat: { steps: 7, dots: 0, lines: 0.35 }, glass: { steps: 0, dots: 0, lines: 0.5 } }[skin()] || { steps: 0, dots: 0, lines: 1 };
+            const probe = document.createElement("i"),
+              rgba = (c) => {
+                probe.style.color = "";
+                probe.style.color = c;
+                const v = getComputedStyle(probe).color, n = (v.match(/[\d.]+/g) || [0, 0, 0]).map(Number);
+                return [...n.slice(0, 3).map((x) => x / (/^color/.test(v) ? 1 : 255)), n[3] ?? 1];
+              },
+              rgb = (c) => rgba(c).slice(0, 3);
+            (on || canvas).after(probe);
+            const bg = rgb("var(--bg)"), sheet = on ? rgba(getComputedStyle(on).backgroundColor) : [0, 0, 0, 0], // glass lets the page through
+              all = [...tiers, from, to].map((t) => t.colour);
+            Object.assign(base, { uBg: bg.map((v, i) => v + (sheet[i] - v) * sheet[3]), uPanel: rgb("var(--float)"), uInk: rgb("var(--text)"), uBrand: rgb("var(--brand)"), uSteps: look.steps, uDots: look.dots, uDark: bg[0] + bg[1] + bg[2] < 1.2 ? 1 : 0 });
+            colours = Object.fromEntries(all.map((c) => [c, rgb(c)]));
+            tint = tiers.map((t) => colour(t.colour)).flat();
+            base.uC = colour(to.colour);
+            base.uC0 = colour(from.colour);
+            probe.remove();
           };
-        canvas.after(probe);
-        const bg = rgb("var(--bg)"), dark = bg[0] + bg[1] + bg[2] < 1.2 ? 1 : 0,
-          base = { uBg: bg, uPanel: rgb("var(--float)"), uInk: rgb("var(--text)"), uC: rgb(to.colour), uC0: rgb(from.colour), uBrand: rgb("var(--brand)"), uSteps: look.steps, uDots: look.dots, uDark: dark },
-          colours = Object.fromEntries(tiers.map((t) => [t.colour, rgb(t.colour)])), colour = (c) => colours[c] || base.uInk,
-          tint = tiers.map((t) => colour(t.colour)).flat(), rise = tiers.map((t) => t.at);
-        for (const t of [from, to]) colours[t.colour] ||= rgb(t.colour);
-        probe.remove();
+        paint(card);
         const make = (vs, fs) => {
           const p = gl.createProgram();
           for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
@@ -13943,7 +14113,8 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
           gl.linkProgram(p);
           return p;
         };
-        const progs = Object.fromEntries(Object.entries(RU_FS).map(([k, src]) => [k, make(RU_VS[k] || RU_FULL, `${RU_GLSL}\n${src}`)]));
+        const parts = card ? ["air", "land", "fog", "medal"] : ["sky", "land", "fog", "medal", "ember"],
+          progs = Object.fromEntries(Object.entries(RU_FS).filter(([k]) => parts.includes(k)).map(([k, src]) => [k, make(RU_VS[k] || RU_FULL, `${RU_GLSL}\n${src}`)]));
         for (const [k, p] of Object.entries(progs)) {
           if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
             console.warn("rank-up", k, gl.getProgramInfoLog(p), ...gl.getAttachedShaders(p).map((s) => gl.getShaderInfoLog(s)));
@@ -14003,9 +14174,9 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
           return v;
         };
         const at = (p, n) => gl.getAttribLocation(progs[p], n),
-          full = Object.fromEntries(["sky", "fog", "medal"].map((k) => [k, shapeOf([[at(k, "a"), 2]], new Float32Array([-1, -1, 3, -1, -1, 3]))])),
+          full = Object.fromEntries(parts.filter((k) => !RU_VS[k]).map((k) => [k, shapeOf([[at(k, "a"), 2]], new Float32Array([-1, -1, 3, -1, -1, 3]))])),
           hill = shapeOf([[at("land", "p"), 3], [at("land", "n"), 3]], land.data, land.idx),
-          embers = shapeOf([[at("ember", "e"), 4], [at("ember", "s"), 1]], sparks);
+          embers = progs.ember && shapeOf([[at("ember", "e"), 4], [at("ember", "s"), 1]], sparks);
         const use = (k, v) => {
           const p = progs[k];
           gl.useProgram(p);
@@ -14041,7 +14212,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         const api = {
           trail,
           forge,
-          dark,
+          paint,
           quality: 1,
           size(w, h) {
             W = w;
@@ -14055,12 +14226,13 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
             const p = [0, 1, 3].map((r) => M[r] * x + M[r + 4] * y + M[r + 8] * z + M[r + 12]);
             return [((p[0] / p[2]) * 0.5 + 0.5) * W, (0.5 - (p[1] / p[2]) * 0.5) * H];
           },
-          aim(eye, look, up) {
-            M = RU_M.view(eye, look, 0.52, W / H, up);
+          aim(eye, look, up, side) {
+            M = RU_M.view(eye, look, 0.52, W / H, up, side);
           },
           draw(s) {
             const X = canvas.width, Y = canvas.height,
               v = { ...base, uRes: [X, Y], uPx: scale, uT: s.time, uSun: [s.x * scale, Y - s.y * scale, s.r * scale], uMix: s.mix, uAlpha: s.world, uRay: s.ray, uM: M, uTall: RU_TALL, uTint: tint, uAt: rise, uScore: s.score, uLine: s.line, uRing: s.ring, uLines: look.lines, uSea: s.sea, uSunDir: s.sun, uFar: s.seaY + 0.12 };
+            const turned = RU_M.turn(s.yaw, s.pitch);
             gl.viewport(0, 0, X, Y);
             gl.clearColor(0, 0, 0, 0);
             gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -14072,7 +14244,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
               gl.drawArrays(gl.TRIANGLES, 0, 3);
             };
             if (s.world > 0) {
-              flat("sky");
+              flat(card ? "air" : "sky", card && { uRot: turned, uMorph: s.morph, uWay: s.way, uHeat: s.heat });
               gl.enable(gl.DEPTH_TEST);
               use("land", v);
               gl.bindVertexArray(hill);
@@ -14083,7 +14255,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
             const box = s.r * 2.4 * scale, cx = s.x * scale, cy = Y - s.y * scale;
             gl.enable(gl.SCISSOR_TEST);
             gl.scissor(Math.max(0, cx - box), Math.max(0, cy - box), box * 2, box * 2);
-            flat("medal", { uRot: RU_M.turn(s.yaw, s.pitch), uMorph: s.morph, uHeat: s.heat, uFill: s.fill, uGem0: GEMS[from.tier] || 0, uGem1: GEMS[to.tier] || 0, uDisp: { Diamond: 1, Elite: 1.5 }[to.tier] || 0, uHalo: s.halo, uAlpha: s.medal });
+            flat("medal", { uRot: turned, uMorph: s.morph, uHeat: s.heat, uFill: s.fill, uGem0: GEMS[from.tier] || 0, uGem1: GEMS[to.tier] || 0, uDisp: { Diamond: 1, Elite: 1.5 }[to.tier] || 0, uHalo: s.halo, uAlpha: s.medal });
             gl.disable(gl.SCISSOR_TEST);
             if (s.ember > 0 && s.ember < 2.1) {
               use("ember", { ...v, uE: s.ember, uKick: 0.8 + power * 0.09, uSquare: look.steps ? 1 : 0 });
@@ -14091,6 +14263,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
               gl.drawArrays(gl.POINTS, 0, count);
             }
           },
+          wait: () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)), // until what was drawn is really there
           drop: () => gl.getExtension("WEBGL_lose_context")?.loseContext(),
         };
         return api;
@@ -14116,7 +14289,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         };
       }
       // the whole mountain, from the side `yaw`
-      const ruAim = (scene, F, yaw) => scene.aim([Math.cos(yaw) * F.d, F.mid + 0.13 * F.d, Math.sin(yaw) * F.d], [0, F.mid, 0], F.up);
+      const ruAim = (scene, F, yaw) => scene.aim([Math.cos(yaw) * F.d, F.mid + 0.13 * F.d, Math.sin(yaw) * F.d], [0, F.mid, 0], F.up, F.side);
       // the names of the ranks from `least` up, written where their ground ends on the right
       function ruNames(scene, texts, F, yaw, tiers, least, now, below) {
         ruAim(scene, F, yaw);
@@ -14140,8 +14313,8 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         const S = { yaw: 0, pitch: 0, spin: 0, goal: null, touched: 0, shown: false };
         S.turn = () => {
           S.goal = (Math.round(S.yaw / Math.PI) + 1) * Math.PI;
+          S.turning = true;
           S.touched = performance.now();
-          setTimeout(() => (S.goal = null), 900);
         };
         S.tick = (dt, alone) => {
           S.yaw += S.spin * dt;
@@ -14154,6 +14327,8 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
           const home = Math.round((S.yaw + S.spin * 260) / Math.PI) * Math.PI;
           S.yaw += (S.goal != null ? S.goal - S.yaw : home - S.yaw) * (1 - Math.exp(-dt / 210));
           S.pitch *= Math.exp(-dt / 220);
+          // it has turned when it is round, however few frames a slow machine draws
+          if (S.turning && (S.goal == null || Math.abs(S.goal - S.yaw) < 0.02)) (S.goal = null), (S.turning = false);
         };
         stage.onpointerdown = (e) => {
           if (!ready()) return;
@@ -14171,10 +14346,10 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
           S.pitch = clamp(S.pitch + dy * 0.008, -0.8, 0.8);
           S.touched = performance.now();
         };
-        stage.onpointerup = stage.onpointercancel = () => {
+        stage.onpointerup = stage.onpointercancel = (e) => {
           S.dragged = S.held?.far > 8;
           S.held = null;
-          buzz("light");
+          if (e.type === "pointerup") buzz("light"); // cancelled: the finger was scrolling the page
         };
         stage.onclick = (e) => {
           if (!ready()) return;
@@ -14374,6 +14549,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
             ROOM = null;
             scene?.drop();
             el.remove();
+            heroWake();
             then?.();
           };
           el.classList.add("out");
@@ -14426,6 +14602,271 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
           }),
         );
       }
+      // ------------------------------------------------------------------ the top of the Ranks page
+      // Your overall rank as the thing itself: the crest hanging in its own light beside the mountain, coloured as far up as
+      // you have come, with each discipline where it stands. The flat ridge and badge are drawn first and stay where there
+      // is no WebGL2. One scene serves as long as the app is open: it is moved into the page again at every render.
+      let HERO = null;
+      const crestBack = (o) => ["Better than", `${o.better}%`, "of athletes"],
+        crestStage = (o, size) => `<button type="button" class="rk-crest" aria-label="Turn the crest over: ${esc(crestBack(o).join(", "))}">${tierBadge(o, size)}</button>`;
+      function heroBuild(o, host) {
+        const el = document.createElement("div"),
+          tiers = BOOT.tiers;
+        el.className = "rk-live";
+        el.innerHTML = `<canvas aria-hidden="true"></canvas><svg class="ru-map" aria-hidden="true"><path class="was"/><path class="on"/><g class="tags">${"<text></text>".repeat(tiers.length)}</g><g class="ties"></g><path class="me" d="M0,-21l11,19h-22z"/></svg>`;
+        host.prepend(el);
+        const scene = summitScene($("canvas", el), { from: o, to: o, tiers, power: 0, back: crestBack(o), card: host });
+        if (!scene) return el.remove(), null;
+        const H = { el, scene, host, S: null, raf: 0, last: 0, clock: 0, pace: 1, seen: 0, t0: -1e9, m0: -1e9, was: o, is: o, look: [0, 0], orbit: 0, slow: 0, n: 0, still: false };
+        $("canvas", el).addEventListener("webglcontextlost", () => {
+          if (HERO !== H) return;
+          HERO = null;
+          H.host.classList.remove("live");
+          el.remove();
+          cancelAnimationFrame(H.raf);
+          $(".rk-crest", H.host).onclick = rankLadder; // back to the flat one, until the page is drawn again
+        });
+        H.sees = new IntersectionObserver((l) => ((H.inView = l[l.length - 1].isIntersecting), heroWake()));
+        return H;
+      }
+      const heroShown = () => HERO?.host.isConnected && HERO.inView !== false && !document.hidden && !RANKUP && !ROOM && !$("#modalRoot .modal");
+      // it moves while somebody is there, and stands still a while after the last touch
+      function heroWake() {
+        if (!HERO) return;
+        HERO.seen = performance.now();
+        if (HERO.raf || !heroShown()) return;
+        HERO.last = HERO.seen;
+        HERO.raf = requestAnimationFrame(heroBeat);
+      }
+      function heroBeat(t) {
+        const H = HERO;
+        if (!H) return;
+        H.raf = 0;
+        if (!heroShown()) return;
+        const dt = t - H.last,
+          S = H.S,
+          busy = t - H.t0 < 2600 || t - H.m0 < 1300 || S.held || H.hold || Math.abs(H.orbit) > 0.002 || Math.abs(S.spin) > 1e-4 || S.goal != null || t - S.touched < 900,
+          still = calm() || H.still,
+          again = () => (H.raf = requestAnimationFrame(heroBeat));
+        if (!busy && still && H.pace < 0.02) return;
+        if (!busy && dt < 30) return again(); // hanging there, half the frames are plenty
+        H.last = t;
+        if (++H.n > 2 && dt < 1500) H.slow += (dt - H.slow) * 0.3;
+        if (H.slow > (busy ? 40 : 60) && H.n > 5) {
+          if (H.scene.quality > 0.4) (H.scene.quality *= 0.65), H.scene.size(H.F.W, H.F.H);
+          else H.still = true; // no graphics card to speak of: a picture, that turns when it is turned
+          H.slow = H.n = 0;
+        }
+        const step = Math.min(dt, 250),
+          rest = still || t - H.seen > 20000;
+        H.pace += ((rest ? 0 : 1) - H.pace) * (1 - Math.exp(-step / 900));
+        H.clock += step * H.pace;
+        if (!H.hold) H.orbit *= Math.exp(-step / 320);
+        S.tick(step, t - H.t0 - 1600);
+        if (S.shown && !H.told) store.set("crest.turned", (H.told = true));
+        heroFrame(t);
+        if (busy || H.pace > 0.02) again();
+      }
+      // one picture of it, at time `t` of the page
+      function heroFrame(t) {
+        const { F, S, scene, is, host } = HERO,
+          k = (from, ms, f = ease.out) => f(clamp((t - from) / ms, 0, 1)),
+          inn = k(HERO.t0, 900),
+          up = k(HERO.t0 + 150, 1500, ease.inOut),
+          morph = k(HERO.m0, 700, ease.inOut),
+          heat = HERO.hot ? Math.sin(Math.PI * clamp((t - HERO.m0) / 1300, 0, 1)) : 0,
+          c = HERO.clock,
+          now = host.getBoundingClientRect(),
+          want = calm() || HERO.still ? [0, 0] : [HERO.aim?.[0] || 0, (HERO.aim?.[1] || 0) + clamp((HERO.top - now.top) / 700, -0.4, 0.4)];
+        HERO.look = HERO.look.map((v, i) => v + (want[i] - v) * 0.12);
+        const yaw = HERO.yaw + HERO.orbit + HERO.look[0] * 0.07 + Math.sin(c / 5200) * 0.025,
+          score = F.sea0 + (HERO.was.score + (is.score - HERO.was.score) * morph - F.sea0) * up;
+        ruAim(scene, F, yaw);
+        scene.draw({
+          time: 12 + c / 1000,
+          x: F.x,
+          y: F.y,
+          r: F.r * (0.72 + 0.28 * inn),
+          mix: morph,
+          world: 1,
+          ray: k(HERO.t0 + 200, 1300),
+          score,
+          line: is.next_at ?? -99,
+          ring: 0.3 * up + heat,
+          sea: F.low,
+          seaY: F.sea,
+          fog: 0,
+          blast: 1,
+          rise: 0,
+          sun: [Math.cos(yaw + 0.9) * 0.72, 0.62, Math.sin(yaw + 0.9) * 0.72],
+          yaw: S.yaw + (1 - k(HERO.t0, 1700)) * Math.PI * 3 + HERO.look[0] * 0.42 + Math.sin(c / 1500) * 0.15,
+          pitch: S.pitch + HERO.look[1] * 0.5 + Math.sin(c / 2100) * 0.05 - 0.03,
+          morph,
+          heat: heat * 0.8,
+          fill: 0,
+          halo: 0,
+          medal: inn,
+          ember: 0,
+          way: is.way * up,
+        });
+        const { map, path, pins, at } = HERO,
+          pts = ruSmooth(path.map((p) => scene.spot(p)));
+        map.was.setAttribute("d", ruLine(pts.filter((p, i) => at[i] <= score && p[1] < F.H - 30)));
+        map.on.setAttribute("d", ruLine(pts.filter((_, i) => at[i] >= score - 1)));
+        map.on.style.opacity = up * 0.8;
+        const [x, y] = scene.spot(scene.trail(score));
+        map.me.setAttribute("transform", `translate(${x.toFixed(1)},${y.toFixed(1)})`);
+        map.tags.style.opacity = up * (1 - clamp(Math.abs(HERO.orbit) * 9, 0, 1));
+        pins.forEach((p, i) => {
+          const [px, py] = scene.spot(p.spot),
+            see = k(HERO.t0 + 1100 + i * 110, 380);
+          p.tie.setAttribute("d", `M${p.x},${p.y}L${px.toFixed(1)},${py.toFixed(1)}`);
+          p.dot.setAttribute("transform", `translate(${px.toFixed(1)},${py.toFixed(1)})`);
+          for (const n of [p.tie, p.dot, p.chip]) n.style.opacity = see;
+        });
+      }
+      function rankHero(d) {
+        rankPeak($("#peak"), d);
+        const o = d.overall,
+          host = $("#content :is(.rk-hero, .mrk-hero)"),
+          peak = $("#peak"),
+          stage = host && $(".rk-crest", host);
+        if (!o || !stage) return;
+        const fresh = !HERO;
+        try {
+          HERO ||= heroBuild(o, host);
+        } catch (e) {
+          console.warn("the crest on Ranks", e); // the flat one says the same
+        }
+        if (!HERO) return void (stage.onclick = rankLadder);
+        const H = HERO,
+          moved = H.host !== host || fresh,
+          entering = $("#content").matches(".enter"),
+          name = (t) => t.tier + t.div,
+          { scene, el } = H;
+        if (moved) {
+          H.sees.disconnect();
+          H.host = host;
+          host.prepend(el);
+          H.sees.observe(host);
+          H.inView = true;
+          const S = ruHands(stage, () => HERO === H);
+          if (H.S && !entering) S.yaw = H.S.yaw;
+          S.shown = H.told ??= !!store.get("crest.turned", false);
+          H.S = S;
+          peak.onpointerdown = (e) => {
+            if (e.target.closest(".pk-pin")) return;
+            H.hold = { x: e.clientX, far: 0, id: e.pointerId };
+            peak.setPointerCapture(e.pointerId);
+          };
+          peak.onpointermove = (e) => {
+            if (!H.hold) return;
+            const dx = e.clientX - H.hold.x;
+            H.hold.x = e.clientX;
+            H.hold.far += Math.abs(dx);
+            H.orbit = clamp(H.orbit - dx * 0.004 * (1 - Math.min(0.9, Math.abs(H.orbit) / 0.9)), -0.9, 0.9);
+          };
+          peak.onpointerup = peak.onpointercancel = () => ((H.far = H.hold?.far || 0), (H.hold = null));
+          peak.onclick = (e) => {
+            e.stopPropagation();
+            if (H.far < 8) medalRoom();
+          };
+        }
+        host.classList.add("live");
+        scene.paint(host);
+        if (name(H.is) !== name(o) || H.is.score !== o.score) {
+          H.hot = name(H.is) !== name(o); // a new rank is forged in front of you, a few points only move you up
+          H.was = H.is;
+          H.is = o;
+          scene.forge(H.was, o, crestBack(o));
+          H.m0 = performance.now() + 250;
+        }
+        const list = d.tiers,
+          no = list.findIndex((t) => t.tier === o.tier),
+          first = list[no].at,
+          to = o.next_at ?? 100;
+        H.is.way = clamp((o.score - first) / (to - first || 1), 0.01, 1);
+        // ---- how it is framed: beside the words on a wide card, under them on a narrow one
+        const rect = host.getBoundingClientRect(),
+          box = { left: rect.left + host.clientLeft, top: rect.top + host.clientTop }, // inside the border, where the scene lies
+          st = stage.getBoundingClientRect(),
+          pk = peak.getBoundingClientRect(),
+          W = host.clientWidth,
+          wide = W > 760,
+          h = pk.bottom - box.top + 14,
+          pins = [...d.by_sport].sort((a, b) => b.score - a.score),
+          low = clamp(Math.min(o.score, ...pins.map((p) => p.score)) - 14, 4, 45), // where the clouds lie
+          floor = h - (wide ? 48 : 58);
+        H.F = { W, H: h, x: st.left - box.left + st.width / 2, y: st.top - box.top + st.height / 2, r: st.width / 2.12, d: 1.4, up: 0, side: wide ? 0.34 : -0.04, mid: ((low + 100) / 200) * RU_TALL, sea: (h - floor) / h + 0.1, low, sea0: Math.max(low + 8, pins[pins.length - 1].score - 14) };
+        H.top = rect.top;
+        el.style.height = h + "px";
+        scene.size(W, h);
+        const svg = $("svg", el),
+          q = (c) => $(c, svg);
+        svg.setAttribute("viewBox", `0 0 ${W} ${h}`);
+        H.map = { was: q(".was"), on: q(".on"), me: q(".me"), tags: q(".tags") };
+        H.at = [...Array(56)].map((_, i) => H.F.sea0 + ((99 - H.F.sea0) * i) / 55);
+        H.path = H.at.map((v) => scene.trail(v));
+        H.yaw = scene.trail((o.score + pins[0].score + pins[pins.length - 1].score) / 3)[3] + 0.06;
+        // as near as it can be with the summit in the picture and no rock behind the words
+        const said = wide ? $(".rk-id", host).getBoundingClientRect() : { right: 0, bottom: pk.top + 8 },
+          clear = [said.right - box.left + 14, said.bottom - box.top + 8], // where the words end
+          foot = scene.trail(low + 14),
+          rim = wide ? [97, 93, 88, 82, 75, 67, 58, 48, 36, 22].filter((v) => v > low).flatMap((v) => [...Array(12)].map((_, i) => scene.trail(v, H.yaw + 0.3 + i * 0.18))) : [];
+        for (let i = 0; i < 24; i++) {
+          H.F.d *= 1.07;
+          H.F.up = 0;
+          ruAim(scene, H.F, H.yaw);
+          H.F.up = (2 * (scene.spot(foot)[1] - floor)) / h;
+          ruAim(scene, H.F, H.yaw);
+          if (scene.spot([0, RU_TALL, 0])[1] > (wide ? 46 : clear[1]) && rim.every((p) => ((p = scene.spot(p)), p[0] > clear[0] || p[1] > clear[1]))) break;
+        }
+        ruNames(scene, $$("text", H.map.tags), H.F, H.yaw, list, list.filter((t) => t.at <= low).length, no, 40);
+        // each discipline is named in a column beside the mountain, at its own height
+        const spots = pins.map((p) => scene.trail(p.score)),
+          on = spots.map((p) => scene.spot(p)),
+          left = Math.max(wide ? 330 : 46, Math.min(...on.map((p) => p[0])) - (wide ? 110 : 84));
+        let free = left < clear[0] ? clear[1] - 14 : -99; // and never over the words
+        const ys = on.map((p) => (free = Math.max(p[1], free + 31))),
+          over = Math.max(0, ys[ys.length - 1] - (h - 40)),
+          pinBox = document.createElement("div");
+        q(".ties").innerHTML = pins.map((p) => `<path style="stroke:${col(p.sport)}"/><circle r="4" style="fill:${col(p.sport)}"/>`).join("");
+        pinBox.className = "pins";
+        pinBox.style.cssText = `left:${box.left - pk.left}px;top:${box.top - pk.top}px`;
+        pinBox.innerHTML = pins.map((p, i) => `<button type="button" class="pk-pin" ${lk("sport", p.sport)} data-pin="${esc(p.sport)}" style="left:${left.toFixed(1)}px;top:${(ys[i] - over).toFixed(1)}px;--c:${col(p.sport)}" title="${esc(p.sport)}: ${esc(p.tier)}${p.div ? " " + p.div : ""}">${sportIcon(p.sport)}${p.score}</button>`).join("");
+        peak.append(pinBox);
+        const ties = $$(".ties > *", svg);
+        H.pins = $$(".pk-pin", pinBox).map((chip, i) => {
+          chip.onclick = (e) => {
+            e.stopPropagation();
+            $(`#content .rk-d[data-rk="${chip.dataset.pin}"], #mrkChips [data-chip="${chip.dataset.pin}"]`)?.click();
+          };
+          return { chip, spot: spots[i], x: left + chip.offsetWidth / 2, y: ys[i] - over, tie: ties[i * 2], dot: ties[i * 2 + 1] };
+        });
+        heroFrame(performance.now());
+        if (fresh) {
+          // the first one builds the shaders, the second says how fast this machine really is
+          scene.wait();
+          const t = performance.now();
+          heroFrame(t);
+          scene.wait();
+          if (performance.now() - t > 90) (H.still = H.S.shown = true), (scene.quality = 0.5), scene.size(W, h);
+          if (calm() || H.still) H.pace = 0;
+        }
+        if (moved && !calm() && !H.still && (fresh || entering)) H.t0 = performance.now();
+        heroFrame(performance.now());
+        heroWake();
+      }
+      for (const n of ["pointermove", "pointerdown", "keydown", "click", "wheel", "touchmove"]) document.addEventListener(n, heroWake, { passive: true, capture: true });
+      document.addEventListener("scroll", heroWake, { passive: true, capture: true });
+      document.addEventListener("visibilitychange", () => (HERO || PAGE !== "ranks" || document.hidden ? heroWake() : CHARTS.forEach((f) => f())));
+      // the crest looks where the mouse is
+      document.addEventListener("pointermove", (e) => {
+        if (!HERO?.host.isConnected || e.pointerType !== "mouse") return;
+        const r = HERO.host.getBoundingClientRect();
+        HERO.aim = [clamp((e.clientX - r.left - HERO.F.x) / 700, -1, 1), clamp((e.clientY - r.top - HERO.F.y) / 500, -1, 1)];
+      }, { passive: true });
+
       // the way in, on the Ranks page: a few of them on a shelf, and how many there are
       function roomDoor(d) {
         const own = [...d.events, ...d.multi, ...d.off_bike, ...d.power].filter((e) => e.have && (!e.floor || e.went)).map((e) => (e.floor ? e.went : e)).sort((a, b) => b.score - a.score);
@@ -14652,6 +15093,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
             RANKUP = null;
             scene?.drop();
             el.remove();
+            heroWake();
             if (now_) return;
             next && next();
           };
@@ -15134,13 +15576,13 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         <b>${esc(t.tier)}${t.div ? " " + t.div : ""}</b>
         <span class="rk-dm">${sub ? esc(sub) : `${t.score} &middot; ${beats(t)} &middot; ${esc(gapTo(t))}`}</span>
         <i class="rk-mini"><i style="width:${Math.max(3, t.pct || 0)}%"></i></i></span></button>`;
-        CHARTS.push(() => rankPeak($("#peak"), d));
+        CHARTS.push(() => rankHero(d));
         c.innerHTML = `<div class="page">
   <div class="card rk-hero" style="--c:${o ? o.colour : "var(--muted)"}">
     ${
       o
         ? `<div class="rk-top">
-      <div class="rk-crest" onclick="rankLadder()" title="See the whole ladder">${tierBadge(o, 124)}</div>
+      ${crestStage(o, 124)}
       <div class="rk-id" onclick="rankLadder()" title="See the whole ladder">
         <div class="rk-eyebrow">Overall rank &middot; ${d.by_sport.length} discipline${d.by_sport.length === 1 ? "" : "s"}</div>
         <div class="rk-name">${esc(o.tier)}${o.div ? `<em>${o.div}</em>` : ""}</div>
@@ -22718,18 +23160,18 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         if (RANK_SPORT !== "All" && !d.by_sport.some((s) => s.sport === RANK_SPORT)) RANK_SPORT = "All";
         const show = (s) => RANK_SPORT === "All" || RANK_SPORT === s;
         const chips = ["All", ...d.by_sport.map((s) => s.sport)];
-        CHARTS.push(() => rankPeak($("#peak"), d));
+        CHARTS.push(() => rankHero(d));
         c.innerHTML = `<div class="page">
   <div class="mday"><b>Your ranks</b><span>Graded for a ${d.sex === "F" ? "woman" : "man"} of ${d.age}</span></div>${exclNote(d)}
 
   ${
     o
-      ? `<button class="mhero mrk-hero" style="--c:${o.colour}" onclick="rankLadder()">
-    <div class="hb">${tierBadge(o, 84)}</div>
-    <div class="hw"><span class="small muted">Overall rank</span><h2>${esc(o.tier)}${o.div ? `<em>${o.div}</em>` : ""}</h2>
-      <p>${o.cls ? esc(o.cls) + " · " : ""}${o.score} / 100 · better than ${o.better}%</p></div>
+      ? `<div class="mhero mrk-hero" style="--c:${o.colour}">
+    <div class="hb">${crestStage(o, 84)}</div>
+    <button type="button" class="hw" onclick="rankLadder()"><span class="small">Overall rank</span><h2>${esc(o.tier)}${o.div ? `<em>${o.div}</em>` : ""}</h2>
+      <p>${o.cls ? esc(o.cls) + " · " : ""}${o.score} / 100 · better than ${o.better}%</p></button>
     <div class="hl">${peakBox}</div>
-    <div class="hf small muted">${I("medal")}See the whole ladder ${I("right")}</div></button>`
+    <button type="button" class="hf small muted" onclick="rankLadder()">${I("medal")}See the whole ladder ${I("right")}</button></div>`
       : `<div class="mhero" style="--c:var(--muted)"><div class="top">${I("medal")}<span class="small muted">No ranks yet</span></div>
       <h2>Log a session to get graded</h2><p>Log a workout or a race result and your bests get a rank.</p>
       <div class="acts"><button class="btn primary" onclick="openWorkout()">${I("plus")}Log workout</button></div></div>`
@@ -23816,6 +24258,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         const last = window.EC_OPEN || store.get("page", "dashboard"); // EC_OPEN: a widget was tapped (bridge.js)
         await go(NAV.flatMap((x) => x[1]).some((x) => x[0] === last) ? last : "dashboard");
         if (!BOOT.setup_done) openSetup();
+        (window.requestIdleCallback || ((f) => setTimeout(f, 2500)))(() => ruLand()); // the mountain, before anybody asks for it
         const wxTick = async () => {
           if ((await syncWeather().catch(() => false)) && !$("#modalRoot").innerHTML) render(true);
         };
