@@ -4065,6 +4065,7 @@
         max-width: 100%;
         height: min(54vh, 480px);
         aspect-ratio: 4 / 5;
+        -webkit-touch-callout: default;
         border-radius: var(--r-md);
         background: var(--well);
         box-shadow: var(--shadow-lg);
@@ -9567,8 +9568,11 @@
         PAGE,
         CHARTS = [];
 
+      // reads newer than the bridge some phones still have; EC_BRIDGE says this one knows them (see Api.what_if)
+      const NEW_READS = new Set(["say", "say_hints", "explain", "settings_index", "setup_from_log"]);
       async function call(name, ...args) {
         try {
+          if (window.EC_MOBILE && !window.EC_BRIDGE && NEW_READS.has(name)) return await API.what_if({ ask: [name, args] });
           return await API[name](...args);
         } catch (e) {
           toast("Something went wrong", String((e && e.message) || e), "bad");
@@ -18234,6 +18238,7 @@
         }));
         $("#cardGo").onclick = async () => {
           if (!blob) return;
+          if (MOBILE && !window.EC_BRIDGE) return formError("Press and hold the picture to save or share it. This button works from the next version of the app.");
           const b64 = await new Promise((r) => { const f = new FileReader(); f.onload = () => r(f.result.split(",")[1]); f.readAsDataURL(blob); });
           const r = await call("save_image", name + ".png", b64);
           if (r && r.ok === false) return formError(r.error);

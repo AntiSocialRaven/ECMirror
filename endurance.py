@@ -4094,6 +4094,7 @@ def is_theirs(ref):
 
 
 WEEK_MODES = ("Normal", "Busy", "Holiday", "Illness")
+ASKS = ("say", "say_hints", "explain", "settings_index", "setup_from_log")  # reads newer than some phones' bridge
 
 
 def apply_weeks(weeks, cfgs, today):
@@ -12266,8 +12267,14 @@ class Api:
     def what_if(self, change=None):
         """Read-only: the plan with `change` applied, beside the plan as it stands, and what that does to race day.
         change: edits [{ref, date, sport?, dur_s?, tss?, desc?, pinned?}] (a ref of "" adds a session; date None
-        skips), locks [{date, kind}], unlock [date], profile {key: value}, race_date. Nothing is written."""
+        skips), locks [{date, kind}], unlock [date], profile {key: value}, race_date. Nothing is written.
+        `ask` [method, args] passes one of ASKS through instead. A phone gets this file from the mirror but keeps the
+        bridge of its last build, and an old bridge stores the whole database after any call it doesn't know to be a
+        read; this one it knows."""
         change = change or {}
+        if change.get("ask"):
+            name, args = change["ask"]
+            return getattr(self, name)(*args) if name in ASKS else dict(ok=False, error="Not something to ask")
         prof, bad = clean_tuning(change.get("profile") or {})  # previewed exactly as it would be saved
         if bad:
             return dict(ok=False, error=bad)
