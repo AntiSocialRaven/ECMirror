@@ -612,22 +612,26 @@ AGE_CURVE = {
 # record-holder. A locally competitive runner, clearly ahead of most of a real field, read as barely above
 # Iron. These bands are re-spaced so a strong-but-human performance lands where it reads as strong.
 #
-# Read them off the 5K of an 18-year-old man, the event most people can judge: Platinum 21:00, Emerald 18:57, Ruby
-# 17:15, Diamond 15:50, Champion 15:00, Elite 14:09. Diamond starts where high school elite does, about the best one in
-# a hundred; a varsity runner placed it at 15:49, and the counts agree. Elite is what only a few high schoolers ever
-# ran. Champion is there because every second costs more up there: with Diamond alone a step was 31 to 36 s of a 5K,
-# as long as one at 20:00, where it takes far less work.
+# The lines are one set, not a list of numbers: move one and the others have to follow (records_selftest checks it).
+# Elite (14:09 for the 5K of a man of 18) and Champion (15:00, the fifth runner of a top Division I team) are fixed,
+# judged by people who race there. Below them every step is a little longer than the one above, because a second costs
+# more the faster you are: 17 s a division in Champion, then 20, 24, 32, 42, 60, 88, 132. So each tier is also rarer
+# than the last by a factor that grows evenly. The lines come out at 15:59, 17:13, 18:48, 20:56, 23:57, 28:22, 35:00.
+#
+# The score is what makes that possible: among men of 20 to 30 it is a bell curve (Running Level's 5, 20, 50, 80 and
+# 95 % of the 5K fit a mean of 55.8 and a spread of 9.5 within 0.15 points; the marathon gives the same curve). It puts
+# one high school boy in 162 under 16:00, and the season's results count one in 167.
 TIERS = [
-    ("Iron",     0,  34, "", "#8a919c"),
-    ("Bronze",  34,  44, "", "#b5783c"),
-    ("Silver",  44,  53, "", "#9aa5b1"),
-    ("Gold",    53,  60, "", "#d9a521"),
-    ("Platinum",60,  66.5, "", "#2fb8bf"),
-    ("Emerald", 66.5, 73, "", "#17b26a"),
-    ("Ruby",    73,  79.6, "", "#e03131"),
-    ("Diamond", 79.6, 84, "", "#4f8dff"),
-    ("Champion", 84, 89, "", "#ec4899"),
-    ("Elite",   89, None, "World Class", "#b45bff"),
+    ("Iron",     0,    36,   "", "#8a919c"),
+    ("Bronze",   36,   44.4, "", "#b5783c"),
+    ("Silver",   44.4, 52.6, "", "#9aa5b1"),
+    ("Gold",     52.6, 60.2, "", "#d9a521"),
+    ("Platinum", 60.2, 67,   "", "#2fb8bf"),
+    ("Emerald",  67,   73.2, "", "#17b26a"),
+    ("Ruby",     73.2, 78.8, "", "#e03131"),
+    ("Diamond",  78.8, 84,   "", "#4f8dff"),
+    ("Champion", 84,   89,   "", "#ec4899"),
+    ("Elite",    89,   None, "World Class", "#b45bff"),
 ]
 TIER_LIST = [dict(tier=n, at=lo, cls=lab, colour=c) for n, lo, _, lab, c in TIERS]  # the way the screens want them
 
@@ -2437,9 +2441,10 @@ def ref_for(p, key):
 
 # score -> % of people who train and race that it beats. ponytail: a fixed curve read off age-grade spreads (a parkrun
 # or road-race field centres near 50-55%, 70% is "regional class", 80% "national"); a no-server app has no field of
-# its own to rank against. Bike power and the engine scores share the ladder, so they share the curve.
-BETTER_THAN = ((0, 0), (30, 5), (40, 15), (50, 45), (55, 62), (60, 75), (65, 86), (70, 93), (75, 97), (80, 99),
-               (85, 99.7), (90, 99.95), (100, 99.99))
+# its own to rank against. Bike power and the engine scores share the ladder, so they share the curve. From 75 up it
+# follows the bell curve described at TIERS, which the counts of high school times bear out.
+BETTER_THAN = ((0, 0), (30, 5), (40, 15), (50, 45), (55, 62), (60, 75), (65, 86), (70, 93), (75, 97.8), (80, 99.4),
+               (85, 99.9), (90, 99.98), (100, 99.99))
 
 
 def better_than(score):
