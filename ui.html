@@ -14691,8 +14691,10 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
               paper.innerHTML = words.pop();
               document.body.append(paper);
               paper.offsetHeight;
-            } else {
+            } else if (paper.isConnected) {
               paper.remove();
+              ruFaces(gold, gold, crestBack(gold));
+            } else {
               try {
                 HERO ||= heroBuild(gold, null);
               } catch (e) {
@@ -22824,6 +22826,9 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         });
       }
 
+      window.addEventListener("ec-new-version", () =>
+        toast("A new version is ready", "It is used the next time you open Massif.", "info", window.ecRestart && { label: "Use it now", run: window.ecRestart }),
+      );
       async function drawAppSource() {
         const st = await call("assets_state");
         const live = st.live,
@@ -22832,7 +22837,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
           live.from === "bundled"
             ? "the copy in this app"
             : live.saved
-              ? `a copy saved from ${live.label}`
+              ? `${live.label}, saved on this phone${live.next ? ". A newer one is ready for the next start" : ""}`
               : live.from === "pc"
                 ? `${live.label}, over Wi-Fi`
                 : "the latest release";
