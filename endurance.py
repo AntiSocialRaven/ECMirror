@@ -15543,7 +15543,8 @@ class Api:
     @_locked
     def pr_history(self, sport, key):
         """Read-only: every dated go at a result, a distance, a power or a threshold, best of each day, oldest first and
-        graded the way its rank is. `floor` marks the average of a longer session. `guess` is what the athlete's other
+        graded the way its rank is. `floor` marks the average of a longer session, `easy` the distance itself, only not
+        run or ridden for the result. `guess` is what the athlete's other
         results say about it today, where there is anything honest to go by."""
         rows, races, af = self._workouts(), self._races(forecast=False), age_factor(P.get("age", 30), _female(P))
         watts, kg = key[0] == "p" or (sport, key) == ("Bike", "thr"), P.get("weight_kg") or 0
@@ -15572,9 +15573,15 @@ class Api:
                 old = by_day.get(h[1])
                 if not old or (h[0] > old[0] if watts else h[0] < old[0]):
                     by_day[h[1]] = h
-        points = [dict(date=d, val=round(h[0], 1), time=show(h[0]), score=round(grade(h[0]), 1), source=h[2],
-                       floor=key != "thr" and only_average(h), wid=h[3] if len(h) > 3 else 0)
-                  for d, h in sorted(by_day.items())]
+        points, top = [], 0.0
+        for d, h in sorted(by_day.items()):
+            score, floor = grade(h[0]), key != "thr" and only_average(h)
+            # the distance exactly, but jogged: a result, though no attempt. A best so far always counts as one
+            gone_for = h[4] if len(h) > 4 else key == "thr" or not watts or score >= 0.93 * top
+            points.append(dict(date=d, val=round(h[0], 1), time=show(h[0]), score=round(score, 1), source=h[2],
+                               floor=floor, easy=not floor and not gone_for and score <= top,
+                               wid=h[3] if len(h) > 3 else 0))
+            top = top if floor else max(top, score)
         r = records(rows, races, P)
         e = next((x for x in r["events"] + r["power"] if (x["sport"], x["key"]) == (sport, key)), None)
         got = rank_guess(P, r, e, self._series()[-1][1]) if e else None
