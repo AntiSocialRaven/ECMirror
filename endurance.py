@@ -611,15 +611,19 @@ AGE_CURVE = {
 # performances within a few percent of the outright world record - i.e. for nobody who isn't a professional
 # record-holder. A locally competitive runner, clearly ahead of most of a real field, read as barely above
 # Iron. These bands are re-spaced so a strong-but-human performance lands where it reads as strong.
+#
+# Read them off the 5K of an 18-year-old man, the event most people can judge: Platinum 21:00, Emerald 18:57, Ruby
+# 17:15, Diamond 15:50, Elite 14:09. Diamond starts where high school elite does, about the best one in a hundred;
+# a varsity runner placed it at 15:49, and the counts agree. Elite is what only a few high schoolers ever ran.
 TIERS = [
     ("Iron",     0,  34, "", "#8a919c"),
     ("Bronze",  34,  44, "", "#b5783c"),
     ("Silver",  44,  53, "", "#9aa5b1"),
-    ("Gold",    53,  61, "", "#d9a521"),
-    ("Platinum",61,  68, "", "#2fb8bf"),
-    ("Emerald", 68,  75, "", "#17b26a"),
-    ("Ruby",    75,  82, "", "#e03131"),
-    ("Diamond", 82,  89, "", "#4f8dff"),
+    ("Gold",    53,  60, "", "#d9a521"),
+    ("Platinum",60,  66.5, "", "#2fb8bf"),
+    ("Emerald", 66.5, 73, "", "#17b26a"),
+    ("Ruby",    73,  79.6, "", "#e03131"),
+    ("Diamond", 79.6, 89, "", "#4f8dff"),
     ("Elite",   89, None, "World Class", "#b45bff"),
 ]
 TIER_LIST = [dict(tier=n, at=lo, cls=lab, colour=c) for n, lo, _, lab, c in TIERS]  # the way the screens want them
