@@ -619,6 +619,7 @@ TIERS = [
     ("Diamond", 82,  89, "", "#4f8dff"),
     ("Elite",   89, None, "World Class", "#b45bff"),
 ]
+TIER_LIST = [dict(tier=n, at=lo, cls=lab, colour=c) for n, lo, _, lab, c in TIERS]  # the way the screens want them
 
 WINDOW_SLACK = 1.15  # how far a block of splits may overshoot the target before it stops counting as that effort
 
@@ -3441,6 +3442,69 @@ def next_step(steps, score, now, power=False):
                 pace="" if power else up["pace"])
 
 
+def rank_of(e):
+    return e["tier"], e["div"]
+
+
+def to_secs(t):
+    """The seconds in a clock or a pace as shown ("18:21", "1:32:05", "4:14/km")."""
+    return parse_clock(re.match(r"[\d:]+", t).group())
+
+
+def beats(e, old):
+    """Whether a best is better than the one before it: half a second, or a whole watt."""
+    if e.get("secs"):
+        return e["secs"] < old["secs"] - 0.5
+    return float(e["time"].split()[0]) >= float(old["time"].split()[0]) + 1
+
+
+def rungs(e):
+    """Every division from the bottom up with the result it takes: what the rank-up climbs past. The engine's own
+    tables start at Bronze, the first rank worth quoting a time for; someone still in Iron climbs too."""
+    up = [dict(tier=s["tier"], div=s["div"], colour=s["colour"], at=s["at"],
+               time=s["pace"] if s["pace"].endswith(" W") else s["time"]) for s in reversed(e["steps"])]
+    lo, base = up[0]["at"], up[0]["time"]
+    iron = []
+    for div, k in (("III", 0), ("II", 1), ("I", 2)):
+        at, need = lo * k / 3, ""
+        if k and base.endswith(" W"):
+            need = f"{float(base[:-2]) * k / 3:.0f} W"
+        elif k:
+            need = hms(to_secs(base) * 3 / k) + re.sub(r"^[\d:]+", "", base)
+        iron.append(dict(tier=TIERS[0][0], div=div, colour=TIERS[0][4], at=round(at, 1), time=need))
+    return iron + up
+
+
+def climbed(key, old, e):
+    """One new best the way the celebration tells it: from where to where, the lines crossed on the way (lowest first)
+    with what each one takes, how far inside the last one it landed, and the next one up."""
+    if old and old["floor"] and rank_of(old) == rank_of(e):
+        old = None  # an average had already put them here: this is the first real result, not a faster one
+    way = rungs(e)
+    at = [rank_of(x) for x in way].index(rank_of(e))
+    start = [rank_of(x) for x in way].index(rank_of(old)) if old else at
+    watts, moved = e["time"].endswith(" W"), bool(old) and rank_of(old) != rank_of(e)
+    worth = lambda t: float(t[:-2]) if watts else to_secs(t)
+    spare = abs(worth(e["time"]) - worth(way[at]["time"])) if way[at]["time"] else 0
+    gain = abs(worth(e["time"]) - worth(old["time"])) if old else 0
+    amount = lambda x: f"{x:.0f} W" if watts else f"{x:.0f} s" if x < 60 else hms(x)
+    day = dt.date.fromisoformat(e["date"]) if e.get("date") else None
+    return dict(
+        key=key, sport=e["sport"], label=e["label"], time=e["time"], prev=old["time"] if old else "",
+        gain=(f"{gain:.0f} W" if watts else hms(gain)) if old else "", gain_s=round(gain),
+        by=amount(gain) if old else "",
+        unit="W" if watts else "",
+        **{k: e[k] for k in ("tier", "div", "colour", "score", "floor")},
+        old_tier=old["tier"] if old else "", old_div=old["div"] if old else "", old_colour=old["colour"] if old else "",
+        old_score=old["score"] if old else None, promoted=moved and not e["floor"], first=not old,
+        old_floor=bool(old and old["floor"]),
+        at=way[at]["at"],  # where on the 0-100 scale the rank just reached begins
+        lines=way[start + 1:at + 1], inside=amount(spare) if spare >= 1 and not e["key"] == "thr" else "",
+        next=way[at + 1] if at + 1 < len(way) else None,
+        on=f"{day.day} {day:%b %Y}" if day else "", race="" if e.get("wid") or not day else e.get("source", ""),
+        wid=e.get("wid", 0))
+
+
 def _ranked(hits, ref, p, label, **extra):
     """One ranked row from a list of (secs, date, source): the best, what it beat, and what the next tier costs.
 
@@ -3458,9 +3522,11 @@ def _ranked(hits, ref, p, label, **extra):
     floor = only_average(ranked[0])
     if floor:  # an average that beat another average is not progress anyone made
         prev = None
+    went = [h for h in ranked if not only_average(h)] if floor else []
     return dict(
         label=label,
         have=True,
+        went=_ranked(went, ref, p, label, **extra) if went else None,  # the best real go, behind a better average
         steps=steps,
         floor=floor,
         step=next_step(steps, ref / max(1.0, secs * af) * 100, secs),
@@ -3692,7 +3758,7 @@ def records(rows, races, p):
         sex="F" if _female(p) else "M",
         age=int(p.get("age", 30) or 30),
         age_factor=round(age_factor(p.get("age", 30), _female(p)), 3),
-        tiers=[dict(tier=n, at=lo, cls=lab, colour=c) for n, lo, _, lab, c in TIERS],
+        tiers=TIER_LIST,
     )
 
 
@@ -8472,7 +8538,7 @@ def _bests_after(fn):
     """Attach the personal bests this save created (new_bests) to a successful result."""
 
     def w(self, *a):
-        before = self._bests()
+        before = self._went()
         r = fn(self, *a)
         if isinstance(r, dict) and r.get("ok"):
             self._estimate_rides()
@@ -10577,6 +10643,7 @@ class Api:
             target=dict(name=target["name"], date=target["date"]) if target else None,
             plan_start=P["plan_start"],
             today=today.isoformat(),
+            tiers=TIER_LIST,
             setup_done=P.get("setup_done", False),
             paired=any(p["code"] for p in P["sync_peers"]),
             sync_host=next((p["host"] for p in P["sync_peers"] if p["code"]), ""),
@@ -10878,6 +10945,7 @@ class Api:
         return self.apply_change(dict(edits=edits), "Used the coach's rewrite of today")
 
     @_locked
+    @_bests_after
     def apply_drift(self, key, value):
         """Accept a suggested threshold change. Only ever on the athlete's say-so."""
         if key not in ("run_thr_pace", "ftp", "css", "lthr", "max_hr") or not float(value) > 0:
@@ -14935,44 +15003,58 @@ class Api:
         return dict(r, mental=mental_profile(rows, P, self._vo2(), run_race_dates(races)), today=today.isoformat(),
                     reach=rank_reach(r, P, self._series()[-1][1]), climbed=rank_climbed(rows, races, P, today))
 
+    def _standing(self, until=None):
+        """Every ranked best by key, thresholds and power included, and the rank of each sport and of all of them. With
+        `until` (a date) only what had been done by the end of that day counts."""
+        rows, races = self._workouts(), self._races(forecast=False)
+        if until:
+            rows, races = ([x for x in l if x["date"] <= until] for l in (rows, races))
+        r = records(rows, races, P)
+        best = {f"{e['sport']}:{e['key']}": e for e in r["events"] + r["multi"] + r["off_bike"] + r["power"]
+                if e.get("have")}
+        for t in r["thresholds"]:
+            watts = t["sport"] == "Bike"
+            best[f"{t['sport']}:thr"] = dict(
+                t, label={"Bike": "FTP", "Run": "Threshold pace", "Swim": "CSS"}[t["sport"]], floor=False,
+                time=f"{P['ftp']:.0f} W" if watts else t["value"], secs=0 if watts else to_secs(t["value"]))
+        whole = {s["sport"]: s for s in r["by_sport"]}
+        if r["overall"]:
+            whole["Overall"] = r["overall"]
+        return best, whole
+
     def _bests(self):
-        r = records(self._workouts(), self._races(forecast=False), P)
-        return {f"{e['sport']}:{e['key']}": e for e in r["events"] + r["multi"] + r["off_bike"] if e.get("have")}
+        return {k: e for k, e in self._standing()[0].items() if e.get("secs") and not k.endswith(":thr")}
+
+    def _went(self, until=None):
+        """`_standing`, but each event stands at the best result someone went for. Progress runs from one of those to
+        the next: the average of a long session in between neither makes a promotion nor swallows one."""
+        best, whole = self._standing(until)
+        return {k: e.get("went") or e for k, e in best.items()}, whole
 
     def _new_bests(self, before):
         """Efforts that now beat what `before` held, with the rank each moved between. A first result for an event
-        is reported too (first=True) but is not a promotion."""
-        out = []
-        for k, e in self._bests().items():
-            old = before.get(k)
-            if old and e["secs"] >= old["secs"] - 0.5:
-                continue
-            moved = bool(old) and (old["tier"], old["div"]) != (e["tier"], e["div"])
-            out.append(
-                dict(
-                    key=k,
-                    sport=e["sport"],
-                    label=e["label"],
-                    time=e["time"],
-                    prev=old["time"] if old else "",
-                    gain=hms(old["secs"] - e["secs"]) if old else "",
-                    gain_s=round(old["secs"] - e["secs"]) if old else 0,
-                    tier=e["tier"],
-                    div=e["div"],
-                    colour=e["colour"],
-                    old_tier=old["tier"] if old else "",
-                    old_div=old["div"] if old else "",
-                    old_colour=old["colour"] if old else "",
-                    promoted=moved,
-                    score=e["score"],
-                    old_score=old["score"] if old else None,
-                    # where on the 0-100 scale the rank just reached begins
-                    at=next((s["at"] for s in e["steps"] if (s["tier"], s["div"]) == (e["tier"], e["div"])), None),
-                    first=not old,
-                    wid=e.get("wid", 0),
-                )
-            )
+        is reported too (first=True) but is not a promotion, and neither is the average of a longer session."""
+        (was, all_was), (now, all_now) = before, self._went()
+        lifts = [dict(name=k, tier=t["tier"], div=t["div"], colour=t["colour"]) for k, t in all_now.items()
+                 if k in all_was and t["score"] > all_was[k]["score"] and rank_of(t) != rank_of(all_was[k])]
+        out = [climbed(k, was.get(k), e) for k, e in now.items() if not was.get(k) or beats(e, was[k])]
+        tried = {k.split(":")[0] for k, e in was.items() if not e["floor"] and not k.endswith(":thr")}
+        for b in out:
+            b.update(lifts=lifts, debut=b["first"] and b["sport"] not in tried)
         return out
+
+    @_locked
+    def last_climb(self, key):
+        """Read-only: how the rank held at an event ("Sport:key") was reached, as the save that did it reported it."""
+        now = self._went()[0].get(key)
+        if not now or now["floor"]:
+            return dict(ok=False)
+        while now.get("date"):  # back through the bests until one of them changed the rank
+            old = self._went((dt.date.fromisoformat(now["date"]) - ONE).isoformat())[0].get(key)
+            if not old or old["floor"] or rank_of(old) != rank_of(now):
+                return dict(ok=True, climb=climbed(key, old, now))
+            now = old
+        return dict(ok=True, climb=climbed(key, None, now))
 
     @_locked
     def exclude_pr(self, key, ident):
@@ -15065,6 +15147,7 @@ class Api:
         )
 
     @_locked
+    @_bests_after
     def apply_test(self, kind, v):
         try:
             upd = test_update(kind, v)

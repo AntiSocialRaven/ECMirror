@@ -1518,299 +1518,194 @@
       html.mobile .pd-selbar {
         bottom: calc(76px + env(safe-area-inset-bottom, 0px));
       }
-      /* rank up: the old badge charges its ring, breaks, and the new one slams in and draws itself */
+      /* the rank-up: the words over the mountain. Every movement is set from `rankUp`'s frame(), so there are no
+         animations here to keep in step with it */
       .rankup {
         position: fixed;
         inset: 0;
         z-index: 120;
-        display: grid;
-        place-items: center;
-        align-content: center;
-        gap: 6px;
-        padding: 24px 16px calc(24px + env(safe-area-inset-bottom, 0px));
+        overflow: hidden;
         text-align: center;
         cursor: pointer;
-        animation: ru-fade 0.35s ease-out both;
+        user-select: none;
+        -webkit-user-select: none;
       }
-      .rankup .ru-wash {
+      .ru-gl,
+      .ru-map,
+      .ru-sky {
         position: absolute;
         inset: 0;
-        z-index: -1;
-        background:
-          radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--c) 30%, transparent), transparent 55%),
-          color-mix(in srgb, var(--bg) 82%, transparent);
-        backdrop-filter: var(--glass-blur);
-        -webkit-backdrop-filter: var(--glass-blur);
+        width: 100%;
+        height: 100%;
       }
-      .ru-stage {
-        position: relative;
-        width: 220px;
-        height: 220px;
-        display: grid;
-        grid-template: 220px / 220px;
-        place-items: center;
+      .ru-sky {
+        display: none;
       }
-      .ru-stage > * {
-        grid-area: 1 / 1;
+      .rankup.flat .ru-sky {
+        display: block;
+        background: linear-gradient(180deg, color-mix(in srgb, color-mix(in srgb, var(--c) var(--k), var(--c0)) 42%, var(--bg)), var(--bg) 78%);
       }
-      .ru-rays {
-        width: 340px;
-        height: 340px;
-        border-radius: 50%;
-        background: repeating-conic-gradient(color-mix(in srgb, var(--c) 30%, transparent) 0 8deg, transparent 8deg 24deg);
-        mask: radial-gradient(circle, var(--text) 20%, transparent 68%);
-        -webkit-mask: radial-gradient(circle, var(--text) 20%, transparent 68%);
-        opacity: 0;
-        animation: ru-rays-in 0.8s ease-out 1.45s forwards, ru-spin 18s linear 1.45s infinite;
+      .rankup.flat .ru-body {
+        min-height: 82%;
+        justify-content: center;
       }
-      .ru-ring {
-        width: 170px;
-        height: 170px;
-        animation: ru-pop 0.35s ease-out 0.15s both, ru-vanish 0.2s ease-in 1.3s forwards;
+      .rankup.flat :is(.ru-gl, .ru-map) {
+        display: none;
       }
-      .ru-ring circle {
+      .ru-map path {
         fill: none;
-        stroke-width: 5;
+        stroke: var(--brand);
+        stroke-width: 3.5;
         stroke-linecap: round;
+        stroke-linejoin: round;
       }
-      .ru-ring .t {
-        stroke: var(--border2);
+      .ru-map .was {
+        stroke-width: 2.5;
+        opacity: 0.45;
       }
-      .ru-ring .f {
-        stroke: var(--c0);
-        stroke-dasharray: 1;
-        stroke-dashoffset: var(--from);
-        transform: rotate(-90deg);
-        transform-origin: center;
-        animation: ru-charge 0.9s cubic-bezier(0.5, 0, 0.75, 0) 0.4s forwards;
-        filter: drop-shadow(0 0 6px var(--c0));
+      .ru-map .me {
+        fill: var(--panel);
+        stroke-width: 3;
       }
-      .ru-old {
-        animation: ru-pop 0.35s ease-out 0.15s both, ru-tremble 0.3s linear 1s, ru-break 0.3s ease-in 1.3s forwards;
+      .ru-map text {
+        fill: var(--text2);
+        font-size: var(--fs-sm);
+        font-weight: 600;
+        paint-order: stroke;
+        stroke: color-mix(in srgb, var(--bg) 70%, transparent);
+        stroke-width: 3px;
+        stroke-linejoin: round;
       }
-      .ru-shock {
-        width: 120px;
-        height: 120px;
-        border-radius: 50%;
-        border: 3px solid var(--c);
-        opacity: 0;
-        animation: ru-shock 0.7s ease-out 1.3s;
+      .ru-map text.now {
+        fill: var(--text);
+        font-weight: 800;
       }
-      .ru-flash {
-        width: 220px;
-        height: 220px;
-        border-radius: 50%;
-        background: radial-gradient(circle, color-mix(in srgb, var(--c) 75%, transparent), transparent 65%);
-        opacity: 0;
-        animation: ru-flash 0.6s ease-out 1.3s;
-      }
-      .ru-new {
-        filter: drop-shadow(0 0 18px color-mix(in srgb, var(--c) 60%, transparent));
-        animation: ru-slam 0.6s cubic-bezier(0.2, 1.6, 0.4, 1) 1.32s both;
-      }
-      .ru-new .tb > path:first-child {
-        stroke-dasharray: 1;
-        stroke-dashoffset: 1;
-        animation: ru-draw 0.7s ease-out 1.4s forwards;
-      }
-      .ru-new .tb > g,
-      .ru-new .tb > text {
-        opacity: 0;
-        animation: ru-fade 0.35s ease-out 1.8s forwards;
-      }
-      .ru-p {
-        width: var(--s);
-        height: var(--s);
-        border-radius: 2px;
-        background: var(--c);
-        opacity: 0;
-        animation: ru-burst 1.1s cubic-bezier(0.15, 0.7, 0.3, 1) calc(1.33s + var(--d)) forwards;
-      }
-      .ru-p:nth-child(3n) {
-        border-radius: 50%;
-        background: color-mix(in srgb, var(--c) 50%, var(--text));
+      .ru-body {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: max(4.5vh, calc(env(safe-area-inset-top, 0px) + 14px)) 16px 0;
       }
       .ru-kicker {
-        font-size: var(--fs-sm);
-        font-weight: 800;
-        text-transform: uppercase;
-        color: var(--c);
-        animation: ru-kick 0.6s ease-out 1.7s both;
-      }
-      .ru-dist {
-        display: inline-block;
-        margin-left: 8px;
-        padding: 3px 12px;
-        border-radius: var(--r-pill);
-        background: color-mix(in srgb, var(--c) 22%, transparent);
-        border: 1px solid color-mix(in srgb, var(--c) 55%, transparent);
         font-size: var(--fs-xl);
-        letter-spacing: 0;
-        vertical-align: middle;
+        font-weight: 650;
+        color: var(--text2);
+      }
+      .ru-stage {
+        --s: clamp(150px, 31vh, 320px);
+        width: var(--s);
+        height: var(--s);
+        display: grid;
+        place-items: center;
+        border: 0;
+        padding: 0;
+        margin: 2px 0;
+        background: none;
+        border-radius: 50%;
+        cursor: grab;
+        touch-action: none;
+      }
+      .rankup.minor .ru-stage {
+        --s: clamp(140px, 27vh, 260px);
+      }
+      .ru-stage span {
+        grid-area: 1 / 1;
+        display: none;
+      }
+      .rankup.flat .ru-stage span {
+        display: block;
+      }
+      .ru-tier,
+      .ru-sub {
+        display: grid;
+        place-items: center;
+      }
+      :is(.ru-tier, .ru-sub) > span {
+        grid-area: 1 / 1;
       }
       .ru-tier {
         margin: 0;
-        font-size: 34px;
+        font-size: clamp(42px, 8.4vw, 68px);
+        line-height: 1.08;
         letter-spacing: -0.02em;
-        animation: ru-rise 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) 1.85s both;
       }
-      .ru-from,
-      .ru-stat,
-      .ru-also {
-        color: var(--muted);
-        animation: ru-rise 0.45s ease-out 2s both;
+      .ru-tier .o {
+        color: var(--text2);
       }
-      .ru-stat {
-        animation-delay: 2.15s;
-        margin-top: 8px;
-      }
-      .ru-stat {
-        font-size: var(--fs-lg);
-      }
-      .ru-stat b {
-        color: var(--text);
-      }
-      .ru-gain {
+      .ru-tier .n i {
         display: inline-block;
-        margin-left: 6px;
-        padding: 1px 8px;
-        border-radius: var(--r-pill);
-        background: color-mix(in srgb, var(--ok) 16%, transparent);
-        color: var(--ok-text);
+        font-style: normal;
+      }
+      .ru-clock {
+        margin-top: 2px;
+        font-family: var(--num);
+        font-size: clamp(32px, 6vw, 46px);
         font-weight: 700;
+        line-height: 1.15;
         font-variant-numeric: tabular-nums;
       }
-      .ru-also {
-        animation-delay: 2.3s;
+      .ru-sub {
+        color: var(--text2);
+        font-size: var(--fs-lg);
+        font-weight: 600;
+      }
+      .ru-sub small {
+        display: block;
+        margin-top: 2px;
+        font-size: var(--fs-md);
+        font-weight: 500;
+      }
+      .ru-alsos {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 6px;
+        max-width: 620px;
+        margin-top: 12px;
+      }
+      .ru-alsos span {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 4px 12px 4px 7px;
+        border: 1px solid var(--border);
+        border-radius: 20px;
+        background: var(--float);
+        color: var(--text2);
         font-size: var(--fs-sm);
-        margin-top: 4px;
+      }
+      .ru-alsos span.t {
+        padding-left: 12px;
       }
       .ru-acts {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: calc(22px + env(safe-area-inset-bottom, 0px));
         display: flex;
-        gap: 8px;
+        gap: 10px;
         justify-content: center;
-        margin-top: 18px;
-        animation: ru-rise 0.4s ease-out 2.5s both;
       }
-      .rankup.skip *,
-      .rankup.skip {
-        animation-delay: 0s !important;
-        animation-duration: 0.01s !important;
+      .rankup.out :is(.ru-body, .ru-acts) {
+        transition: opacity 0.2s;
+        opacity: 0 !important;
       }
-      .rankup.skip .ru-rays {
-        animation: ru-rays-in 0.01s forwards, ru-spin 18s linear infinite !important;
+      .rankup.out.flat {
+        opacity: 0;
+        transition: opacity 0.25s;
       }
-      .rankup.skip.out,
-      .rankup.out {
-        animation: ru-fade 0.25s ease-in reverse forwards !important;
+      .landed {
+        animation: ru-landed 0.7s cubic-bezier(0.2, 1.6, 0.4, 1);
+      }
+      @keyframes ru-landed {
+        30% {
+          scale: 1.14;
+        }
       }
       @keyframes ru-fade {
         from {
           opacity: 0;
-        }
-      }
-      @keyframes ru-pop {
-        from {
-          opacity: 0;
-          transform: scale(0.7);
-        }
-      }
-      @keyframes ru-charge {
-        to {
-          stroke-dashoffset: 0;
-          stroke: var(--c);
-        }
-      }
-      @keyframes ru-tremble {
-        25% {
-          transform: translate(-2px, 1px) rotate(-2deg);
-        }
-        50% {
-          transform: translate(2px, -1px) rotate(2deg);
-        }
-        75% {
-          transform: translate(-1px, -1px) rotate(-1deg);
-        }
-      }
-      @keyframes ru-break {
-        to {
-          opacity: 0;
-          transform: scale(1.35);
-          filter: blur(6px) grayscale(1);
-        }
-      }
-      @keyframes ru-vanish {
-        to {
-          opacity: 0;
-          transform: scale(1.3);
-        }
-      }
-      @keyframes ru-shock {
-        0% {
-          opacity: 0.9;
-          transform: scale(0.6);
-          border-width: 6px;
-        }
-        100% {
-          opacity: 0;
-          transform: scale(2.6);
-          border-width: 1px;
-        }
-      }
-      @keyframes ru-flash {
-        0% {
-          opacity: 1;
-          transform: scale(0.5);
-        }
-        100% {
-          opacity: 0;
-          transform: scale(1.4);
-        }
-      }
-      @keyframes ru-slam {
-        from {
-          opacity: 0;
-          transform: scale(2.4);
-        }
-        40% {
-          opacity: 1;
-        }
-      }
-      @keyframes ru-draw {
-        to {
-          stroke-dashoffset: 0;
-        }
-      }
-      @keyframes ru-burst {
-        0% {
-          opacity: 1;
-          transform: translate(0, 0) rotate(0);
-        }
-        70% {
-          opacity: 1;
-        }
-        100% {
-          opacity: 0;
-          transform: translate(var(--x), calc(var(--y) + 40px)) rotate(var(--r));
-        }
-      }
-      @keyframes ru-rays-in {
-        to {
-          opacity: 0.7;
-        }
-      }
-      @keyframes ru-spin {
-        to {
-          rotate: 360deg;
-        }
-      }
-      @keyframes ru-kick {
-        from {
-          opacity: 0;
-          letter-spacing: 0.9em;
-        }
-        to {
-          letter-spacing: 0.3em;
         }
       }
       @keyframes ru-rise {
@@ -1858,26 +1753,43 @@
         height: 46px;
         display: grid;
         place-items: center;
-        border-radius: 50%;
-        background: color-mix(in srgb, var(--c) 16%, transparent);
-        animation: prm-pop 0.5s cubic-bezier(0.2, 1.8, 0.4, 1) 0.2s both;
+        animation: prm-turn 0.9s cubic-bezier(0.2, 1.3, 0.4, 1) 0.2s both;
       }
-      .prm-medal svg {
-        width: 30px;
-        height: 30px;
-        fill: none;
-        stroke: var(--c);
-        stroke-width: 2;
-        stroke-linecap: round;
+      .prm-one {
+        font-size: var(--fs-2xl);
+        line-height: 26px;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
       }
-      .prm-medal .dial {
-        stroke-dasharray: 1;
-        stroke-dashoffset: 1;
-        animation: ru-draw 0.6s ease-out 0.3s forwards;
+      .prm-b {
+        min-width: 210px;
       }
-      .prm-medal .hand {
-        transform-origin: 12px 13px;
-        animation: prm-tick 0.9s cubic-bezier(0.3, 0, 0.2, 1) 0.3s both;
+      .prm-next {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        margin-top: 6px;
+        color: var(--muted);
+        font-size: var(--fs-sm);
+        white-space: nowrap;
+      }
+      .prm-next i {
+        position: relative;
+        flex: 1;
+        min-width: 60px;
+        height: 6px;
+        border-radius: 3px;
+        background: color-mix(in srgb, var(--c) 20%, var(--well));
+        overflow: hidden;
+      }
+      .prm-next i::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        width: var(--to);
+        border-radius: 3px;
+        background: var(--c);
+        animation: prm-fill 0.9s cubic-bezier(0.3, 0, 0.2, 1) 0.95s both;
       }
       .prm-k {
         font-size: var(--fs-xs);
@@ -1924,14 +1836,6 @@
         color: var(--muted);
         margin-top: 2px;
       }
-      .prm-shine {
-        position: absolute;
-        inset: 0;
-        background: linear-gradient(105deg, transparent 35%, color-mix(in srgb, var(--c) 22%, transparent) 50%, transparent 65%);
-        translate: -100% 0;
-        animation: prm-shine 0.9s ease-in-out 1.2s forwards;
-        pointer-events: none;
-      }
       .prm-bar {
         position: absolute;
         left: 0;
@@ -1963,19 +1867,20 @@
           transform: scale(0.3);
         }
       }
-      @keyframes prm-tick {
+      @keyframes prm-turn {
         from {
-          transform: rotate(-300deg);
+          opacity: 0;
+          transform: perspective(300px) rotateY(-540deg) scale(0.5);
+        }
+      }
+      @keyframes prm-fill {
+        from {
+          width: var(--from);
         }
       }
       @keyframes prm-roll {
         to {
           transform: translateY(-26px);
-        }
-      }
-      @keyframes prm-shine {
-        to {
-          translate: 100% 0;
         }
       }
       @keyframes prm-life {
@@ -1984,10 +1889,9 @@
         }
       }
       @media (prefers-reduced-motion: reduce) {
-        .rankup *,
-        .rankup,
         .prm,
-        .prm * {
+        .prm *,
+        .prm *::after {
           animation-duration: 0.01s !important;
           animation-delay: 0s !important;
           animation-iteration-count: 1 !important;
@@ -10193,133 +10097,9 @@
         }
       }
 
-      /* rank up: you climb to the line, strain at it, and break through. --hit is the moment you cross; everything
-   after it is timed from there, so a division (a step) and a tier (a summit) are one ceremony at two sizes. */
-      .rankup {
-        align-content: start;
-        padding-top: max(5vh, calc(env(safe-area-inset-top, 0px) + 20px));
-        overflow: hidden;
-      }
-      .rankup .ru-wash {
-        background: var(--bg);
-        backdrop-filter: none;
-        -webkit-backdrop-filter: none;
-      }
-      .rankup .ru-wash::after {
-        content: "";
-        position: absolute;
-        inset: 0;
-        background: linear-gradient(180deg, color-mix(in srgb, var(--c) 42%, transparent), transparent 72%);
-        opacity: 0;
-        animation: ru-rays-full 0.7s var(--hit) ease-out forwards;
-      }
-      @keyframes ru-rays-full {
-        to {
-          opacity: 1;
-        }
-      }
-      .ru-hill {
-        position: absolute;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        z-index: -1;
-      }
-      .ru-hill svg {
-        display: block;
-        width: 100%;
-      }
-      .rankup.minor .ru-stage {
-        width: 180px;
-        height: 180px;
-        grid-template: 180px / 180px;
-      }
-      .rankup.minor .ru-rays {
-        display: none;
-      }
-      .rankup .ru-rays {
-        animation: ru-rays-in 0.8s calc(var(--hit) + 0.12s) ease-out forwards, ru-spin 26s linear infinite;
-      }
-      .rankup .ru-old {
-        animation: ru-pop 0.35s 0.1s ease-out both, ru-tremble 0.16s calc(var(--hit) - 0.34s) linear 2, ru-break 0.3s var(--hit) ease-in forwards;
-      }
-      .rankup .ru-shock {
-        animation: ru-shock 0.7s var(--hit) ease-out;
-      }
-      .rankup .ru-flash {
-        animation: ru-flash 0.6s var(--hit) ease-out;
-      }
-      .rankup .ru-new {
-        animation: ru-slam 0.6s calc(var(--hit) + 0.02s) cubic-bezier(0.2, 1.6, 0.4, 1) both;
-      }
-      .rankup .ru-new .tb > path:first-child {
-        animation: ru-draw 0.7s calc(var(--hit) + 0.1s) ease-out forwards;
-      }
-      .rankup .ru-new .tb > g,
-      .rankup .ru-new .tb > text {
-        opacity: 1; /* the fade runs from 0 to this; left at 0 the crest stayed an empty outline */
-        animation: ru-fade 0.35s calc(var(--hit) + 0.45s) ease-out both;
-      }
-      .rankup .ru-p {
-        animation: ru-burst 1.1s calc(var(--hit) + 0.03s + var(--d)) cubic-bezier(0.15, 0.7, 0.3, 1) forwards;
-      }
-      .rankup .ru-kicker {
-        font-size: var(--fs-xl);
-        font-weight: 650;
-        letter-spacing: 0;
-        text-transform: none;
-        color: var(--text2);
-        animation: ru-rise 0.4s 0.1s ease-out both;
-      }
-      .rankup .ru-tier {
-        font-size: clamp(44px, 9vw, 64px);
-        line-height: 1.05;
-        animation: ru-rise 0.5s calc(var(--hit) + 0.3s) cubic-bezier(0.2, 1.4, 0.4, 1) both;
-      }
-      .rankup .ru-stat {
-        margin-top: 2px;
-        color: var(--text2);
-        animation: ru-rise 0.45s calc(var(--hit) + 0.5s) ease-out both;
-      }
-      .ru-alsos {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: center;
-        gap: 8px;
-        max-width: 620px;
-        margin-top: 14px;
-      }
-      .ru-alsos span {
-        display: inline-flex;
-        align-items: center;
-        gap: 7px;
-        padding: 4px 12px 4px 7px;
-        border: 1px solid var(--border);
-        border-radius: 20px;
-        background: var(--float);
-        color: var(--text2);
-        font-size: var(--fs-sm);
-        animation: ru-rise 0.35s calc(var(--hit) + 0.8s + var(--n) * 0.09s) ease-out both;
-      }
-      .ru-alsos span.t {
-        padding-left: 12px;
-      }
-      .rankup .ru-acts {
-        animation: ru-rise 0.4s calc(var(--hit) + 1s) ease-out both;
-      }
-      @media (min-width: 800px) and (min-height: 800px) {
-        .rankup:not(.minor) .ru-stage {
-          zoom: 1.2;
-        }
-      }
       @media (max-width: 1000px) {
         .cl-head h2 {
           font-size: 32px;
-        }
-      }
-      @media (max-height: 640px) {
-        .ru-stage {
-          zoom: 0.7;
         }
       }
       @media (prefers-reduced-motion: reduce) {
@@ -10336,7 +10116,7 @@
         .enter .chart-wrap > svg.chart,
         .enter .shape rect,
         .enter .days28 i,
-        .rankup .ru-wash::after {
+        .landed {
           animation-duration: 0.01s !important;
           animation-delay: 0s !important;
         }
@@ -13232,181 +13012,823 @@
       }
       // A save that beat a personal best. A rank-up takes the screen for a few seconds (tap to skip to the end); a plain
       // best gets a card that rises from the bottom, rolls the old time away under the new one and opens the workout.
-      // Everything one save improved is one moment, not a queue of them: the biggest promotion gets the ceremony and
-      // the rest are listed under it. With no promotion, the biggest gain gets the card. `then` runs once it is over.
+      const prGain = (b) => (b.unit === "W" ? "+" : "−") + esc(b.gain);
+      // Everything one save improved is one moment, not a queue of them: the biggest promotion gets the ceremony and the
+      // rest are listed under it, as does the first real result in a sport. Otherwise the best of what is left gets the
+      // card. The average of a longer session is never the headline over something you went for. `then` runs once it is over.
       function promoteBests(list, then) {
-        const nb = (list || []).filter((b) => !b.first),
+        const nb = list || [],
+          went = nb.filter((b) => !b.floor),
           big = (b) => (b.tier !== b.old_tier ? 1000 : 0) + (b.score || 0),
-          ups = nb.filter((b) => b.promoted).sort((a, b) => big(b) - big(a)),
-          prs = nb.filter((b) => !b.promoted).sort((a, b) => b.gain_s - a.gain_s);
-        if (ups.length) rankUp(ups[0], then, [...ups.slice(1), ...prs]);
-        else if (prs.length) {
-          prMoment(prs[0], then, prs.slice(1)); // one card at a time: they share the same corner of a phone
-        } else then && then();
+          ups = went.filter((b) => b.promoted).sort((a, b) => big(b) - big(a)),
+          firsts = went.filter((b) => b.first).sort((a, b) => b.score - a.score),
+          prs = went.filter((b) => !b.promoted && !b.first).sort((a, b) => b.gain_s - a.gain_s),
+          top = ups[0] || firsts.find((b) => b.debut);
+        if (top) return rankUp(top, then, [...ups, ...firsts, ...prs].filter((b) => b !== top));
+        const rest = [...prs, ...firsts, ...nb.filter((b) => b.floor && !b.first)];
+        if (rest.length) prMoment(rest[0], then, rest.slice(1).filter((b) => b.floor === rest[0].floor)); // one card at a time: they share the same corner of a phone
+        else then && then();
       }
-      // The ground of the ceremony: the slope between the old score and the new one, scaled so the climb fills the
-      // screen whether it was half a point or six. Returns a function that puts the climber at 0..1 of the way.
-      function ascent(el, up) {
-        const W = Math.max(320, innerWidth),
-          H = clamp(innerHeight * (W > 700 ? 0.46 : 0.34), 170, 460),
-          big = W > 700 ? 1.45 : 1,
-          a = up.old_score ?? up.score - 1,
-          b = Math.max(up.score, a + 0.05),
-          line = clamp(up.at ?? (a + b) / 2, a + (b - a) * 0.12, b - (b - a) * 0.12),
-          span = Math.min(W * 0.46, 520),
-          x0 = (W - span) / 2,
-          X = (s) => x0 + ((s - a) / (b - a)) * span,
-          Y = (x) => H * 0.8 - (x / W) * H * 0.56 - Math.sin(x / 47) * 4 - Math.sin(x / 19 + 1) * 2.2,
-          pts = (from, to) => Array.from({ length: Math.ceil((to - from) / 6) + 1 }, (_, i) => Math.min(to, from + i * 6)).map((x) => `${x.toFixed(1)},${Y(x).toFixed(1)}`).join("L"),
-          ground = (from, to) => `M${from},${H}L${pts(from, to)}L${to},${H}Z`,
-          xl = X(line);
-        el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}" aria-hidden="true"><defs><clipPath id="ruClip"><rect x="${xl}" y="0" width="0" height="${H}"/></clipPath></defs>
-      <path d="${ground(0, xl)}" style="fill:var(--c0);opacity:.75"/><path d="${ground(xl, W)}" style="fill:var(--border2);opacity:.6"/>
-      <path clip-path="url(#ruClip)" d="${ground(xl, W)}" style="fill:var(--c)"/>
-      <line x1="${xl}" x2="${xl}" y1="${Y(xl) - 46}" y2="${H}" style="stroke:var(--text);stroke-width:1.5;stroke-dasharray:3 4;opacity:.55"/>
-      <text x="${xl}" y="${Y(xl) - 54}" text-anchor="middle" style="fill:var(--text2);font-size:var(--fs-sm);font-weight:650">${esc(up.tier)}${up.div ? " " + up.div : ""} at ${line === up.at ? up.at : line.toFixed(1)}</text>
-      <path id="ruPath" d="M${pts(X(a), X(b))}" pathLength="1" style="fill:none;stroke:var(--brand);stroke-width:4;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1"/>
-      <g id="ruMe"><path d="M0,-17l12,21h-24z" style="fill:var(--panel);stroke:var(--brand);stroke-width:3;stroke-linejoin:round"/><text y="26" text-anchor="middle" style="fill:var(--text);font-family:var(--num);font-size:var(--fs-lg);font-weight:700;paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round"></text></g></svg>`;
-        const path = $("#ruPath", el),
-          me = $("#ruMe", el),
-          txt = $("text", me),
-          clip = $("#ruClip rect", el);
-        return {
-          line: (line - a) / (b - a),
-          at(k) {
-            const s = a + (b - a) * k,
-              x = X(s);
-            me.setAttribute("transform", `translate(${x.toFixed(1)},${Y(x).toFixed(1)}) scale(${big})`);
-            path.style.strokeDashoffset = 1 - clamp(k, 0, 1);
-            txt.textContent = Math.min(s, b).toFixed(1);
-          },
-          flood: (k) => clip.setAttribute("width", (W - xl) * k),
-        };
-      }
-      function rankUp(up, next, also = []) {
-        document.querySelector(".rankup")?.remove();
-        const old = { tier: up.old_tier, div: up.old_div, colour: up.old_colour },
-          summit = up.tier !== up.old_tier,
-          HIT = summit ? 1750 : 1150,
-          name = (t, d) => esc(t) + (d ? " " + d : "");
-        const parts = Array.from({ length: summit ? 34 : 12 }, (_, i, n = summit ? 34 : 12) => {
-          const a = (i / n) * Math.PI * 2 + Math.random() * 0.4,
-            r = (summit ? 100 : 74) + Math.random() * 90;
-          return `<i class="ru-p" style="--x:${(Math.cos(a) * r).toFixed(0)}px;--y:${(Math.sin(a) * r).toFixed(0)}px;--r:${(Math.random() * 540 - 270).toFixed(0)}deg;--s:${(4 + Math.random() * 6).toFixed(1)}px;--d:${(Math.random() * 0.12).toFixed(2)}s"></i>`;
-        }).join("");
-        const el = document.createElement("div");
-        el.className = "rankup" + (summit ? "" : " minor");
-        el.style.cssText = `--c:${up.colour};--c0:${up.old_colour || up.colour};--hit:${HIT / 1000}s`;
-        el.setAttribute("role", "dialog");
-        el.setAttribute("aria-modal", "true");
-        el.setAttribute("aria-label", `Rank up: ${up.label}, ${up.tier}${up.div ? " " + up.div : ""}`);
-        el.innerHTML = `<div class="ru-wash"></div><div class="ru-hill"></div>
-    <div class="ru-kicker">${esc(up.label)}</div>
-    <div class="ru-stage" aria-hidden="true"><div class="ru-rays"></div>
-      <div class="ru-old">${tierBadge(old, summit ? 104 : 92)}</div><div class="ru-flash"></div><div class="ru-shock"></div>
-      <div class="ru-new">${tierBadge(up, summit ? 148 : 116)}</div>${parts}</div>
-    <h2 class="ru-tier">${name(up.tier, up.div)}</h2>
-    <div class="ru-stat"><b>${esc(up.time)}</b><span class="ru-gain">−<span id="ruGain">0:00</span></span></div>
-    ${
-      also.length
-        ? `<div class="ru-alsos">${also
-            .slice(0, 5)
-            .map((b, i) =>
-              b.promoted
-                ? `<span style="--n:${i}">${tierBadge(b, 22)}${esc(b.label)}, ${name(b.tier, b.div)}</span>`
-                : `<span class="t" style="--n:${i}">${esc(b.label)} −${esc(b.gain)}</span>`,
-            )
-            .join("")}${also.length > 5 ? `<span class="t" style="--n:5">and ${also.length - 5} more</span>` : ""}</div>`
-        : ""
+      // ------------------------------------------------------------------ the rank-up
+      // The whole ladder as one mountain, 0 to 100 from the plain to the summit, coloured by tier as far as you have
+      // climbed, and your crest as a real object above it. Drawn with WebGL2; `summitScene` returns null where there is
+      // none and the ceremony then runs on the flat badges. Nothing in here knows the time: `draw(s)` paints one state.
+      const RU_GLSL = `#version 300 es
+precision highp float;
+precision highp sampler2D;
+uniform vec2 uRes; uniform float uT, uPx, uSteps, uDots, uDark; uniform vec3 uBg, uPanel, uInk, uC, uC0, uBrand; uniform sampler2D uNoise;
+float puff(vec2 p){ return texture(uNoise, p).r * .58 + texture(uNoise, p * 2.3 + .37).g * .28 + texture(uNoise, p * 5.3 + .11).r * .14; }
+// the poster skins print in a few inks: light falls into steps, with dots where two of them meet
+vec3 inked(vec3 c, vec2 f, float dots){
+  if (uSteps < .5 || (dots < .01 && uDots < .5)) return c;
+  float l = max(dot(c, vec3(.3, .59, .11)), .001); vec2 g = mat2(.707, -.707, .707, .707) * f / (5. * uPx) * 6.283;
+  float st = uSteps * (uDark > .5 ? 1.8 : 1.), q = (floor(l * st + mix(.5, .5 + .23 * (cos(g.x) + cos(g.y)), uDots * dots))) / st;
+  return c * mix(1., clamp(q, .12, 1.) / l, .85);
+}`;
+      const RU_FULL = `#version 300 es
+in vec2 a; void main(){ gl_Position = vec4(a, 0., 1.); }`;
+      const RU_FS = {
+        sky: `uniform vec3 uSun; uniform float uMix, uAlpha, uRay, uFar; out vec4 o;
+void main(){
+  vec2 f = gl_FragCoord.xy, d = (f - uSun.xy) / uSun.z; float y = f.y / uRes.y, r = length(d);
+  vec3 tint = mix(uC0, uC, uMix);
+  vec3 c = mix(mix(uBg, tint, .10), mix(uBg, tint, uDark > .5 ? .34 : .52), smoothstep(.12, 1., y));
+  vec3 lit = uDark > .5 ? mix(uBg, tint, .85) : mix(uPanel, tint, .06);
+  float an = atan(d.y, d.x) / 6.2832, n = uSteps > .5 && uDots > .5 ? mix(.3, .85, step(.5, fract(an * 14. + uT * .012))) : texture(uNoise, vec2(an, uT * .006)).r;
+  c = mix(c, lit, clamp((exp(-r * .95) * (uDark > .5 ? .55 : .8) + smoothstep(.42, .75, n) * exp(-r * .42) * .5 * smoothstep(.3, .9, r)) * uRay, 0., 1.));
+  float hz = puff(vec2(f.x / uRes.y * .30 + uT * .003, y * 1.6)), hz2 = puff(vec2(f.x / uRes.y * .30 + uT * .003 - .01, y * 1.6 + .02));
+  vec3 cloud = mix(mix(uBg, tint, .16), uDark > .5 ? mix(uBg, uInk, .24) : uPanel, clamp(.5 + (hz - hz2) * 5., 0., 1.));
+  c = mix(c, cloud, smoothstep(0., .3, (uFar - y) * 1.8 + (hz - .5) * .5) * .9);
+  o = vec4(inked(c, f, 0.) * uAlpha, uAlpha);
+}`,
+        land: `uniform vec3 uTint[9]; uniform float uAt[9]; uniform float uScore, uLine, uRing, uLines, uSea, uAlpha, uMix; uniform vec3 uSunDir; in vec3 vP, vN; in float vH; out vec4 o;
+void main(){
+  float s = vH * 100., w = fwidth(s) + 1e-4; vec3 n = normalize(vN);
+  vec2 q = vP.xz * 1.7; float g = puff(q) - .5, gx = puff(q + vec2(.01, 0.)) - .5, gz = puff(q + vec2(0., .01)) - .5;
+  n = normalize(n - vec3(gx - g, 0., gz - g) * 9.);
+  vec3 tint = uTint[0]; float edge = 1e3, thin = 1e3;
+  for (int i = 1; i < 9; i++) {
+    float lo = uAt[i], hi = i < 8 ? uAt[i + 1] : 100.; tint = mix(tint, uTint[i], smoothstep(-w, w, s - lo));
+    edge = min(edge, abs(s - lo)); if (i < 8) { thin = min(thin, abs(s - lo - (hi - lo) / 3.)); thin = min(thin, abs(s - lo - (hi - lo) / 1.5)); }
+  }
+  float sun = clamp(dot(n, uSunDir) * .62 + .42, 0., 1.), sky = clamp(n.y * .5 + .5, 0., 1.);
+  float got = smoothstep(w, -w, s - uScore);
+  vec3 bare = uDark > .5 ? mix(uPanel, uInk, .10) : mix(uPanel, uInk, .07);
+  vec3 rock = mix(tint * .86, mix(tint, uPanel, uDark > .5 ? .06 : .34), smoothstep(.42, .8, n.y));
+  vec3 c = mix(mix(bare, tint, .16), rock, got * .95) * mix(uDark > .5 ? .34 : .55, uDark > .5 ? 1.05 : 1.12, sun * (.6 + .4 * sky));
+  c = mix(c, uInk, (smoothstep(1.4 * w, .4 * w, edge) * .55 + smoothstep(1.2 * w, .2 * w, thin) * .22) * uLines);
+  float ring = exp(-pow((s - uLine) / (w * 2.2 + .16), 2.)) + exp(-abs(s - uLine) * .55) * .45;
+  c = mix(c, mix(uC, vec3(1.), .55), clamp(ring * uRing, 0., 1.));
+  float m = puff(vP.xz * .22 + vec2(uT * .004, 0.));
+  float a = uAlpha * smoothstep(-4., 7., s - uSea - (m - .5) * 18.); // the foot of it goes into the clouds
+  o = vec4(inked(c, gl_FragCoord.xy, .7) * a, a);
+}`,
+        fog: `uniform vec3 uSun; uniform float uFog, uBlast, uRise, uSeaY, uSeaOn, uMix; out vec4 o;
+void main(){
+  vec2 f = gl_FragCoord.xy, d = f - uSun.xy; float y = f.y / uRes.y, big = max(uRes.x, uRes.y), r = length(d) / big, R = uBlast * 1.35;
+  float push = uBlast > 0. && uBlast < 1. ? exp(-pow((r - R) * 7., 2.)) * (1. - uBlast) : 0.;
+  vec2 p = f / uRes.y * .42 - normalize(d + .01) * push * .09 + vec2(uT * .008, uRise * .42);
+  float n = puff(p), n2 = puff(p + vec2(-.012, .022));
+  float open = uBlast > 0. ? smoothstep(R - .24, R + .04, r + (n - .5) * .3) : 1.;
+  float a = smoothstep(0., .5, n + uFog * 1.75 - .68 - y * .7 * (1. - uFog)) * smoothstep(0., .1, uFog) * open;
+  float sn = puff(vec2(f.x / uRes.y * .34 + uT * .006, y * .9)), sn2 = puff(vec2(f.x / uRes.y * .34 + uT * .006 - .012, y * .9 + .02));
+  float sea = smoothstep(-.02, .16, (uSeaY - y) * 2.4 + (sn - .5) * .5) * uSeaOn;
+  float l = clamp(.5 + mix(n - n2, sn - sn2, step(a, sea)) * 5.5, 0., 1.);
+  vec3 tint = mix(uC0, uC, uMix);
+  vec3 lo = uDark > .5 ? mix(uBg, tint, .13) : mix(uBg, uInk, .08), hi = uDark > .5 ? mix(mix(uBg, uInk, .20), tint, .22) : mix(uPanel, tint, .03);
+  vec3 c = mix(mix(lo, tint, .07), hi, l);
+  c = mix(c, mix(uC, vec3(1.), uDark > .5 ? .25 : .6), clamp(push * 1.1, 0., .85));
+  a = max(a, sea); a = max(a, push * .6 * step(.001, a + push));
+  o = vec4(inked(c, f, 0.) * a, a);
+}`,
+        medal: `uniform vec3 uSun; uniform mat3 uRot; uniform sampler2D uSdf, uArt; uniform float uMorph, uHeat, uFill, uGem0, uGem1, uDisp, uHalo, uAlpha; out vec4 o;
+vec2 st(vec2 p){ return (vec2(p.x, -p.y) * 24. + 32.) / 64.; }
+float shape(vec2 p){ vec2 s = textureLod(uSdf, st(p), 0.).rg; return mix(s.r, s.g, uMorph) + length(max(abs(p) - 1.3, 0.)); }
+float gem(){ return mix(uGem0, uGem1, uMorph); }
+float body(vec3 p){
+  float d = shape(p.xy), i = max(-d, 0.);
+  float metal = .115 + .06 * smoothstep(0., .055, i) - .062 * smoothstep(.13, .185, i), cut = .06 + .2 * min(i / .40, 1.);
+  return max(d, abs(p.z) - mix(metal, cut, gem()));
+}
+// the room the crest hangs in: a pale ceiling, two lamps and a dark floor
+vec3 room(vec3 r){
+  float y = r.y * .5 + .5; vec3 c = mix(mix(uBg, uInk, uDark > .5 ? .02 : .62), mix(uPanel, vec3(1.), uDark > .5 ? .35 : .55), smoothstep(.30, .92, y));
+  c += vec3(1.) * (smoothstep(.72, .93, dot(r, normalize(vec3(-.55, .62, .56)))) * 1.25 + smoothstep(.86, .97, dot(r, normalize(vec3(.75, .18, .62)))) * .8);
+  c += vec3(.75) * exp(-pow((r.x * .8 + r.y * .6 - .12) * 7., 2.)) * .55;
+  return c;
+}
+void main(){
+  vec2 q = (gl_FragCoord.xy - uSun.xy) / uSun.z; vec3 ro = uRot * vec3(0., 0., 5.), rd = uRot * normalize(vec3(q, -4.9));
+  vec3 tint = mix(uC0, uC, uMorph); float t = 3.5, near = 1., hit = 0.; vec3 p = ro, pn = ro;
+  for (int i = 0; i < 72; i++) { p = ro + rd * t; float d = body(p); if (d < near) { near = d; pn = p; } if (d < .0016) { hit = 1.; break; } t += d * .62; if (t > 6.5) break; }
+  float px = 1.6 / uSun.z, a = hit > .5 ? 1. : smoothstep(px, 0., near);
+  vec3 c = vec3(0.); p = pn; // an edge pixel that only just missed takes the colour of the edge
+  if (a > 0.) {
+    vec2 e = vec2(1., -1.) * .011;
+    vec3 n = normalize(e.xyy * body(p + e.xyy) + e.yyx * body(p + e.yyx) + e.yxy * body(p + e.yxy) + e.xxx * body(p + e.xxx));
+    float front = step(0., p.z), face = smoothstep(.35, .75, abs(n.z)); vec2 s = st(vec2(front > .5 ? p.x : -p.x, p.y)); float k = .0032;
+    vec3 T = texture(uArt, s).rgb, X = texture(uArt, s + vec2(k, 0.)).rgb - texture(uArt, s - vec2(k, 0.)).rgb, Y = texture(uArt, s + vec2(0., k)).rgb - texture(uArt, s - vec2(0., k)).rgb;
+    float art = front > .5 ? mix(T.r, T.g, uMorph) : T.b * smoothstep(.75, 1., uMorph), ax = front > .5 ? mix(X.r, X.g, uMorph) : -X.b, ay = front > .5 ? mix(Y.r, Y.g, uMorph) : Y.b;
+    float inside = max(-shape(p.xy), 0.), field = smoothstep(.15, .2, inside) * face, g = gem() * front;
+    float brush = texture(uNoise, vec2(p.x * .35, p.y * 3.1)).g - .5;
+    n = normalize(n + vec3(-ax, ay, 0.) * .8 * face + vec3(brush * .10, brush * .16, 0.) * field * (1. - g));
+    vec3 V = transpose(uRot) * rd, N = transpose(uRot) * n, R = reflect(V, N); float ndv = max(dot(-V, N), 0.), fr = pow(1. - ndv, 5.);
+    fr *= hit * .7;
+    vec3 F = mix(mix(tint * tint, tint, .55) * 1.08, vec3(1.), fr);
+    c = room(R) * F * 1.1 + tint * tint * .14;
+    c = mix(c, c * .50 + mix(tint * tint, tint, .6) * .24, field * (1. - g));
+    if (g > .01) {
+      // a cut stone: what you see through the table is the room again, broken up by the facets underneath
+      vec2 pc = p.xy - vec2(0., .06); float w = 6.2832 / 8., an = atan(pc.x, pc.y), k0 = floor(an / w + .5) * w, ring = step(.30, length(pc) * cos(an - k0)), kb = (floor(an / w * 2.) + .5) * w * .5, ka = mix(k0, kb, ring); vec3 fn = normalize(vec3(sin(ka), cos(ka), mix(2.6, .85, ring)) * vec3(1., 1., front > .5 ? 1. : -1.));
+      vec3 B = normalize(transpose(uRot) * fn); float dsp = .05 * uDisp;
+      vec3 in_ = vec3(room(reflect(refract(V, N, .66 - dsp), B)).r, room(reflect(refract(V, N, .66), B)).g, room(reflect(refract(V, N, .66 + dsp), B)).b); in_ = mix(vec3(.62), min(in_, vec3(1.15)), .62);
+      vec3 stone = in_ * mix(mix(tint * tint, tint, .5), vec3(1.), .16 * uDisp) * .92 + mix(tint * tint, tint, .4) * .34; stone = mix(stone, room(R), .08 + .6 * fr) + vec3(1.) * pow(max(dot(R, normalize(vec3(-.55, .62, .56))), 0.), 60.);
+      c = mix(c, stone, g);
     }
-    <div class="ru-acts"><button class="btn" data-ru="close">Done</button><button class="btn primary" data-ru="ranks">Show it on Ranks</button></div>`;
-        $$(".ru-new .tb > path", el).slice(0, 1).forEach((p) => p.setAttribute("pathLength", "1"));
-        document.body.append(el);
-        const hill = ascent($(".ru-hill", el), up),
-          fmt = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`,
-          gainS = up.gain_s || 0,
-          t0 = performance.now();
-        let live = true,
-          hit = false;
-        // approach, hold just short of the line, then through it: the pause is what makes the crossing land
-        const near = hill.line - 0.03,
-          frame = (t) => {
-            if (!live) return; // skipped after this frame was queued
-            const m = t - t0,
-              climb = HIT - (summit ? 420 : 160);
-            if (m < HIT) hill.at(Math.max(0, near) * ease.inOut(clamp((m - 250) / (climb - 250), 0, 1)) + (summit && m > climb ? Math.sin(m / 22) * 0.004 : 0));
-            else {
-              if (!hit) {
-                hit = true;
-                buzz(summit ? "heavy" : "medium");
-              }
-              hill.at(near + (1 - near) * ease.out(clamp((m - HIT) / 700, 0, 1)));
-              hill.flood(ease.out(clamp((m - HIT) / 650, 0, 1)));
-              $("#ruGain", el).textContent = fmt(gainS * ease.out(clamp((m - HIT - 550) / 800, 0, 1)));
+    float lum = dot(room(R), vec3(.3, .59, .11));
+    c = mix(c, mix(tint, vec3(1.), .58) * (.84 + .30 * lum), clamp(art * 1.15, 0., 1.) * face * (front > .5 ? .94 : .97));
+    float lv = (p.y + 1.) * .5 + (texture(uNoise, p.xy * .23 + vec2(uT * .05, uT * -.03)).r - .5) * .16;
+    float full = smoothstep(uFill + .02, uFill - .10, lv); vec3 glow = mix(uC, vec3(1.), .35);
+    c = mix(c, glow, clamp(full * .42 + exp(-pow((lv - uFill) * 26., 2.)) * .75 * step(.004, uFill), 0., .9) * (1. - uMorph));
+    float hot = clamp(uHeat * 2.3 - (texture(uNoise, p.xy * .19 + .3).g + .35) * (1. - uHeat) * step(.001, uHeat), 0., 1.) * step(.001, uHeat);
+    c = mix(c, mix(uC * (.8 + .5 * ndv), vec3(1.), clamp(.12 + .95 * ndv * ndv * hot, 0., 1.)), hot);
+    float top = max(c.r, max(c.g, c.b)); if (top > 1.) c = mix(c / top, vec3(1.), min(.75, (top - 1.) * .9)); // what is too bright for the colour goes white
+    c = inked(c, gl_FragCoord.xy, .45);
+  }
+  // the glow follows what is showing of the crest, which edge-on is next to nothing
+  float cw = max(abs(uRot[0][0]), .2), d = max(shape(vec2(q.x / cw, q.y)), 0.) * mix(cw, 1., abs(q.y) / (length(q) + .001)), halo = exp(-d * mix(7., 2.6, uHeat)) * uHalo * smoothstep(2.3, 1.2, length(q)) * (1. - a);
+  vec3 hc = mix(uC, vec3(1.), (uDark > .5 ? .15 : .35) + .35 * uHeat);
+  o = vec4(c * a + hc * halo, a + halo) * uAlpha;
+}`,
+        ember: `in float vL; in float vS; uniform float uSquare; out vec4 o;
+void main(){ vec2 d = gl_PointCoord - .5; float a = mix(smoothstep(.5, .3, length(d)), 1., uSquare) * smoothstep(1., .55, vL);
+  vec3 c = mix(mix(vec3(1.), uC, clamp(vL * 3., 0., 1.)), uSquare > .5 && fract(vS * 7.) > .5 ? uBrand : uC, .5 + .5 * uSquare); o = vec4(c * a, a); }`,
+      };
+      const RU_VS = {
+        land: `#version 300 es
+in vec3 p; in vec3 n; uniform mat4 uM; uniform float uTall; out vec3 vP, vN; out float vH;
+void main(){ vP = p; vH = p.y; vN = normalize(vec3(n.x * uTall, n.y, n.z * uTall)); gl_Position = uM * vec4(p.x, p.y * uTall, p.z, 1.); }`,
+        ember: `#version 300 es
+in vec4 e; in float s; uniform vec2 uRes; uniform vec3 uSun; uniform float uE, uPx, uKick; out float vL, vS;
+void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * uKick; float k = 1.7;
+  vec2 q = e.xy + v * (1. - exp(-k * uE)) / k + vec2(sin(uE * 5. + s * 40.) * .05 * uE, -.62 * uE * uE);
+  vec2 f = uSun.xy + q * uSun.z; gl_Position = vec4(f / uRes * 2. - 1., 0., 1.); gl_PointSize = vL >= 1. ? 0. : (2. + 5.5 * fract(s * 13.)) * uPx * (1. - vL * .55); }`,
+      };
+      // how high the ground stands (0 to 1) at a point of the plan, the summit in the middle. The same seed every time:
+      // it is one mountain, and you meet it again at every rank
+      const ruNoise = (() => {
+        const r = new Uint8Array(65536);
+        let s = 20261;
+        for (let i = 0; i < 65536; i++) r[i] = (s = (s * 1103515245 + 12345) & 0x7fffffff) >> 16;
+        // value noise that repeats every `per` cells, so the fog texture has no seams
+        return (x, y, per = 256) => {
+          const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy),
+            m = (a) => ((a % per) + per) % per, g = (a, b) => r[m(a) + 256 * m(b)] / 255;
+          return (g(xi, yi) * (1 - u) + g(xi + 1, yi) * u) * (1 - v) + (g(xi, yi + 1) * (1 - u) + g(xi + 1, yi + 1) * u) * v;
+        };
+      })();
+      function ruHeight(x, z) {
+        // a mountain has faces, not a slope all round: the distance is taken to a five-sided plan
+        let side = 0;
+        for (let i = 0; i < 5; i++) side = Math.max(side, x * Math.cos(i * 1.257 + 0.35) + z * Math.sin(i * 1.257 + 0.35));
+        const r = Math.hypot(x, z) * 0.2 + side * 0.9, wx = x + (ruNoise(x * 1.6 + 9, z * 1.6 + 4) - 0.5) * 0.35 * r, wz = z + (ruNoise(x * 1.6 + 31, z * 1.6 + 17) - 0.5) * 0.35 * r;
+        let sum = 0, amp = 0.5, f = 1.9, last = 1;
+        for (let i = 0; i < 6; i++) {
+          let n = 1 - Math.abs(2 * ruNoise(wx * f + 50 + i * 7, wz * f + 50 + i * 13) - 1);
+          n *= n;
+          sum += n * amp * last;
+          last = clamp(n * 1.9, 0.12, 1);
+          amp *= 0.54;
+          f *= 2.05;
+        }
+        const a = Math.atan2(wz, wx), arm = 0.5 + 0.5 * Math.cos(a * 3 + 0.7 + r * 0.8), cone = Math.max(0, 1 - r / (1.55 + 0.5 * arm)), k = clamp(r * 8, 0, 1);
+        return clamp(cone ** 1.75 * (1 - k * 0.45) + k * cone ** 0.85 * sum * 0.62, 0, 1);
+      }
+      const RU_N = 200, // the mountain is a grid of this many points a side
+        RU_W = 1.75; // and reaches this far from the summit
+      let RU_LAND = null; // built once a session: it is the same mountain every time
+      function ruLand() {
+        if (RU_LAND) return RU_LAND;
+        const N = RU_N, h = new Float32Array(N * N), at = (i) => ((i / (N - 1)) * 2 - 1) * RU_W, data = new Float32Array(N * N * 6), idx = new Uint16Array((N - 1) * (N - 1) * 6);
+        for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) h[j * N + i] = ruHeight(at(i), at(j));
+        const step = (2 * RU_W) / (N - 1);
+        for (let j = 0, k = 0; j < N; j++)
+          for (let i = 0; i < N; i++, k += 6) {
+            const l = h[j * N + Math.max(0, i - 1)], r = h[j * N + Math.min(N - 1, i + 1)], u = h[Math.max(0, j - 1) * N + i], d = h[Math.min(N - 1, j + 1) * N + i];
+            data.set([at(i), h[j * N + i], at(j), (l - r) / (2 * step), 1, (u - d) / (2 * step)], k);
+          }
+        for (let j = 0, k = 0; j < N - 1; j++)
+          for (let i = 0; i < N - 1; i++, k += 6) {
+            const a = j * N + i;
+            idx.set([a, a + N, a + 1, a + 1, a + N, a + N + 1], k);
+          }
+        const T = 256, puffs = new Uint8Array(T * T * 4);
+        for (let y = 0; y < T; y++)
+          for (let x = 0; x < T; x++)
+            for (let c = 0; c < 2; c++) {
+              let v = 0;
+              for (let o = 0, f = 4, a = 0.5; o < 5; o++, f *= 2, a *= 0.5) v += a * ruNoise((x / T) * f + c * 0.5, (y / T) * f + c * 0.5, f);
+              puffs[(y * T + x) * 4 + c] = clamp((v - 0.5) * 1.5 + 0.5, 0, 1) * 255;
             }
-            if (m > HIT + 1350) return settle();
-            requestAnimationFrame(frame);
+        return (RU_LAND = { data, idx, puffs });
+      }
+      // a crest as numbers: how far every point is from its outline (24 units = 1, inside is negative), and the points of
+      // the outline itself for the sparks to fly from
+      const ruOutline = (tier) => {
+        const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        p.setAttribute("d", (TIER_ART[tier] || TIER_ART.Iron).d);
+        const len = p.getTotalLength(), n = 168;
+        return Array.from({ length: n }, (_, i) => p.getPointAtLength((len * i) / n)).map((q) => [q.x, q.y]);
+      };
+      function ruDistances(pts, S) {
+        const out = new Float32Array(S * S), n = pts.length;
+        for (let y = 0; y < S; y++)
+          for (let x = 0; x < S; x++) {
+            const px = ((x + 0.5) / S) * 64 - 8, py = ((y + 0.5) / S) * 64 - 8;
+            let best = 1e9, inside = false;
+            for (let i = 0, j = n - 1; i < n; j = i++) {
+              const ax = pts[j][0], ay = pts[j][1], bx = pts[i][0], by = pts[i][1], ex = bx - ax, ey = by - ay, wx = px - ax, wy = py - ay,
+                t = clamp((wx * ex + wy * ey) / (ex * ex + ey * ey || 1), 0, 1), dx = wx - ex * t, dy = wy - ey * t;
+              best = Math.min(best, dx * dx + dy * dy);
+              if (ay > py !== by > py && px < ((bx - ax) * (py - ay)) / (by - ay) + ax) inside = !inside;
+            }
+            out[y * S + x] = (Math.sqrt(best) / 24) * (inside ? -1 : 1);
+          }
+        return out;
+      }
+      // what is raised on the metal: red the old crest's face, green the new one's, blue the words on the back
+      function ruFaces(from, to, back) {
+        const S = 512, one = (paint) => {
+          const c = Object.assign(document.createElement("canvas"), { width: S, height: S }), g = c.getContext("2d", { willReadFrequently: true });
+          g.scale(S / 64, S / 64);
+          g.translate(8, 8);
+          g.strokeStyle = g.fillStyle = "#fff"; // a height, not a colour
+          g.lineCap = g.lineJoin = "round";
+          g.textAlign = "center";
+          paint(g);
+          return g.getImageData(0, 0, S, S).data;
+        };
+        const font = getComputedStyle(document.documentElement).getPropertyValue("--num") || "sans-serif",
+          face = (t) => (g) => {
+            const a = TIER_ART[t.tier] || TIER_ART.Iron, box = document.createElement("div");
+            box.innerHTML = `<svg>${a.art || ""}${divTick(t.div, a, 99)}</svg>`;
+            for (const p of box.querySelectorAll("path,line")) {
+              g.globalAlpha = Math.min(1, (+p.getAttribute("opacity") || 1) * 1.1);
+              g.lineWidth = +p.getAttribute("stroke-width") || 1.3;
+              g.stroke(new Path2D(p.getAttribute("d") || `M${p.getAttribute("x1")} ${p.getAttribute("y1")}H${p.getAttribute("x2")}`));
+            }
+            g.globalAlpha = 1;
+            const fs = a.fs ?? (t.div ? 12.5 : 15);
+            g.font = `800 ${fs}px system-ui, sans-serif`;
+            g.fillText(t.div || (t.tier === "Elite" ? "★" : ""), 24, a.y);
+          },
+          words = (g) => {
+            const wide = [19, 19.5, 16, 11], size = [4.6, 9.5, 3.4, 3.2], y = [14.8, 24.2, 29.6, 34];
+            back.forEach((s, i) => {
+              g.font = `${i === 1 ? 800 : 650} ${size[i]}px ${font}`;
+              const w = g.measureText(s).width;
+              if (w > wide[i]) g.font = g.font.replace(/[\d.]+px/, ((size[i] * wide[i]) / w).toFixed(2) + "px");
+              g.fillText(s, 24, y[i]);
+            });
           };
-        const settle = () => {
-          live = false;
-          el.classList.add("done");
-          hill.at(1);
-          hill.flood(1);
-          $("#ruGain", el).textContent = up.gain || fmt(gainS);
+        const a = one(face(from)), b = one(face(to)), c = one(words), px = new Uint8Array(S * S * 4);
+        for (let i = 0; i < px.length; i += 4) (px[i] = a[i + 3]), (px[i + 1] = b[i + 3]), (px[i + 2] = c[i + 3]);
+        return px;
+      }
+      const RU_M = {
+        mul: (a, b) => Array.from({ length: 16 }, (_, i) => [0, 1, 2, 3].reduce((s, k) => s + a[(i % 4) + k * 4] * b[(i - (i % 4)) + k], 0)),
+        // looks from `e` to `c`; `up` moves the picture on the glass (in half screens) without tilting it
+        view(e, c, fov, asp, up) {
+          const z = e.map((v, i) => v - c[i]), zl = Math.hypot(...z), Z = z.map((v) => v / zl), xl = Math.hypot(Z[2], Z[0]), X = [Z[2] / xl, 0, -Z[0] / xl],
+            Y = [Z[1] * X[2] - Z[2] * X[1], Z[2] * X[0] - Z[0] * X[2], Z[0] * X[1] - Z[1] * X[0]], dot = (a) => -(a[0] * e[0] + a[1] * e[1] + a[2] * e[2]), f = 1 / Math.tan(fov / 2), n = 0.05, r = 30;
+          return RU_M.mul([f / asp, 0, 0, 0, 0, f, 0, 0, 0, -up, (r + n) / (n - r), -1, 0, 0, (2 * r * n) / (n - r), 0], [X[0], Y[0], Z[0], 0, X[1], Y[1], Z[1], 0, X[2], Y[2], Z[2], 0, dot(X), dot(Y), dot(Z), 1]);
+        },
+        // turns the medal: yaw about its upright, then pitch; handed over inside out, the way the shader wants it
+        turn(yaw, pitch) {
+          const a = Math.cos(yaw), b = Math.sin(yaw), c = Math.cos(pitch), d = Math.sin(pitch);
+          return [a, 0, b, b * d, c, -a * d, -b * c, d, a * c];
+        },
+      };
+      const GEMS = { Emerald: 0.55, Ruby: 1, Diamond: 1, Elite: 1 }, // how much of the face is cut stone rather than metal
+        RU_TALL = 0.95;
+      function summitScene(canvas, { from, to, tiers, back, power }) {
+        const gl = canvas.getContext("webgl2", { alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: "high-performance" });
+        if (!gl) return null;
+        const skinNow = skin(), look = { roadbook: { steps: 5, dots: 1, lines: 0.75 }, flat: { steps: 7, dots: 0, lines: 0.35 }, glass: { steps: 0, dots: 0, lines: 0.5 } }[skinNow] || { steps: 0, dots: 0, lines: 1 },
+          probe = document.createElement("i"),
+          rgb = (c) => {
+            probe.style.color = "";
+            probe.style.color = c;
+            return (getComputedStyle(probe).color.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map((v) => v / (/^color/.test(getComputedStyle(probe).color) ? 1 : 255));
+          };
+        canvas.after(probe);
+        const bg = rgb("var(--bg)"), dark = bg[0] + bg[1] + bg[2] < 1.2 ? 1 : 0,
+          base = { uBg: bg, uPanel: rgb("var(--float)"), uInk: rgb("var(--text)"), uC: rgb(to.colour), uC0: rgb(from.colour), uBrand: rgb("var(--brand)"), uSteps: look.steps, uDots: look.dots, uDark: dark },
+          tint = tiers.map((t) => rgb(t.colour)).flat(), rise = tiers.map((t) => t.at);
+        probe.remove();
+        const make = (vs, fs) => {
+          const p = gl.createProgram();
+          for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+            const s = gl.createShader(type);
+            gl.shaderSource(s, src);
+            gl.compileShader(s);
+            gl.attachShader(p, s);
+          }
+          gl.linkProgram(p);
+          return p;
         };
-        const finish = () => {
-          if (el.classList.contains("done")) return;
-          el.classList.add("skip");
-          settle();
+        const progs = Object.fromEntries(Object.entries(RU_FS).map(([k, src]) => [k, make(RU_VS[k] || RU_FULL, `${RU_GLSL}\n${src}`)]));
+        for (const [k, p] of Object.entries(progs)) {
+          if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+            console.warn("rank-up", k, gl.getProgramInfoLog(p), ...gl.getAttachedShaders(p).map((s) => gl.getShaderInfoLog(s)));
+            return null;
+          }
+          const at = {};
+          for (let i = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) - 1; i >= 0; i--) {
+            const u = gl.getActiveUniform(p, i), n = u.name.replace("[0]", "");
+            at[n] = [gl.getUniformLocation(p, u.name), u.type, u.size];
+          }
+          p.at = at;
+        }
+        const tex = (unit, w, inner, format, type, data, wrap) => {
+          gl.activeTexture(gl.TEXTURE0 + unit);
+          gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+          gl.texImage2D(gl.TEXTURE_2D, 0, inner, w, w, 0, format, type, data);
+          for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, wrap], [gl.TEXTURE_WRAP_T, wrap]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
         };
-        hill.at(0);
-        const close = (then) => {
-          finish();
-          el.classList.add("out");
-          document.removeEventListener("keydown", key, true);
-          setTimeout(() => {
-            el.remove();
-            then && then();
-            next && next();
-          }, 250);
+        const land = ruLand(), S = 128, A = ruOutline(from.tier), B = from.tier === to.tier ? A : ruOutline(to.tier), da = ruDistances(A, S), db = A === B ? da : ruDistances(B, S), both = new Float32Array(S * S * 2);
+        for (let i = 0; i < S * S; i++) (both[2 * i] = da[i]), (both[2 * i + 1] = db[i]);
+        tex(0, 256, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, land.puffs, gl.REPEAT);
+        tex(1, S, gl.RG16F, gl.RG, gl.FLOAT, both, gl.CLAMP_TO_EDGE);
+        tex(2, 512, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, ruFaces(from, to, back), gl.CLAMP_TO_EDGE);
+        // sparks leave the rim of the crest; a higher tier strikes harder
+        const count = Math.round(40 + power * 22), sparks = new Float32Array(count * 5);
+        for (let i = 0; i < count; i++) {
+          const q = B[Math.floor(Math.random() * B.length)], x = q[0] / 24 - 1, y = 1 - q[1] / 24, v = 0.9 + Math.random() * 2.3, a = Math.atan2(y, x) + (Math.random() - 0.5) * 0.7;
+          sparks.set([x, y, Math.cos(a) * v, Math.sin(a) * v + 0.7, Math.random()], i * 5);
+        }
+        const shapeOf = (list, buf, elements) => {
+          const v = gl.createVertexArray();
+          gl.bindVertexArray(v);
+          gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+          gl.bufferData(gl.ARRAY_BUFFER, buf, gl.STATIC_DRAW);
+          const stride = list.reduce((s, x) => s + x[1], 0) * 4;
+          let off = 0;
+          for (const [loc, n] of list) {
+            gl.enableVertexAttribArray(loc);
+            gl.vertexAttribPointer(loc, n, gl.FLOAT, false, stride, off);
+            off += n * 4;
+          }
+          if (elements) {
+            gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+            gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, elements, gl.STATIC_DRAW);
+          }
+          return v;
         };
-        const show = async () => {
-          RANK_SPORT = "All";
-          await go("ranks");
-          spotlight(`#content [data-key="${CSS.escape(up.key)}"]`);
-        };
-        const key = (ev) => {
-          if (!["Escape", "Enter", " "].includes(ev.key)) return;
-          if (ev.key !== "Escape" && !el.classList.contains("done")) {
-            ev.preventDefault();
-            finish();
-          } else if (ev.key === "Escape") {
-            ev.stopPropagation();
-            close();
+        const at = (p, n) => gl.getAttribLocation(progs[p], n),
+          full = Object.fromEntries(["sky", "fog", "medal"].map((k) => [k, shapeOf([[at(k, "a"), 2]], new Float32Array([-1, -1, 3, -1, -1, 3]))])),
+          hill = shapeOf([[at("land", "p"), 3], [at("land", "n"), 3]], land.data, land.idx),
+          embers = shapeOf([[at("ember", "e"), 4], [at("ember", "s"), 1]], sparks);
+        const use = (k, v) => {
+          const p = progs[k];
+          gl.useProgram(p);
+          for (const [n, [loc, type]] of Object.entries(p.at)) {
+            const x = v[n];
+            if (type === gl.SAMPLER_2D) gl.uniform1i(loc, { uNoise: 0, uSdf: 1, uArt: 2 }[n]);
+            else if (x == null) continue;
+            else if (type === gl.FLOAT) Array.isArray(x) ? gl.uniform1fv(loc, x) : gl.uniform1f(loc, x);
+            else if (type === gl.FLOAT_VEC2) gl.uniform2fv(loc, x);
+            else if (type === gl.FLOAT_VEC3) gl.uniform3fv(loc, x);
+            else if (type === gl.FLOAT_MAT3) gl.uniformMatrix3fv(loc, false, x);
+            else gl.uniformMatrix4fv(loc, false, x);
           }
         };
-        document.addEventListener("keydown", key, true);
-        el.onclick = (ev) => {
-          const b = ev.target.closest("[data-ru]");
-          if (b) return close(b.dataset.ru === "ranks" ? show : null);
+        // the way up winds round the mountain; the point of it at a given score
+        const ground = (x, z) => {
+            const g = (v) => clamp(((v / RU_W + 1) / 2) * (RU_N - 1), 0, RU_N - 1.001), fx = g(x), fz = g(z), i = fx | 0, j = fz | 0, h = (a, b) => land.data[((j + b) * RU_N + i + a) * 6 + 1], u = fx - i, v = fz - j;
+            return (h(0, 0) * (1 - u) + h(1, 0) * u) * (1 - v) + (h(0, 1) * (1 - u) + h(1, 1) * u) * v;
+          },
+          trail = (score, a = 1.15 - score * 0.021) => {
+          const alt = clamp(score, 1, 99.5) / 100;
+          let lo = 0, hi = 0;
+          while (hi < RU_W && ground(Math.cos(a) * hi, Math.sin(a) * hi) > alt) hi += 0.02;
+          lo = Math.max(0, hi - 0.02);
+          for (let i = 0; i < 9; i++) {
+            const m = (lo + hi) / 2;
+            if (ground(Math.cos(a) * m, Math.sin(a) * m) > alt) lo = m;
+            else hi = m;
+          }
+          return [Math.cos(a) * hi, alt * RU_TALL + 0.004, Math.sin(a) * hi, a];
+        };
+        let W = 1, H = 1, scale = 1, M = null;
+        const api = {
+          trail,
+          dark,
+          quality: 1,
+          size(w, h) {
+            W = w;
+            H = h;
+            scale = Math.min(devicePixelRatio || 1, 2) * api.quality;
+            canvas.width = Math.round(w * scale);
+            canvas.height = Math.round(h * scale);
+          },
+          // where a point of the mountain is on the screen, in CSS pixels
+          spot([x, y, z]) {
+            const p = [0, 1, 3].map((r) => M[r] * x + M[r + 4] * y + M[r + 8] * z + M[r + 12]);
+            return [((p[0] / p[2]) * 0.5 + 0.5) * W, (0.5 - (p[1] / p[2]) * 0.5) * H];
+          },
+          aim(eye, look, up) {
+            M = RU_M.view(eye, look, 0.52, W / H, up);
+          },
+          draw(s) {
+            const X = canvas.width, Y = canvas.height,
+              v = { ...base, uRes: [X, Y], uPx: scale, uT: s.time, uSun: [s.x * scale, Y - s.y * scale, s.r * scale], uMix: s.mix, uAlpha: s.world, uRay: s.ray, uM: M, uTall: RU_TALL, uTint: tint, uAt: rise, uScore: s.score, uLine: s.line, uRing: s.ring, uLines: look.lines, uSea: s.sea, uSunDir: s.sun, uFar: s.seaY + 0.12 };
+            gl.viewport(0, 0, X, Y);
+            gl.clearColor(0, 0, 0, 0);
+            gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+            gl.enable(gl.BLEND);
+            gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+            const flat = (k, more) => {
+              use(k, { ...v, ...more });
+              gl.bindVertexArray(full[k]);
+              gl.drawArrays(gl.TRIANGLES, 0, 3);
+            };
+            if (s.world > 0) {
+              flat("sky");
+              gl.enable(gl.DEPTH_TEST);
+              use("land", v);
+              gl.bindVertexArray(hill);
+              gl.drawElements(gl.TRIANGLES, land.idx.length, gl.UNSIGNED_SHORT, 0);
+              gl.disable(gl.DEPTH_TEST);
+            }
+            flat("fog", { uFog: s.fog, uBlast: s.blast, uRise: s.rise, uSeaY: s.seaY, uSeaOn: s.world });
+            const box = s.r * 2.4 * scale, cx = s.x * scale, cy = Y - s.y * scale;
+            gl.enable(gl.SCISSOR_TEST);
+            gl.scissor(Math.max(0, cx - box), Math.max(0, cy - box), box * 2, box * 2);
+            flat("medal", { uRot: RU_M.turn(s.yaw, s.pitch), uMorph: s.morph, uHeat: s.heat, uFill: s.fill, uGem0: GEMS[from.tier] || 0, uGem1: GEMS[to.tier] || 0, uDisp: { Diamond: 1, Elite: 1.5 }[to.tier] || 0, uHalo: s.halo, uAlpha: s.medal });
+            gl.disable(gl.SCISSOR_TEST);
+            if (s.ember > 0 && s.ember < 2.1) {
+              use("ember", { ...v, uE: s.ember, uKick: 0.8 + power * 0.09, uSquare: look.steps ? 1 : 0 });
+              gl.bindVertexArray(embers);
+              gl.drawArrays(gl.POINTS, 0, count);
+            }
+          },
+          drop: () => gl.getExtension("WEBGL_lose_context")?.loseContext(),
+        };
+        return api;
+      }
+      // The ceremony. Fog swallows the page, the time on the clock runs down from the old best to the new one while you
+      // climb, you strain at the line, and going through it blows the fog open: the old crest is reforged into the new
+      // one over the whole mountain. A division is the same thing in half the time. All of it is `frame(ms)`, a pure
+      // function of the time since it began, so skipping to the end, reduced motion and the checks are one call.
+      let RANKUP = null;
+      function rankUp(up, next, also = [], replay) {
+        RANKUP?.close(null, true);
+        const first = !up.old_tier,
+          from = first ? up : { tier: up.old_tier, div: up.old_div, colour: up.old_colour },
+          summit = first || up.tier !== up.old_tier,
+          tiers = BOOT.tiers,
+          power = tiers.findIndex((t) => t.tier === up.tier),
+          watts = up.unit === "W",
+          worth = (t) => (watts ? parseFloat(t) : clockSecs(t.replace(/[^\d:]/g, ""))),
+          unit = (up.time.match(/[^\d:.]+$/) || [""])[0],
+          name = (t) => t.tier + (t.div ? " " + t.div : ""),
+          b = up.score,
+          a = Math.min(up.old_score ?? b - 3, b - 0.05),
+          lines = up.lines?.length && !first ? up.lines : [{ ...up, at: clamp(up.at ?? b, a, b), time: "" }],
+          line = clamp(lines[lines.length - 1].at, a + (b - a) * 0.1, b - (b - a) * 0.08),
+          // what the clock says at a score: straight between the old best, each line on the way and the new best
+          knots = [[a, up.prev], ...lines.filter((l) => l.time && l.at > a && l.at < b).map((l) => [l.at, l.time]), [b, up.time]].map(([s, t]) => [s, t && worth(t)]),
+          clock = (s) => {
+            if (s >= b || !up.prev) return up.time;
+            const i = Math.max(1, knots.findIndex((k) => k[0] >= s)), [s0, v0] = knots[i - 1], [s1, v1] = knots[i], v = v0 + (v1 - v0) * clamp((s - s0) / (s1 - s0 || 1), 0, 1);
+            return (watts ? Math.round(v) : fmtClock(Math.round(v))) + unit;
+          },
+          T = first ? { in: 420, near: 500, hit: 760, end: 2900 } : summit ? { in: 520, near: 1950, hit: 2350, end: 4700 } : { in: 420, near: 1050, hit: 1250, end: 3000 },
+          want = (l) => name(l) + (l.time ? ` ${watts ? "from" : "under"} ${l.time}` : ""),
+          passed = first ? "Your first result here" : up.old_floor ? "The first time you went for it" : [`${up.by} ${watts ? "more" : "faster"}`, up.inside ? `${up.inside} to spare` : ""].filter(Boolean).join(" with "),
+          ahead = up.next ? `Next is ${name(up.next)}, ${watts ? "from" : "under"} ${up.next.time}` : "There is no rank above this one",
+          room = innerHeight < 720 ? 2 : 5, // how many of the other results fit
+          el = document.createElement("div");
+        el.className = "rankup" + (summit ? "" : " minor");
+        el.style.cssText = `--c:${up.colour};--c0:${from.colour}`;
+        el.setAttribute("role", "dialog");
+        el.setAttribute("aria-modal", "true");
+        el.setAttribute("aria-label", `Rank up: ${up.label}, ${name(up)}`);
+        el.innerHTML = `<i class="ru-sky"></i><canvas class="ru-gl" aria-hidden="true"></canvas>
+    <svg class="ru-map" aria-hidden="true"><path class="was"/><path class="way"/><g class="tags">${"<text></text>".repeat(tiers.length)}</g><path class="me" d="M0,-21l11,19h-22z"/></svg>
+    <div class="ru-body"><div class="ru-kicker">${esc(up.label)}</div>
+      <button class="ru-stage" aria-label="Turn the crest over: ${esc([up.label, up.time, up.race, up.on].filter(Boolean).join(", "))}"><span class="o">${tierBadge(from, 150)}</span><span class="n">${tierBadge(up, 150)}</span></button>
+      <h2 class="ru-tier"><span class="o" aria-hidden="true">${esc(name(from))}</span><span class="n" aria-label="${esc(name(up))}">${[...name(up)].map((c) => `<i aria-hidden="true">${c === " " ? "&nbsp;" : esc(c)}</i>`).join("")}</span></h2>
+      <div class="ru-clock">${esc(up.time)}</div>
+      <div class="ru-sub"><span class="o" aria-hidden="true">${esc(want(lines[0]))}</span><span class="n">${esc(passed)}<small>${esc(ahead)}</small></span></div>
+      <div class="ru-alsos">${(up.lifts || []).map((l) => `<span>${tierBadge(l, 22)}${esc(l.name)} is now ${esc(name(l))}</span>`).join("")}${also
+        .slice(0, room)
+        .map((x) => (x.promoted || x.first ? `<span>${tierBadge(x, 22)}${esc(x.label)}, ${esc(name(x))}</span>` : `<span class="t">${esc(x.label)} ${prGain(x)}</span>`))
+        .join("")}${also.length > room ? `<span class="t">and ${also.length - room} more</span>` : ""}</div></div>
+    <div class="ru-acts"><button class="btn" data-ru="close">Done</button>${replay ? "" : `<button class="btn primary" data-ru="ranks">Show it on Ranks</button>`}</div>`;
+        document.body.append(el);
+        const q = (s) => $(s, el),
+          stage = q(".ru-stage"),
+          letters = $$(".ru-tier .n i", el),
+          chips = $$(".ru-alsos span", el),
+          subs = $$(".ru-sub span", el),
+          [kicker, body, acts, clockEl, wasTier, map, me, was, way, tagBox] = [".ru-kicker", ".ru-body", ".ru-acts", ".ru-clock", ".ru-tier .o", ".ru-map", ".me", ".was", ".way", ".tags"].map(q);
+        let scene = null;
+        try {
+          scene = summitScene(q("canvas"), { from, to: up, tiers, power, back: [up.label, up.time, ...[up.race, up.on].filter(Boolean)] });
+        } catch (e) {
+          console.warn("rank-up", e); // the flat badges tell the same story
+        }
+        el.classList.toggle("flat", !scene);
+        q("canvas").addEventListener("webglcontextlost", () => {
+          if (!live || el.classList.contains("out")) return;
+          scene = null;
+          el.classList.add("flat");
+          frame(now);
+        });
+        const seg = (m, t0, ms, f = ease.out) => f(clamp((m - t0) / ms, 0, 1)),
+          show = (n, k, y = 14) => {
+            n.style.opacity = k;
+            n.style.transform = k < 1 ? `translateY(${(1 - k) * y}px)` : "";
+          };
+        // how the picture is framed: the summit under the words, the sea of fog behind the buttons
+        const sea = clamp(line - 24, 6, 62),
+          steps = [...Array(46)].map((_, i) => sea + ((b - sea) * i) / 45), // scores along the way up, out of the sea
+          S = { yaw: 0, pitch: 0, spin: 0 }; // what the hand, and the flight home, do to the crest
+        let F = null;
+        const place = () => {
+          const W = innerWidth, H = innerHeight, r = stage.getBoundingClientRect(), top = clamp(body.getBoundingClientRect().bottom + 14, H * 0.5, H * 0.72), base = Math.max(top + 120, H - (H - acts.getBoundingClientRect().top) * 0.75);
+          const d = clamp((((100 - sea) / 100) * RU_TALL * H) / ((base - top) * 0.532), 1.9, 7);
+          F = { W, H, x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width / 2.12, d, up: 1 - (top + base) / H, mid: ((sea + 100) / 200) * RU_TALL, sea: 1 - base / H + 0.09 };
+          map.setAttribute("viewBox", `0 0 ${W} ${H}`);
+          if (!scene) return;
+          scene.size(W, H);
+          // the rank you are in and those still above, written where their ground ends on the right
+          const yaw = scene.trail(b)[3] + 0.06;
+          scene.aim([Math.cos(yaw) * F.d, F.mid + 0.13 * F.d, Math.sin(yaw) * F.d], [0, F.mid, 0], F.up);
+          let free = H; // the lowest line of the map with no name on it yet
+          $$(".tags text", el).forEach((t, i) => {
+            const mid = Math.min((tiers[i].at + (tiers[i + 1]?.at ?? 100)) / 2, 94),
+              rim = i < power ? [] : [...Array(26)].map((_, k) => scene.spot(scene.trail(mid, yaw - 2.4 + k * 0.09))),
+              [x, y] = rim.reduce((p, r) => (r[0] > p[0] ? r : p), [0, 0]);
+            const fits = i >= power && x < W - 70 && y < free && y > body.getBoundingClientRect().bottom + 6;
+            if (fits) free = y - 14;
+            t.textContent = fits ? tiers[i].tier : "";
+            t.setAttribute("transform", `translate(${(x + 9).toFixed(1)},${(y + 4).toFixed(1)})`);
+            t.classList.toggle("now", i === power);
+          });
+        };
+        place();
+        const path = scene && steps.map((s) => scene.trail(s));
+        let now = 0, idle = 0, at = a, live = true, hit = false, seen = 0, touched = 0;
+        const smooth = (l) => [0, 1, 2].reduce((p) => p.map((v, i) => (i && p[i + 1] ? v.map((x, j) => (p[i - 1][j] + 2 * x + p[i + 1][j]) / 4) : v)), l);
+        const frame = (m) => {
+          now = m;
+          const past = m >= T.hit,
+            near = line - (line - a) * 0.045, // held just short of the line: the pause is what makes the crossing land
+            score = first ? b : past ? near + (b - near) * seg(m, T.hit, 900) : a + (near - a) * seg(m, T.in - 60, T.near - T.in, ease.inOut),
+            strain = past || first ? 0 : seg(m, T.near - 250, T.hit - T.near + 250, (k) => k * k);
+          at = score;
+          const fog = m < T.in ? ease.inOut(m / T.in) : summit ? 0.44 + 0.3 * strain : 0.44,
+            blast = seg(m, T.hit, summit ? 1250 : 950, (k) => 1 - (1 - k) ** 2.2),
+            pull = seg(m, T.hit - 60, 2000, ease.inOut),
+            open = seg(m, T.hit, 700);
+          // ---- words
+          const inn = seg(m, T.in * 0.55, 350);
+          show(kicker, inn);
+          clockEl.textContent = clock(score);
+          show(clockEl, first ? seg(m, T.hit + 350, 400) : inn);
+          clockEl.style.scale = past ? 1 + 0.16 * Math.sin(Math.PI * seg(m, T.hit, 420)) : 1 + strain * 0.05;
+          wasTier.style.opacity = first || past ? 0 : inn * 0.75;
+          letters.forEach((c, i) => show(c, seg(m, T.hit + 200 + i * 26, 420, (k) => 1 - (1 - k) ** 4), 34));
+          const to = lines.find((l) => l.at > score) || lines[lines.length - 1];
+          subs[0].textContent = want(to);
+          subs[0].style.opacity = first ? 0 : past ? 1 - seg(m, T.hit, 160) : inn;
+          show(subs[1], seg(m, T.hit + 620, 450));
+          chips.forEach((c, i) => show(c, seg(m, T.hit + 820 + i * 80, 380)));
+          show(acts, seg(m, T.end - 900, 450));
+          acts.style.pointerEvents = m < T.end - 900 ? "none" : "";
+          // ---- the crest
+          const morph = first ? 1 : seg(m, T.hit + 40, 380, ease.inOut),
+            heat = past ? 1 - seg(m, T.hit + 420, 1000, (k) => k) : strain * 0.42,
+            // it is reforged facing you and only then spins, or nobody would see the new shape grow
+            spin = past ? (1 - seg(m, T.hit + (first ? 0 : summit ? 380 : 120), summit ? 1750 : 1250, (k) => 1 - (1 - k) ** 3.2)) * Math.PI * (summit ? 4 : 2) : 0,
+            pop = past ? Math.sin(Math.PI * seg(m, T.hit, 460)) * (summit ? 0.2 : 0.1) : 0,
+            shake = strain * Math.sin(m / 21) * 0.035,
+            sway = seg(m, T.end - 700, 900);
+          if (!scene) {
+            stage.children[0].style.cssText = `opacity:${first ? 0 : (1 - morph) * inn};transform:scale(${1 + morph * 0.5}) rotate(${shake}rad)`;
+            stage.children[1].style.cssText = `opacity:${morph * open};transform:scale(${1 + (1 - open) * 1.3})`;
+            q(".ru-sky").style.cssText = `opacity:${seg(m, 0, T.in)};--k:${open * 100}%`;
+            return;
+          }
+          const spot = scene.trail(score),
+            yaw = spot[3] + 0.06 + (1 - pull) * 0.4,
+            c = Math.cos(yaw),
+            z = Math.sin(yaw),
+            mix = (p, r) => p.map((v, i) => v + (r[i] - v) * pull), // from beside the climber out to the whole mountain
+            jolt = past ? Math.exp(-(m - T.hit) / 130) * Math.sin((m - T.hit) / 17) * (summit ? 0.012 : 0.005) : 0;
+          scene.aim(mix([spot[0] + c * 0.95, spot[1] + 0.3, spot[2] + z * 0.95], [c * F.d, F.mid + 0.13 * F.d, z * F.d]), mix(spot.slice(0, 3), [0, F.mid, 0]), F.up + jolt);
+          scene.draw({
+            time: 12 + (m + idle) / 1000,
+            x: F.x + shake * 60,
+            y: F.y - strain * 5,
+            r: F.r * (0.62 + 0.2 * inn + 0.18 * open + strain * 0.05 + pop),
+            ...S.fly,
+            mix: past ? open : first ? 1 : 0,
+            world: (m < T.in * 0.96 ? 0 : 1) * (S.world ?? 1),
+            ray: past ? open : 0.25 + strain * 0.5,
+            score,
+            line: first ? -99 : line,
+            ring: past ? 0.25 + 1.4 * (1 - seg(m, T.hit, 1700)) : 0.5 + strain,
+            sea,
+            seaY: F.sea + 0.04 * (1 - pull),
+            fog: blast >= 1 ? 0 : fog,
+            blast,
+            rise: score * 0.05 + Math.min(m, T.hit) * 0.0002,
+            sun: [Math.cos(yaw + 0.9) * 0.72, 0.62, Math.sin(yaw + 0.9) * 0.72],
+            yaw: spin + shake + S.yaw + Math.sin((m + idle) / 1150) * 0.17 * sway,
+            pitch: S.pitch + Math.sin((m + idle) / 1700) * 0.07 * sway - 0.03,
+            morph,
+            heat,
+            fill: first || past ? 0 : 0.04 + 0.9 * clamp((score - a) / (line - a), 0, 1) ** 1.3,
+            halo: past ? 0.35 + 0.65 * heat : 0.12 + strain * 0.6,
+            medal: inn * (S.medal ?? 1),
+            ember: past && !el.classList.contains("done") ? (m - T.hit) / 1000 : 0,
+          });
+          // ---- the way up, the marker and the names, over the mountain
+          const pts = smooth(path.map((p) => scene.spot(p))),
+            done = steps.filter((s) => s <= score).length,
+            start = Math.min(done, steps.filter((s) => s < a).length),
+            here = scene.spot(spot),
+            d = (l) => (l.length > 1 ? "M" + l.map((p) => p.map((v) => v.toFixed(1)).join()).join("L") : "");
+          map.style.opacity = (m < T.in ? 0 : seg(m, T.in, 250)) * (S.world ?? 1);
+          tagBox.style.opacity = seg(m, T.hit + 1500, 400);
+          was.setAttribute("d", d(pts.slice(0, start + 1)));
+          way.setAttribute("d", d([...pts.slice(start, done), here]));
+          me.setAttribute("transform", `translate(${here[0].toFixed(1)},${here[1].toFixed(1)}) scale(${(1.35 - 0.3 * pull).toFixed(2)})`);
+        };
+        const settle = () => el.classList.add("done"),
+          again = () => (place(), frame(now));
+        const finish = () => {
+          if (el.classList.contains("done")) return;
+          t0 = performance.now() - T.end;
+          hit = true;
+          settle();
+          frame(T.end);
+        };
+        let t0 = 0, last = 0, slow = 0, n = 0;
+        const loop = (t) => {
+          if (!live) return;
+          requestAnimationFrame(loop);
+          const dt = t - last, m = t - t0;
+          if (el.classList.contains("done") && dt < 30) return; // standing still, half the frames are plenty
+          last = t;
+          if (++n > 3 && dt < 1000) slow += (dt - slow) * 0.25;
+          if (slow > 42 && scene && scene.quality > 0.3 && !el.classList.contains("done")) (scene.quality *= 0.6), scene.size(F.W, F.H), (slow = 0), (n = 0);
+          const over = lines.filter((l) => l.at < at).length;
+          if (over > seen && m < T.hit) buzz("light"); // a rank jumped over on the way
+          seen = over;
+          if (!hit && m >= T.hit) {
+            hit = true;
+            buzz(summit ? "heavy" : "medium");
+          }
+          if (m >= T.end) {
+            settle();
+            if (m - T.end - touched > 45000) return; // nobody is looking any more: stop drawing until something is touched
+            S.yaw += S.spin * dt;
+            S.spin *= 0.94;
+            // left alone, it turns over once by itself: that is how you learn there is something on the back
+            const alone = m - T.end;
+            if (!touched && !calm() && alone > 1700 && alone < 5200) S.goal = alone < 3900 ? Math.PI : 2 * Math.PI;
+            else if (!touched && S.goal === 2 * Math.PI) S.goal = null;
+            if (!S.held) {
+              const home = Math.round((S.yaw + S.spin * 260) / Math.PI) * Math.PI;
+              S.yaw += (S.goal != null ? S.goal - S.yaw : home - S.yaw) * (1 - Math.exp(-dt / 210));
+              S.pitch *= Math.exp(-dt / 220);
+            }
+            idle = calm() ? 0 : m - T.end;
+            return frame(T.end);
+          }
+          frame(m);
+        };
+        const close = (then, now_) => {
+          if (!live) return;
+          document.removeEventListener("keydown", key, true);
+          removeEventListener("resize", again);
+          const end = () => {
+            live = false;
+            RANKUP = null;
+            scene?.drop();
+            el.remove();
+            if (now_) return;
+            next && next();
+          };
+          if (now_) return end();
+          finish();
+          el.classList.add("out");
+          leave(then ? then() : replay || $$("[data-page=ranks]").find((x) => x.offsetParent), end);
+        };
+        // the crest goes to where it lives: its place on the Ranks page, or the way there
+        const leave = async (to, end) => {
+          to = await to;
+          if (!scene || calm() || document.hidden || !to) return setTimeout(end, calm() ? 0 : 250);
+          const r = to.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, small = clamp(Math.min(r.width, r.height) / 2.6, 9, 30), x0 = F.x, y0 = F.y, r0 = F.r;
+          S.goal = Math.round(S.yaw / Math.PI) * Math.PI;
+          S.goal += Math.round(S.goal / Math.PI) % 2 ? Math.PI : 0;
+          tween(620, (k) => {
+            const e = ease.inOut(k);
+            S.world = 1 - clamp(k * 2.2, 0, 1);
+            S.medal = 1 - clamp((k - 0.86) / 0.14, 0, 1);
+            S.fly = { x: x0 + (x - x0) * e, y: y0 + (y - y0) * e - Math.sin(Math.PI * e) * 60, r: r0 * (small / r0) ** e };
+            frame(T.end);
+            if (k < 1) return;
+            to.classList.add("landed");
+            setTimeout(() => to.classList.remove("landed"), 900);
+            end();
+          });
+        };
+        const ranks = async () => {
+          RANK_SPORT = "All";
+          await go("ranks");
+          const sel = `#content [data-key="${CSS.escape(up.key)}"]`;
+          spotlight(sel);
+          $(sel)?.scrollIntoView({ block: "center" });
+          return $(sel + " .tb") || $(sel);
+        };
+        const key = (ev) => {
+          if (ev.key === "Escape") return ev.stopPropagation(), close();
+          if (!["Enter", " "].includes(ev.key) || el.classList.contains("done")) return;
+          ev.preventDefault();
           finish();
         };
-        setTimeout(() => $("[data-ru=close]", el)?.focus({ preventScroll: true }), 50);
+        document.addEventListener("keydown", key, true);
+        addEventListener("resize", again);
+        el.onclick = (ev) => {
+          const btn = ev.target.closest("[data-ru]");
+          if (btn) return close(btn.dataset.ru === "ranks" ? ranks : null);
+          finish();
+        };
+        // the crest is a thing you can pick up: drag to turn it, tap to see what is on the back
+        stage.onpointerdown = (e) => {
+          if (!el.classList.contains("done")) return;
+          S.held = { x: e.clientX, y: e.clientY, far: 0 };
+          S.goal = null;
+          stage.setPointerCapture(e.pointerId);
+        };
+        stage.onpointermove = (e) => {
+          if (!S.held) return;
+          const dx = e.clientX - S.held.x, dy = e.clientY - S.held.y;
+          S.held = { x: e.clientX, y: e.clientY, far: S.held.far + Math.abs(dx) + Math.abs(dy) };
+          S.yaw += dx * 0.012;
+          S.spin = dx * 0.0007;
+          S.pitch = clamp(S.pitch + dy * 0.008, -0.8, 0.8);
+          touched = performance.now() - t0 - T.end;
+        };
+        stage.onpointerup = stage.onpointercancel = () => {
+          S.dragged = S.held?.far > 8;
+          S.held = null;
+          buzz("light");
+        };
+        stage.onclick = (e) => {
+          if (!el.classList.contains("done")) return;
+          e.stopPropagation();
+          if (S.dragged) return void (S.dragged = false);
+          S.goal = (Math.round(S.yaw / Math.PI) + 1) * Math.PI;
+          touched = performance.now() - t0 - T.end;
+          setTimeout(() => (S.goal = null), 900);
+        };
+        RANKUP = { frame, finish, close, T, scene };
+        setTimeout(() => q("[data-ru=close]")?.focus({ preventScroll: true }), 50);
+        // every part is drawn once out of sight, so nothing is compiled while it plays; the clock starts with the first frame shown
+        frame(T.hit + 200);
+        frame(0);
         if (calm() || document.hidden) finish();
-        else requestAnimationFrame(frame);
+        requestAnimationFrame(() => requestAnimationFrame((t) => (el.classList.contains("done") || (t0 = last = t), loop(t))));
       }
+      // a best inside the same division: the card, with how far it moved you toward the next one
       function prMoment(b, next, also = []) {
         document.querySelector(".prm")?.remove();
-        const life = next ? 4200 : 6000,
-          el = document.createElement("div");
+        const life = next ? 4800 : 6500,
+          n = b.next,
+          el = document.createElement("div"),
+          share = (s) => (n ? clamp((s - b.at) / (n.at - b.at || 1), 0, 1) * 100 : 100),
+          moved = b.first || b.old_tier + b.old_div !== b.tier + b.div,
+          rank = (t) => esc(t.tier) + (t.div ? " " + t.div : "");
         el.className = "prm";
-        el.style.cssText = `--c:${b.colour || "var(--brand)"};--life:${life}ms`;
+        el.style.cssText = `--c:${b.colour || "var(--brand)"};--life:${life}ms;--from:${share(moved ? b.at : b.old_score).toFixed(1)}%;--to:${share(b.score).toFixed(1)}%`;
         el.setAttribute("role", "status");
-        el.innerHTML = `<div class="prm-medal" aria-hidden="true"><svg viewBox="0 0 24 24"><circle class="dial" cx="12" cy="13" r="8" pathLength="1"/><path d="M10 2h4M12 2v3M19 6l1.5-1.5"/><path class="hand" d="M12 13V8.5"/></svg></div>
-    <div><div class="prm-k">New PR · ${esc(b.label)}</div>
-      <div class="prm-row"><span class="prm-roll" aria-label="${esc(b.time)}, was ${esc(b.prev)}"><span><s>${esc(b.prev)}</s><b>${esc(b.time)}</b></span></span><span class="prm-gain">−${esc(b.gain)}</span></div>
-      ${also.length ? `<div class="prm-more">Also faster: ${also.slice(0, 3).map((x) => esc(x.label)).join(", ")}${also.length > 3 ? ` and ${also.length - 3} more` : ""}</div>` : ""}</div>
-    <i class="prm-shine"></i><i class="prm-bar"></i>`;
+        el.innerHTML = `<div class="prm-medal" aria-hidden="true">${tierBadge(b, 46)}</div>
+    <div class="prm-b"><div class="prm-k">${esc(b.first ? `First ${b.label}` : b.floor ? `${b.label}, at least` : `New PR · ${b.label}`)}</div>
+      <div class="prm-row">${
+        b.first
+          ? `<b class="prm-one">${esc(b.time)}</b><span class="prm-gain">${rank(b)}</span>`
+          : `<span class="prm-roll" aria-label="${esc(b.time)}, was ${esc(b.prev)}"><span><s>${esc(b.prev)}</s><b>${esc(b.time)}</b></span></span><span class="prm-gain">${prGain(b)}</span>`
+      }</div>
+      ${n ? `<div class="prm-next"><i></i><span>${rank(n)} ${b.unit === "W" ? "from" : "under"} ${esc(n.time)}</span></div>` : ""}
+      ${also.length ? `<div class="prm-more">Also ${b.first ? "new" : "better"}: ${also.slice(0, 3).map((x) => esc(x.label)).join(", ")}${also.length > 3 ? ` and ${also.length - 3} more` : ""}</div>` : ""}</div>
+    <i class="prm-bar"></i>`;
         document.body.append(el);
         setTimeout(() => buzz("medium"), 750);
         let left = life,
@@ -13594,7 +14016,7 @@
               const r = await call("apply_drift", x.key, x.value);
               if (!r.ok) return toast("Could not apply", r.error, "bad");
               rescoreNote(r) || toast(`${x.what} updated`, `Now ${x.suggested}. Zones, paces and the plan follow it.`);
-              refreshAll();
+              promoteBests(r.new_bests, refreshAll);
             }),
         );
       };
@@ -14122,7 +14544,7 @@
           `<div class="modal-h"><h3>${badge(e.sport)}${esc(e.label)}</h3><button class="icon-btn" data-close aria-label="Close">${I("x")}</button></div>
     <div class="modal-b">
       <div class="rank-hero">${tierBadge(e, 64)}<div class="who">
-        <div class="tier">${esc(e.time)}</div><div class="cls">${e.pace ? esc(e.pace) + " · " : ""}${esc(e.tier)}${e.div ? " " + e.div : ""}${e.cls ? " · " + esc(e.cls) : ""}</div></div></div>
+        <div class="tier">${esc(e.time)}</div><div class="cls">${e.pace ? esc(e.pace) + " · " : ""}${esc(e.tier)}${e.div ? " " + e.div : ""}${e.cls ? " · " + esc(e.cls) : ""}</div></div>${e.floor ? "" : `<button class="btn" id="prPlay">${I("medal")}See the medal</button>`}</div>
       ${ladder(e, e.to_next ? `${e.to_next} to ` : "", 26)}
       <div class="seg split mt" id="prTabs" role="tablist">
         <button class="on" data-tab="facts">${I("info")}This effort</button>
@@ -14170,6 +14592,12 @@
           { width: 600 },
         );
         if ($("#prWk")) $("#prWk").onclick = () => (closeModal(), openWorkoutId(e.wid));
+        // the climb that reached this rank, played again
+        if ($("#prPlay"))
+          $("#prPlay").onclick = async () => {
+            const r = await call("last_climb", key);
+            if (r.ok) rankUp(r.climb, null, [], $(".rank-hero .tb"));
+          };
         if ($("#prSkip"))
           $("#prSkip").onclick = async () => {
             await call("exclude_pr", key, e.skip_id);
@@ -18980,7 +19408,7 @@
             const r = await call("apply_test", k, vals());
             if (!r.ok) return toast("Check the inputs", r.error, "bad");
             rescoreNote(r) || toast("Threshold updated", r.msg);
-            refreshAll();
+            promoteBests(r.new_bests, refreshAll);
           };
           const sb = document.createElement("div");
           sb.style.cssText = "display:flex;gap:6px;margin-top:8px;align-items:center";
@@ -21082,7 +21510,7 @@
               const r = await call("apply_drift", x.key, x.value);
               if (!r.ok) return toast("Could not apply", r.error, "bad");
               rescoreNote(r) || toast(`${x.what} updated`, `Now ${x.suggested}. Zones, paces and the plan follow it.`);
-              refreshAll();
+              promoteBests(r.new_bests, refreshAll);
             }),
         );
       };
