@@ -575,33 +575,23 @@ COGGAN_LABEL = [
     (100, "World class"),
 ]
 
-# Age factor: what share of an open-class athlete's standard applies at this age - 1.0 through the peak years
-# (20-30), under 1.0 for juniors and masters so both get credit for racing off peak.
-# ponytail: one piecewise curve approximating the WMA distance-running tables, which differ a little by sex and
-# event. Drop in the published per-event factors if these grades ever need to be official.
-AGE_CURVE = [
-    (8, 0.72),
-    (10, 0.79),
-    (12, 0.85),
-    (14, 0.90),
-    (16, 0.945),
-    (18, 0.975),
-    (20, 1.0),
-    (30, 1.0),
-    (35, 0.983),
-    (40, 0.954),
-    (45, 0.918),
-    (50, 0.874),
-    (55, 0.827),
-    (60, 0.775),
-    (65, 0.717),
-    (70, 0.655),
-    (75, 0.586),
-    (80, 0.510),
-    (85, 0.430),
-    (90, 0.345),
-    (100, 0.20),
-]
+# Age factor: what share of an open-class athlete's standard applies at this age - 1.0 through the peak years, under it
+# for juniors and masters so both get credit for racing off peak. These are the 10 km road factors of the 2020 WMA /
+# USATF tables (Alan Jones; read from the CC BY 4.0 copy at github.com/Runalyze/age-grade), men then women: the sexes
+# age differently, and one hand-drawn curve for both gave a man of 70 a tenth more credit than the tables do.
+# ponytail: one distance stands for every event, and running for the bike and the water, where ageing is a bit kinder.
+AGE_CURVE = {
+    "M": [
+        (8, 0.7556), (10, 0.8356), (12, 0.8996), (14, 0.9476), (16, 0.9796), (18, 0.9993), (20, 1.0), (30, 1.0),
+        (35, 0.9795), (40, 0.9443), (45, 0.9076), (50, 0.8709), (55, 0.8341), (60, 0.7974), (65, 0.7607), (70, 0.7212),
+        (75, 0.6669), (80, 0.5965), (85, 0.5099), (90, 0.4071),
+    ],
+    "F": [
+        (8, 0.7794), (10, 0.8333), (12, 0.8798), (14, 0.9191), (16, 0.9520), (18, 0.9820), (20, 1.0), (30, 1.0),
+        (35, 0.9730), (40, 0.9429), (45, 0.9017), (50, 0.8524), (55, 0.8027), (60, 0.7530), (65, 0.7033), (70, 0.6536),
+        (75, 0.6005), (80, 0.5299), (85, 0.4403), (90, 0.3317),
+    ],
+}
 
 # Tier bands on the score, carrying running's age-grade class names. Three divisions inside each band (III at the
 # bottom, I at the top) give a visible next step: Gold III -> Gold II -> Gold I -> Platinum III.
@@ -810,110 +800,30 @@ DESC = {
     },
 }
 
-# Race-pace work is sized for the event, not the phase: a mile's reps are 400-1200 m, a 10K's are minutes. These
-# swap the half-marathon-sized text above for shorter events (keyed by the exact text; pace placeholders still apply).
+# Race-pace work is sized for the event, not the phase. key_session does that for the weeks that build; these swap the
+# half-marathon-sized taper lines above for shorter events (keyed by the exact text; pace placeholders still apply).
 EVENT_TEXT = {
     "short": {  # a run leg under about 12 minutes: the mile, the 1500
-        "Race-pace blocks: 3 x 10 min @ {race_run}, 2 min jog.": "Race-pace reps: 6 x 400 m @ {race_run}, 90 s jog.",
-        "Mixed: 3 x 2 min @ {vo2p}, 3 x 5 min @ {race_run}, easy jog between.":
-            "Mixed: 3 x 2 min @ {vo2p}, 4 x 400 m @ {race_run}, easy jog between.",
-        "Race-pace blocks: 2 x 15 min @ {race_run}, 3 min jog.": "Race-pace reps: 4 x 800 m @ {race_run}, 2 min jog.",
-        "Race-pace run: 2 x 20 min @ {race_run}.":
-            "Race-pace run: 3 x 1200 m @ {race_run}, 3 min jog, after a 15 min warm-up.",
-        "Race-pace run: 4 x 8 min @ {race_run}, 90 s jog.":
-            "Race-pace run: 8 x 300 m @ {race_run}, 60 s jog, after a 15 min warm-up.",
-        "Race-pace run: 30 min @ {race_run} after a 15 min warm-up.":
-            "Race-pace run: 2 x 600 m @ {race_run}, 3 min jog, after a 15 min warm-up.",
         "3 x 5 min @ {race_run}, easy otherwise.": "3 x 400 m @ {race_run}, easy otherwise.",
         "15 min @ {race_run} inside an easy run.": "2 x 300 m @ {race_run} inside an easy run.",
-        "Long run with 3 x 15 min @ {race_run}. Rehearse race shoes, kit and gels.":
-            "Long run Z2 @ {easy}, with 4 x 3 min @ {steady} in the second half. Rehearse race shoes and kit.",
-        "Long run with 2 x 20 min @ {race_run}, easy between. Rehearse fueling.":
-            "Long run Z2 @ {easy}, with 3 x 5 min @ {steady}, easy between.",
-        "Long run, last 40 min @ {race_run}. Race shoes, kit and gels.":
-            "Long run Z2 @ {easy}, last 15 min @ {steady}.",
         "Shorter long run, easy, with 10 min @ {race_run}.":
             "Shorter long run, easy, with 4 x 20 s strides at the end.",
     },
     "mid": {  # 12-50 minutes: the 5K and 10K
-        "Race-pace blocks: 3 x 10 min @ {race_run}, 2 min jog.": "Race-pace blocks: 5 x 1000 m @ {race_run}, 90 s jog.",
-        "Mixed: 3 x 2 min @ {vo2p}, 3 x 5 min @ {race_run}, easy jog between.":
-            "Mixed: 3 x 2 min @ {vo2p}, 3 x 1000 m @ {race_run}, easy jog between.",
-        "Race-pace blocks: 2 x 15 min @ {race_run}, 3 min jog.": "Race-pace blocks: 3 x 8 min @ {race_run}, 2 min jog.",
-        "Race-pace run: 2 x 20 min @ {race_run}.": "Race-pace run: 2 x 12 min @ {race_run}, 3 min jog.",
-        "Race-pace run: 4 x 8 min @ {race_run}, 90 s jog.": "Race-pace run: 4 x 6 min @ {race_run}, 90 s jog.",
-        "Race-pace run: 30 min @ {race_run} after a 15 min warm-up.":
-            "Race-pace run: 20 min @ {race_run} after a 15 min warm-up.",
         "3 x 5 min @ {race_run}, easy otherwise.": "3 x 3 min @ {race_run}, easy otherwise.",
         "15 min @ {race_run} inside an easy run.": "10 min @ {race_run} inside an easy run.",
-        "Long run with 3 x 15 min @ {race_run}. Rehearse race shoes, kit and gels.":
-            "Long run with 3 x 8 min @ {race_run}. Rehearse race shoes and kit.",
-        "Long run with 2 x 20 min @ {race_run}, easy between. Rehearse fueling.":
-            "Long run with 2 x 10 min @ {race_run}, easy between.",
-        "Long run, last 40 min @ {race_run}. Race shoes, kit and gels.":
-            "Long run Z2 @ {easy}, last 25 min @ {race_run}.",
         "Shorter long run, easy, with 10 min @ {race_run}.": "Shorter long run, easy, with 5 min @ {race_run}.",
     },
 }
 
-# A phase's session can be a list: the plan walks it week by week, so a key session advances and rotates instead of
-# repeating. Each list reads as a short block of progression, and a different key starts at a different point.
+# Sessions that only vary: the plan walks each list week by week so the same easy run or long ride doesn't read the
+# same every time. The ones with work in them are written by key_session, which sizes the work as well.
 VARIANTS = {
-    "run_q": {
-        "Base": [
-            "Hills: 8 x 60 s uphill hard, jog down. Builds strength and economy.",
-            "Fartlek: 10 x (1 min @ {steady}, 1 min easy) after a 15 min warm-up.",
-            "Hills: 10 x 45 s steep uphill hard, jog down. Drive the knees, stay tall.",
-            "Hill sprints: 6 x 12 s all-out uphill with full recovery, then 20 min easy.",
-        ],
-        "Build": [
-            "Threshold: 3 x 8 min @ {thr}, 2 min jog.",
-            "Cruise intervals: 5 x 6 min @ {thr}, 90 s jog.",
-            "Threshold: 4 x 8 min @ {thr}, 2 min jog.",
-            "Threshold: 2 x 15 min @ {thr}, 3 min jog between.",
-            "Progression: 30 min building from {steady} to {thr}, then 10 min easy.",
-        ],
-        "Peak": [
-            "VO2 sharpening: 5 x 3 min @ {vo2p}, 2 min jog.",
-            "Race-pace blocks: 3 x 10 min @ {race_run}, 2 min jog.",
-            "Mixed: 3 x 2 min @ {vo2p}, 3 x 5 min @ {race_run}, easy jog between.",
-            "Race-pace blocks: 2 x 15 min @ {race_run}, 3 min jog.",
-        ],
-    },
-    "run_tempo": {
-        "Base": [
-            "Steady: 20-30 min Z3 @ {steady} inside an easy run.",
-            "Steady: 2 x 15 min @ {steady}, 3 min easy between, inside an easy run.",
-            "Long steady: 35 min @ {steady}, nothing harder.",
-        ],
-        "Build": [
-            "Tempo: 25-35 min continuous @ {thr} to {steady}.",
-            "Tempo intervals: 3 x 12 min @ {steady}, 2 min jog.",
-            "Tempo: 40 min @ {steady} on a flat or rolling route.",
-            "Alternating: 6 x (3 min @ {thr}, 2 min @ {steady}) inside an easy run.",
-        ],
-        "Peak": [
-            "Race-pace run: 2 x 20 min @ {race_run}.",
-            "Race-pace run: 4 x 8 min @ {race_run}, 90 s jog.",
-            "Race-pace run: 30 min @ {race_run} after a 15 min warm-up.",
-        ],
-    },
     "long_run": {
         "Base": [
             "Long run Z2 @ {easy}. Grow it no more than ~10%/week.",
             "Long run Z2 @ {easy} on a hillier route, walk the steepest parts if needed.",
             "Long run Z2 @ {easy}, with 4 x 20 s strides in the last 10 minutes.",
-        ],
-        "Build": [
-            "Long run Z2 @ {easy}, last 20 min @ {steady}. Practise fueling.",
-            "Long run with a 3 x 10 min @ {steady} block in the middle, easy between.",
-            "Long run Z2 @ {easy}, last 30 min building to {steady}. Practise fueling.",
-            "Long run, progressive: first half @ {easy}, second half @ {steady}.",
-        ],
-        "Peak": [
-            "Long run with 3 x 15 min @ {race_run}. Rehearse race shoes, kit and gels.",
-            "Long run with 2 x 20 min @ {race_run}, easy between. Rehearse fueling.",
-            "Long run, last 40 min @ {race_run}. Race shoes, kit and gels.",
         ],
     },
     "run_easy": {
@@ -928,112 +838,23 @@ VARIANTS = {
             "Easy run Z2 @ {easy} with 6 x 20 s strides at the end.",
         ],
     },
-    "bike_q": {
-        "Base": [
-            "Sweet spot: 3x10 min @ {ssw}, 5 min easy between; rest Z2 {z2w}. Cadence 85-95.",
-            "Sweet spot: 2x20 min @ {ssw}, 5 min easy between.",
-            "Sweet spot: 3x15 min @ {ssw}, 5 min easy between.",
-            "Cadence work: 5 x 5 min @ {ssw} alternating 80 and 100+ rpm, 3 min easy.",
-        ],
-        "Build": [
-            "Threshold: 3x12 min @ {thrw}, 5 min recoveries.",
-            "Threshold: 4x10 min @ {thrw}, 5 min recoveries.",
-            "Over-unders: 3 x (4 min @ {thrw}, 2 min @ {ssw}) x 2, 5 min between sets.",
-            "Threshold: 2x20 min @ {thrw}, 8 min recovery.",
-            "VO2: 5 x 4 min @ {vo2w}, 4 min easy.",
-        ],
-        "Peak": [
-            "Race-specific: 2x20-25 min @ {racew} + 4x3 min @ {vo2w}.",
-            "Race-specific: 3x15 min @ {racew}, 5 min easy, then 3 x 1 min hard.",
-            "Race-specific: 40 min @ {racew} continuous, then 5 min easy and 3x3 min @ {vo2w}.",
-        ],
-    },
     "bike_mid": {
         "Base": [
             "Endurance Z2 @ {z2w} with 3x5 min high cadence (100+).",
             "Endurance Z2 @ {z2w} with 6 x 1 min tempo bursts @ {tempow}.",
             "Endurance Z2 @ {z2w}, steady. Practise riding relaxed and aero.",
         ],
-        "Build": [
-            "Tempo: 2x20 min @ {racew}, race position.",
-            "Tempo: 3x15 min @ {tempow}, 5 min easy.",
-            "Tempo: 45 min @ {tempow} continuous, race position.",
-            "Endurance with 5 x 5 min @ {thrw}, 5 min easy.",
-        ],
-        "Peak": [
-            "Endurance with 3x10 min @ {racew}. Rehearse race fueling.",
-            "Endurance with 2x20 min @ {racew}. Rehearse race fueling.",
-            "Endurance with 4x8 min @ {racew}, race position the whole time.",
-        ],
     },
     "long_bike": {
         "Base": [
             "Long ride Z2 @ {z2w}. Fuel ~60 g carbs/h. Extend duration gradually.",
             "Long ride Z2 @ {z2w} on rolling terrain, keep it steady up the climbs. Fuel ~60 g carbs/h.",
-            "Long ride Z2 @ {z2w} with 3 x 10 min @ {tempow} in the second half. Fuel ~60 g carbs/h.",
-        ],
-        "Build": [
-            "Long ride Z2, last 45-60 min @ {racew}.{brick} Fuel {carbs} g carbs/h.",
-            "Long ride Z2 with 3 x 20 min @ {racew}, 10 min easy between.{brick} Fuel {carbs} g carbs/h.",
-            "Long ride Z2, first hour easy, then 90 min @ {tempow}.{brick} Fuel {carbs} g carbs/h.",
-        ],
-        "Peak": [
-            "Race simulation: long ride with 2x45 min @ {racew}.{brick} Full race kit + nutrition.",
-            "Race simulation: long ride, middle 90 min @ {racew}.{brick} Full race kit + nutrition.",
-            "Race simulation: long ride with 3x30 min @ {racew}.{brick} Full race kit + nutrition.",
         ],
     },
     "bike_end": {
         "Base": [
             "Endurance ride Z2 @ {z2w}.",
             "Endurance ride Z2 @ {z2w} with 5 x 30 s high-cadence spin-ups.",
-        ],
-        "Build": [
-            "Endurance ride with 30 min @ tempo {tempow}.",
-            "Endurance ride with 4 x 8 min @ tempo {tempow}, 4 min easy.",
-            "Endurance ride with 3 x 10 min @ tempo {tempow}.",
-        ],
-    },
-    "swim_q": {
-        "Base": [
-            "CSS set: 8-10 x 100 @ {cssp}, 15 s rest.",
-            "CSS set: 6 x 150 @ {cssp}, 20 s rest.",
-            "CSS set: 4 x 200 @ {cssp}, 20 s rest. Hold the stroke count.",
-            "Pyramid: 100-200-300-200-100 @ {cssp}, 20 s rest.",
-        ],
-        "Build": [
-            "CSS set: 3 x (4x200 @ CSS+2s, 20 s rest), 1 min between rounds.",
-            "CSS set: 5 x 300 @ {cssp}, 25 s rest.",
-            "CSS set: 12 x 100 @ CSS-1s, 10 s rest.",
-            "CSS set: 2 x (3 x 400 @ {cssp}), 30 s rest, 2 min between rounds.",
-        ],
-        "Peak": [
-            "Race-pace set: 3 x 400 @ race effort, 45 s rest. Sight every 6-8 strokes.",
-            "Race-pace set: 6 x 200 @ race effort, 30 s rest. Practise sighting.",
-            "Race-pace set: 2 x 600 @ race effort, 60 s rest, then 4 x 50 fast.",
-        ],
-    },
-    "swim_end": {
-        "Base": [
-            "Endurance: 4x400 steady @ {css_easy}, 30 s rest.",
-            "Endurance: 3x500 steady @ {css_easy}, 30 s rest, pull buoy on the last.",
-            "Endurance: 2 x 800 steady @ {css_easy}, 45 s rest.",
-        ],
-        "Build": [
-            "Endurance: 3x600 @ CSS+3s, pull buoy on the last one.",
-            "Endurance: 1500 continuous @ CSS+4s, then 4 x 50 fast.",
-            "Endurance: 6 x 300 @ CSS+3s, 20 s rest.",
-        ],
-    },
-    "swim_long": {
-        "Base": [
-            "Long aerobic swim, continuous or 5x500 @ {css_easy}.",
-            "Long aerobic swim: 3 x 800 @ {css_easy}, 40 s rest.",
-        ],
-        "Build": [
-            "Long swim: 2 x 1000 @ CSS+4s, 1 min rest.",
-            "Long swim: 2000 continuous @ CSS+5s, sight every 8 strokes.",
-            "Long swim: 3 x 800 @ CSS+3s, 40 s rest.",
         ],
     },
 }
@@ -1210,16 +1031,23 @@ COPY = {
     "advice.rest.few": "{n} days since your last day off",
     "advice.acwr.spike": "This week is {acwr:.1f}x your usual load - a spike that size is the classic injury setup",
     "advice.acwr.high": "This week is running {acwr:.1f}x your usual load",
+    "advice.new": "Follow the plan as it is written. It starts adjusting to you once you have logged a session or two",
     "advice.acwr.low": "Load has dropped to {acwr:.1f}x your usual - you can afford more",
     "advice.monotony": "Every day has looked the same this week (monotony {monotony:.1f}) - hard days need easy days around them",
     "advice.ready.poor": "Readiness {score}/100 from this morning's check-in",
     "advice.ready.low": "Readiness {score}/100",
     "advice.ready.mid": "Readiness {score}/100",
     "advice.ready.good": "Readiness {score}/100 and nothing left to recover from",
+    "advice.ready.plan": "Readiness {score}/100: a good day to do the plan's work well, not to add to it",
     "advice.form.hole": "Form is {tsb:+d} - you are deep in the hole",
     "advice.form.low": "Form is {tsb:+d}",
     "advice.form.fresh": "Form is {tsb:+d} - you are fresh",
+    "advice.on_plan": "You are on plan ({done} of {planned} TSS over the last week), and it already leaves room to "
+    "absorb its own hard days",
     "advice.nothing": "Nothing in your load or check-ins says to change anything",
+    "advice.gap": "{n} days since your last logged session - ease back in before anything hard",
+    "advice.phase.fresh": "Fresh, as a {phase} week should leave you - the plan keeps it easy on purpose",
+    "advice.race.near": "{name} is in {n} days - bank the freshness for race day",
     # what the verdict does to the session
     "session.rest.had": "Rest day. {why}. The plan had {planned} today - move it to tomorrow, the week will absorb it.",
     "session.rest.empty": "Rest day. {why}. Nothing was planned anyway.",
@@ -1245,6 +1073,8 @@ COPY = {
     "mix.grey": "{moderate}% of your time sits in the moderate band - hard enough to tire you, easy "
     "enough not to drive much adaptation. Push the hard days harder and let the easy days "
     "be genuinely easy.",
+    "mix.close": "{easy}% easy. A little more of it genuinely easy would bring you to the 80/20 shape most endurance "
+    "training works best in.",
     "mix.too_easy": "Almost all of it is easy. That builds a base, but you need some genuinely hard work to get faster.",
     "mix.too_hard": "{hard}% hard is a lot. Most of it should be easy enough to hold a conversation.",
     # bests
@@ -1265,8 +1095,6 @@ COPY = {
     "pr.trend.eta": "At your current rate of improvement, around {date}",
     "pr.trend.arrived": "Your recent trend already clears it - log one more effort to confirm",
 }
-
-HARD_IF = 0.82  # at or above this a session is "hard" - tempo and up
 
 # verdict -> (label, how much of the planned session survives, what it turns into)
 VERDICTS = {
@@ -1489,8 +1317,7 @@ THRESHOLD_KEYS = ["ftp", "lthr", "max_hr", "rest_hr", "vo2max", "hr_model", "run
 NUTRITION_KEYS = ["goal", "activity", "protein_gkg", "gut_carbs", "gel_carbs", "sweat_rate", "sweat_na", "caffeine_mg",
                   "caffeine_sensitivity"]
 PROFILE_SECTIONS = [
-    ("Athlete", ["name", "units", "sex", "age", "weight_kg", "height_cm", "sports"]),
-    ("Bike equipment", ["cda", "crr", "bike_kg"]),
+    ("Athlete", ["name", "units", "sex", "age", "weight_kg", "height_cm", "sports", "cda", "crr", "bike_kg"]),
 ]
 
 CHECK_ITEMS = {
@@ -1637,7 +1464,9 @@ def swim_dist_ui(km):
 
 def leg_dist_ui(sport, km):
     """Editable number: swims in m/yd, everything else km/mi."""
-    return num(km * 1000 / (YD if imp() else 1)) if sport == "Swim" else num(km / KM_MI if imp() else km)
+    if sport == "Swim":  # a 1500 m swim is "1640 yd" in yards, not 1640.42
+        return num(round(km * 1000 / YD) if imp() else km * 1000)
+    return num(km / KM_MI if imp() else km)
 
 
 def leg_dist_from(sport, s):
@@ -1667,8 +1496,20 @@ def max_if(hours):
     return max(0.85, 1.2 - 0.35 * math.log(hours) / math.log(6))
 
 
+def hr_load(p, avg_hr):
+    """Load per hour at this heart rate, as a share of an hour at threshold: Banister's TRIMP (heart-rate reserve,
+    weighted exponentially) over the same hour at LTHR. A straight ratio to LTHR scores a gentle hour far too high,
+    because heart rate never falls to zero: 110 bpm against a threshold of 165 is a stroll, not two thirds of a race."""
+    lo, hi, k = p["rest_hr"], p["max_hr"], 1.67 if _female(p) else 1.92
+    if not lo < p["lthr"] < hi:
+        return (avg_hr / p["lthr"]) ** 2
+    trimp = lambda hr: max(0.0, (hr - lo) / (hi - lo)) * math.exp(k * max(0.0, (hr - lo) / (hi - lo)))
+    return trimp(min(avg_hr, hi)) / trimp(p["lthr"])
+
+
 def estimate_tss(p, sport, dur_s, dist_km=0, rpe=None, avg_hr=None, avg_w=None):
-    """Power > pace > HR > RPE, the usual TrainingPeaks-style hierarchy."""
+    """Power > pace > HR > RPE, the usual TrainingPeaks-style hierarchy. `avg_w` is normalised power when the ride
+    has it (see normalised), and `dist_km` the flat-ground equivalent when the run has a profile (see graded_km)."""
     h = (dur_s or 0) / 3600
     if h <= 0:
         return 0.0
@@ -1681,23 +1522,193 @@ def estimate_tss(p, sport, dur_s, dist_km=0, rpe=None, avg_hr=None, avg_w=None):
         ratio = p["css"] / (dur_s / (dist_km * 10))
         return round(h * min(ratio, max_if(h)) ** 3 * 100, 1)
     if IF is None and avg_hr and p["lthr"]:
-        IF = avg_hr / p["lthr"]  # ponytail: linear hrTSS approximation, TRIMP if HR streams get imported
+        IF = math.sqrt(hr_load(p, avg_hr))
     if IF is None:
         IF = rpe_if(rpe)
     tss = h * min(IF, max_if(h)) ** 2 * 100
     return round(tss * (0.5 if sport in ("Strength", "Mobility") else 1), 1)
 
 
+def segments(track, key=None):
+    """(seconds, metres, mean of `key`, metres climbed) between consecutive points of a stored track, moving only:
+    a stop is a gap in the training, not slow running."""
+    out = []
+    for a, b in zip(track or [], (track or [])[1:]):
+        dt_, dd = b["t_s"] - a["t_s"], (b.get("dist_m") or 0) - (a.get("dist_m") or 0)
+        if dt_ <= 0 or dt_ > 300 or dd < 0:
+            continue
+        v = None if key is None or a.get(key) is None or b.get(key) is None else (a[key] + b[key]) / 2
+        if key == "w" and v is not None:
+            v = b["w"]  # a stored point's power is the mean of the stretch that ends at it
+        up = b["ele_m"] - a["ele_m"] if a.get("ele_m") is not None and b.get("ele_m") is not None else 0.0
+        out.append((dt_, dd, v, up))
+    return out
+
+
+def coarse(seg, secs):
+    """Segments merged until each lasts at least `secs`. A track may be stored every second or every half minute, and one
+    second of GPS or power is mostly noise."""
+    out, t, d, u, tv, have = [], 0.0, 0.0, 0.0, 0.0, 0.0
+    for dt_, dd, v, up in seg:
+        t, d, u = t + dt_, d + dd, u + up
+        if v is not None:
+            tv, have = tv + v * dt_, have + dt_
+        if t >= secs:
+            out.append((t, d, tv / have if have else None, u))
+            t = d = u = tv = have = 0.0
+    return out
+
+
+def guessed(track):
+    """Whether a track's power stream is the app's own estimate (ride_power) rather than a meter's."""
+    return bool(track) and bool(track[0].get("est"))
+
+
+def mark_guess(track):
+    """Flag a track's power as the app's own. The flag goes in ahead of the power, where ride_power leaves it when it
+    works the ride out again: a device on an older version would otherwise see a changed row and send it back, forever."""
+    w = track[0].pop("w", None)
+    track[0]["est"] = 1
+    track[0]["w"] = w
+
+
+def normalised(track):
+    """Normalised power of a stored ride: the fourth-power mean of 30 s averages, which is what makes 5 x 4 min hard
+    cost more than the same average ridden steadily. None unless nearly all of it has a reading, and none from an
+    estimated stream, where GPS noise would pass for surges."""
+    if guessed(track):
+        return None
+    seg = segments(track, "w")
+    if sum(x[0] for x in seg if x[2] is not None) < 0.8 * sum(x[0] for x in seg):
+        return None
+    have = [(t, v) for t, _, v, _ in coarse(seg, 30) if v is not None]
+    if len(have) < 10:
+        return None
+    return (sum(t * v**4 for t, v in have) / sum(t for t, _ in have)) ** 0.25
+
+
+def graded_km(track, dist_km):
+    """The flat distance a hilly run was worth, from the energy cost of running on a slope (Minetti et al. 2002,
+    J Appl Physiol 93:1039). Grades are taken over ~200 m so altimeter noise doesn't read as hills."""
+    seg = [x for x in segments(track) if x[1] > 0]
+    if len(seg) < 10 or not dist_km:
+        return dist_km
+    cost = lambda i: ((((155.4 * i - 30.4) * i - 43.3) * i + 46.3) * i + 19.5) * i + 3.6
+    flat = real = dd = up = 0.0
+    for _, d, _, u in seg:
+        dd, up = dd + d, up + u
+        if dd >= 200:
+            flat, real, dd, up = flat + dd * cost(max(-0.3, min(0.3, up / dd))) / 3.6, real + dd, 0.0, 0.0
+    if real < 0.5 * sum(x[1] for x in seg):
+        return dist_km
+    return dist_km * max(0.95, min(1.5, flat / real))
+
+
+def score_workout(p, sport, dur_s, dist_km=0, rpe=None, avg_hr=None, avg_w=None, track=None, np_w=None):
+    """(TSS, normalised power) for a workout, using its recorded track where there is one. Every path that stores a
+    workout scores it here, so the same session is worth the same however it arrived."""
+    if sport in ("Bike", "Brick"):
+        np_w = np_w or normalised(track)
+    elif sport == "Run" and track:
+        dist_km = graded_km(track, dist_km)
+    return estimate_tss(p, sport, dur_s, dist_km, rpe, avg_hr, np_w or avg_w), np_w
+
+
 def estimate_kcal(p, sport, dur_s, dist_km=0, avg_w=None, tss=0):
     h = (dur_s or 0) / 3600
     if h <= 0:
         return 0.0
-    if sport == "Bike" and avg_w:
-        return round(avg_w * dur_s / 1000)  # kJ of work ~ kcal burned at ~24% efficiency
-    if sport == "Run" and dist_km:
-        return round(1.0 * p["weight_kg"] * dist_km)
+    if sport == "Bike" and (avg_w or tss):  # kJ of work ~ kcal burned at ~24% efficiency
+        return round((avg_w or p["ftp"] * math.sqrt(tss / (h * 100))) * dur_s / 1000)
+    if sport == "Run" and (dist_km or tss):  # a planned run has no distance yet: its load says how fast it will be
+        km = dist_km or dur_s / p["run_thr_pace"] * math.sqrt(tss / (h * 100))
+        return round(1.0 * p["weight_kg"] * km)
     IF = math.sqrt(tss / (h * 100)) if tss else 0.7
     return round(MET.get(sport, 6) * (IF / 0.72) * p["weight_kg"] * h)
+
+
+# ---- how hard a session was, judged in its own sport
+# Intensity factors are not comparable between sports: a runner's easy pace is ~80% of threshold speed, a rider's
+# easy hour ~65% of threshold power, a swimmer's ~90% of CSS. One cut-off for all three called every easy run a
+# moderate session and every endurance swim a hard one. These edges are the ones zones() shows the athlete.
+BAND_EDGE = {"Bike": (0.76, 0.91), "Brick": (0.76, 0.91), "Run": (0.88, 0.945), "Swim": (0.95, 0.975)}
+EASY_RATIO = {"Bike": 0.66, "Brick": 0.66, "Run": 0.81, "Swim": 0.90}  # the middle of easy, as a share of threshold
+FADE = {"Bike": 0.16, "Brick": 0.16, "Run": 0.06, "Swim": 0.05}  # how the best holdable ratio falls with hours
+
+
+def ratio_of(sport, dur_s, tss):
+    """A session's output as a share of threshold, read back from its load. Uses the thresholds of the day it was
+    logged, which is why it starts from the stored load rather than from pace against today's settings."""
+    h = (dur_s or 0) / 3600
+    if h < 0.05 or not tss:
+        return None
+    x = tss / h / 100
+    return x ** (1 / 3) if sport == "Swim" else x**0.5
+
+
+def effort_of(sport, dur_s, tss):
+    """The same thing on one scale for every sport: 0.65 is easy, 1.0 is threshold."""
+    r, easy = ratio_of(sport, dur_s, tss), EASY_RATIO.get(sport, 0.68)
+    if r is None:
+        return 0.65
+    return max(0.5, min(1.25, 0.65 + 0.35 * (r - easy) / (1 - easy)))
+
+
+def track_bands(p, sport, track):
+    """[easy, moderate, hard] seconds from a track: power for a ride, graded pace for a run, else heart rate."""
+    lo, hi = BAND_EDGE.get(sport, (0.76, 0.86))
+    key = "w" if sport in ("Bike", "Brick") else None
+    if key and guessed(track) and any(q.get("hr") for q in track):
+        key = "hr"  # a heart rate that was measured beats a power that was worked out
+    seg = coarse(segments(track, key or "hr"), 20)
+    if len(seg) < 15:
+        return None
+    if key == "w":
+        val = [(t, v / p["ftp"]) for t, _, v, _ in seg if v is not None] if p["ftp"] else []
+    elif sport == "Run":
+        # ponytail: 1 s of grade cost per metre climbed; graded_km has the full curve, this only sorts points into bands
+        val = [(t, p["run_thr_pace"] * (d / 1000) / max(1.0, t - max(0.0, u))) for t, d, _, u in seg if d > 0]
+    else:
+        val = []
+    if sum(t for t, _ in val) < 0.7 * sum(x[0] for x in seg):
+        lo, hi = (0.90, 0.95) if sport != "Bike" else (0.90, 0.94)
+        val = [(t, v / p["lthr"]) for t, _, v, _ in coarse(segments(track, "hr"), 20) if v is not None]
+        if len(val) < 15:
+            return None
+    out = [0.0, 0.0, 0.0]
+    for t, r in val:
+        out[0 if r < lo else 1 if r < hi else 2] += t
+    return [round(x) for x in out]
+
+
+def bands_of(w):
+    """[easy, moderate, hard] seconds of a logged workout: what was measured when it was saved, else judged from its
+    average, with a rating of 7+ taken as proof that the average is hiding intervals."""
+    keys = w.keys()
+    if "bands" in keys and w["bands"]:
+        return json.loads(w["bands"])
+    dur, rpe = w["dur_s"] or 0, (w["rpe"] if "rpe" in keys else None) or 0
+    r = ratio_of(w["sport"], dur, w["tss"])
+    lo, hi = BAND_EDGE.get(w["sport"], (0.76, 0.86))
+    if r is None or r < lo:
+        return [dur * 0.65, 0, dur * 0.35] if rpe >= 7 else [dur, 0, 0]
+    return [0, 0, dur] if r >= hi else [dur * 0.65, 0, dur * 0.35] if rpe >= 7 else [0, dur, 0]
+
+
+def was_hard(w):
+    """Whether a logged workout was a hard one: real time at intensity, or an effort close to the most that can be
+    held for that long (three hours at tempo is a hard day even though no minute of it was)."""
+    if w["sport"] in ("Rest", "Mobility", "Strength") or (w["tss"] or 0) < 35:
+        return False
+    h, r = (w["dur_s"] or 0) / 3600, ratio_of(w["sport"], w["dur_s"], w["tss"])
+    if bands_of(w)[2] >= min(600, 0.15 * (w["dur_s"] or 0)):
+        return True
+    if not r or h < 1:
+        return False
+    # how far up from easy towards the most that can be held for this long; the gap itself is wide on a bike and
+    # narrow in the water, so it is the share of it that says how hard this was
+    easy, most = EASY_RATIO.get(w["sport"], 0.68), h ** -FADE.get(w["sport"], 0.12)
+    return r - easy >= 0.58 * max(0.02, most - easy)
 
 
 def pmc(daily, start, end, ctl=0.0, atl=0.0):
@@ -1710,6 +1721,43 @@ def pmc(daily, start, end, ctl=0.0, atl=0.0):
         out.append((d, ctl, atl, ctl - atl))
         d += ONE
     return out
+
+
+SEED_TSS_H = 55  # an ordinary mixed training hour, for turning "I train 7 hours a week" into a load
+
+
+def load_history(rows, p, today=None):
+    """(first day on record, load a day before it, {day: TSS}). Nobody starts training the day they install an app.
+    Without this, fitness climbs from zero for six weeks, and an athlete's ordinary first week reads as four times
+    their usual load. The days before the log are taken to look like its first four weeks once there are that many,
+    and until then like the weekly hours given at setup."""
+    today, daily = today or dt.date.today(), {}
+    for w in rows:
+        d = dt.date.fromisoformat(w["date"])
+        daily[d] = daily.get(d, 0.0) + (w["tss"] or 0)
+    told = float(p.get("weekly_hours") or 0) * SEED_TSS_H / 7 if p.get("setup_done") else 0.0
+    try:
+        began = dt.date.fromisoformat(p.get("plan_start") or "")
+    except ValueError:
+        began = today
+    first = min([*daily, min(began, today)])
+    if not daily:
+        return first, told, daily
+    span = max(1, min(28, (today - first).days + 1))
+    seen = sum(daily.get(first + ONE * i, 0.0) for i in range(span)) / span
+    return first, seen * span / 28 + told * (1 - span / 28), daily
+
+
+def load_series(rows, p, today=None):
+    """pmc() over the whole log, starting from the load the athlete arrived with."""
+    today = today or dt.date.today()
+    first, seed, daily = load_history(rows, p, today)
+    start = min(first, today - dt.timedelta(days=120))
+    d = start
+    while d < first:
+        daily[d] = seed
+        d += ONE
+    return pmc(daily, start, today, seed, seed)
 
 
 def form_label(tsb):
@@ -1832,6 +1880,59 @@ def riegel(d1, t1, d2, k=1.06):
     return t
 
 
+_CURVE = [1.06]  # the athlete's own Riegel exponent: how fast their pace falls as races get longer
+_RUN_WEEK = [0.0]  # recent weekly running (km, with some credit for riding), or 0 when the log is too young to say
+_ANCHOR_WHEN = {}  # (km, secs) -> (date, what it was), for telling the athlete where a prediction comes from
+
+# How much slower than Riegel a marathon comes out, by weekly running. Riegel holds up to the half, but is at least ten
+# minutes too fast at the marathon for half of recreational runners, and weekly mileage is what separates them (Vickers
+# & Vertosick 2016, BMC Sports Sci Med Rehabil 8:26; their median runner did 48 km a week).
+# ponytail: the shape is calibrated to that finding by hand, it is not their published equation.
+DURABILITY = [(0, 0.13), (20, 0.105), (35, 0.08), (50, 0.06), (70, 0.04), (90, 0.025), (120, 0.01), (160, 0.0)]
+
+
+def durability(km, week_km):
+    """The extra fade beyond Riegel at `km`: nothing up to a half marathon, all of it by the marathon."""
+    if km <= 21.1:
+        return 0.0
+    full = interp(DURABILITY, max(0.0, min(160.0, week_km or 45.0)))
+    return full * min(1.0, math.log(km / 21.1) / math.log(2))
+
+
+def run_time(d1, t1, km):
+    """What an effort of `t1` over `d1` is worth at `km` for this athlete: their own endurance curve, and beyond the
+    half marathon the mileage they have behind them."""
+    return riegel(d1, t1, km, _CURVE[0]) * (1 + durability(km, _RUN_WEEK[0])) / (1 + durability(d1, _RUN_WEEK[0]))
+
+
+def endurance_curve(anchors):
+    """The Riegel exponent an athlete's own efforts trace, pulled toward the usual 1.06 when there is little to go on.
+    1.04 is a diesel, 1.10 is all speed. ponytail: efforts months apart in fitness are fitted as if from one day."""
+    pts = [(math.log(d), math.log(t)) for d, t in anchors if d <= 21.2]
+    if len(pts) < 2:
+        return 1.06
+    n, mx, my = len(pts), sum(x for x, _ in pts) / len(pts), sum(y for _, y in pts) / len(pts)
+    sxx = sum((x - mx) ** 2 for x, _ in pts)
+    k = sum((x - mx) * (y - my) for x, y in pts) / sxx if sxx > 0.1 else 1.06
+    trust = min(0.75, sxx / (sxx + 1.2) * (1 if n > 2 else 0.8))  # a mile and a half say more than a 5K and a 10K
+    return max(1.03, min(1.13, 1.06 + (k - 1.06) * trust))
+
+
+def run_week_km(rows, today=None):
+    """Average weekly running over the last eight weeks, with 4 km of credit per hour on the bike: riding builds the
+    engine a long run needs, if not the legs. 0 until there are three weeks to average."""
+    today = today or dt.date.today()
+    ages = [((today - dt.date.fromisoformat(w["date"])).days, w) for w in rows]
+    span = min(56, max((a for a, _ in ages), default=0) + 1)
+    if span < 21:
+        return 0.0
+    km = sum(
+        (w["dist_km"] or 0) if w["sport"] == "Run" else (w["dur_s"] or 0) / 900
+        for a, w in ages if 0 <= a < 56 and w["sport"] in ("Run", "Bike", "Brick")
+    )
+    return km / span * 7
+
+
 _RUN_ANCHORS = []  # (km, secs): the best logged run at each standard distance in the last year
 _ANCHOR_CTL = {}  # (km, secs) -> CTL on the day that effort was run, so it can be rescaled to today's fitness
 _ANCHOR_TSB = {}  # (km, secs) -> form (TSB) on the morning of that effort: a race run tired undersells the athlete
@@ -1841,37 +1942,38 @@ _FTP_FLOOR = [0.0]  # best FTP the last 8 weeks of rides prove, or 0: a ride ave
 
 def best_run_anchors(found):
     """The fastest dated run effort per standard distance within a year. Older ones say little about today, and the
-    profile's benchmark race (undated) is only a fallback for someone with nothing recent logged."""
+    profile's benchmark race (undated) is only a fallback for someone with nothing recent logged. Only real efforts
+    count: with none at a distance, the other distances and threshold pace say more than an easy run does."""
     cutoff = (dt.date.today() - dt.timedelta(days=365)).isoformat()
     out = []
     for sport, key, _, km in RECORD_EVENTS:
-        recent = [secs for secs, date, *_ in found.get((sport, key), []) if date and date >= cutoff]
+        recent = [h[0] for h in real_efforts(found.get((sport, key), [])) if h[1] and h[1] >= cutoff]
         if sport == "Run" and recent:
             out.append((km, min(recent)))
     return out
 
 
-def anchor_ctls(found, rows):
-    """(CTL on the day, TSB that morning) of each run anchor. Efforts in the first six weeks of the log are skipped:
-    the chart is still warming up from zero there and would make the athlete look far fitter now than they were."""
-    daily = {}
-    for w in rows:
-        d = dt.date.fromisoformat(w["date"])
-        daily[d] = daily.get(d, 0) + (w["tss"] or 0)
-    if not daily:
+def anchor_ctls(found, rows, p=None):
+    """(CTL on the day, TSB that morning) of each run anchor, off the same fitness chart the athlete sees."""
+    if not rows:
         return {}
-    first = min(daily)
+    first = min(dt.date.fromisoformat(w["date"]) for w in rows)
     cutoff = (dt.date.today() - dt.timedelta(days=365)).isoformat()
-    series = {d: (c, t) for d, c, _, t in pmc(daily, first, dt.date.today())}
+    series = {d: (c, t) for d, c, _, t in load_series(rows, p or P)}
     out = {}
     for sport, key, _, km in RECORD_EVENTS:
-        recent = [(secs, date) for secs, date, *_ in found.get((sport, key), []) if date and date >= cutoff]
+        recent = [(h[0], h[1]) for h in real_efforts(found.get((sport, key), [])) if h[1] and h[1] >= cutoff]
         if sport == "Run" and recent:
             secs, date = min(recent)
             day = dt.date.fromisoformat(date)
-            if (day - first).days >= 42 and day in series:
+            if (day - first).days >= 14 and day in series:
                 out[(km, secs)] = (series[day][0], series.get(day - ONE, series[day])[1])
     return out
+
+
+def real_efforts(hits):
+    """The ones raced or run hard over that very distance. Nobody's 10K is the time they jogged one in."""
+    return [h for h in hits if len(h) < 6 or h[4] and h[5]]
 
 
 def recent_ftp_floor(rows):
@@ -1882,8 +1984,13 @@ def recent_ftp_floor(rows):
     for w in rows:
         if SPORT_FAMILY.get(w["sport"], w["sport"]) != "Bike" or w["date"] < cutoff:
             continue
+        if "est_w" in w.keys() and w["est_w"] is not None:
+            continue  # worked out from speed and hills: drafting or a tailwind would read as fitness
         if w["avg_w"] and w["dur_s"] >= 1200:
-            best = max(best, w["avg_w"] * (1.0 if w["dur_s"] >= 3600 else 0.95))
+            # an hour's normalised power is about FTP; under an hour it flatters intervals, so the plain average stands
+            long = w["dur_s"] >= 3600
+            watts = (w["np_w"] if "np_w" in w.keys() and w["np_w"] else w["avg_w"]) if long else w["avg_w"]
+            best = max(best, watts * (1.0 if long else 0.95))
     return best
 
 
@@ -1894,13 +2001,56 @@ def eff_ftp(p):
 
 
 def run_anchor(p, km=None):
-    """The (distance, time) a run prediction is scaled from: your best recent effort nearest the distance asked
-    for, else the profile's recent race, else threshold pace as a one-hour effort."""
+    """The one (distance, time) that says most about a run of `km`: your best recent effort nearest that distance,
+    else the profile's recent race, else threshold pace as a one-hour effort."""
     if _RUN_ANCHORS and not p.get("_no_anchor"):
         return min(_RUN_ANCHORS, key=lambda a: (abs(math.log((km or 10.0) / a[0])), a[1]))
     if p["recent_race_km"] > 0 and p["recent_race_s"] > 0:
         return p["recent_race_km"], p["recent_race_s"]
     return 3600 / p["run_thr_pace"], 3600.0  # threshold pace ~ 1 h race pace
+
+
+def fitness_shift(anchor, ctl, tsb):
+    """What an effort's time would be with today's (or race day's) legs, as a factor: fitter is faster, and fresher is
+    faster too, which is what a taper is for. Freshness from stopping is not a taper, so its credit fades as fitness
+    falls away from what it was."""
+    c0, t0 = _ANCHOR_CTL.get(anchor), _ANCHOR_TSB.get(anchor)
+    if c0 is None:
+        return 1.0
+    f = max(0.90, min(1.12, 1 - 0.12 * (ctl - c0) / max(c0, 20)))
+    if tsb is not None and t0 is not None:
+        up = max(-30, min(30, tsb - t0))
+        f *= 1 - FORM_GAIN * (up * max(0.0, min(1.0, (ctl / max(c0, 5) - 0.6) / 0.35)) if up > 0 else up)
+    return f
+
+
+def run_estimate(p, km, ctl, tsb=None):
+    """(seconds, [(weight, anchor)]) for a run of `km` on fresh legs. Every real effort of the last year has a say, each
+    carried to this distance along the athlete's own endurance curve and to the fitness of the day. Nearer distances and
+    newer efforts count for more, and so do better ones: a slow race can be a bad day, a fast one can't be a fluke of
+    much. No single result decides, so one hot 10K or one fast mile can't run away with the prediction."""
+    if not _RUN_ANCHORS or p.get("_no_anchor"):
+        a = run_anchor(p, km)
+        return run_time(*a, km), [(1.0, a)]
+    got = [(run_time(*a, km) * fitness_shift(a, ctl, tsb), a) for a in _RUN_ANCHORS]
+    best, votes = min(t for t, _ in got), []
+    for t, a in got:
+        when = _ANCHOR_WHEN.get(a)
+        days = (dt.date.today() - dt.date.fromisoformat(when[0])).days if when else 60
+        votes.append((math.exp(-abs(math.log(km / a[0])) / 0.5 - days / 240 - (t / best - 1) / 0.15), t, a))
+    total = sum(w for w, *_ in votes)
+    return sum(w * t for w, t, _ in votes) / total, sorted(((w / total, a) for w, _, a in votes), reverse=True)
+
+
+def run_spread(p, km, anchor):
+    """How far off a run prediction could be, as a share: a race at that distance last month pins it down, a mile
+    from a year ago says little about a marathon."""
+    d1, _ = anchor
+    when = _ANCHOR_WHEN.get(anchor)
+    known = bool(when) and not p.get("_no_anchor")
+    months = (dt.date.today() - dt.date.fromisoformat(when[0])).days / 30 if known else 0
+    blind = 0.015 if km > 30 and d1 < 20 else 0.0
+    return min(0.12, 0.018 + 0.018 * abs(math.log(km / d1)) + 0.002 * min(8, months) + blind + (0 if known else 0.02))
 
 
 YARD_KM = 6.7056  # a backyard-ultra yard: 4.1667 mi (100 mi / 24), started every hour on the hour
@@ -2061,19 +2211,14 @@ def predict(p, race, ctl, tsb=None):
                 h = secs / 3600
             seg.update(secs=secs, IF=round(IF, 2), watts=watts, pace=f"{speed_ui(km / h)} · {watts:.0f} W")
         elif sport == "Run":
-            d1, t1 = run_anchor(p, km)
-            fresh = riegel(d1, t1, km)
+            fresh, votes = run_estimate(p, km, ctl, tsb)
+            d1, t1 = votes[0][1]
             c0 = None if p.get("_no_anchor") else _ANCHOR_CTL.get((d1, t1))
-            if c0 is not None:  # that effort was run at fitness c0: scale it to race-day fitness, either way
-                fresh *= max(0.90, min(1.12, 1 - 0.12 * (ctl - c0) / max(c0, 20)))
-                # fitness alone says a taper makes you slower (CTL dips); freshness is what the taper is for
-                t0 = _ANCHOR_TSB.get((d1, t1))
-                if tsb is not None and t0 is not None:
-                    fresh *= 1 - FORM_GAIN * max(-30, min(30, tsb - t0))
             prior_h = elapsed / 3600
             fade = 1 + (0.03 + 0.018 * prior_h if i else 0) - (fit if i else 0 if c0 is not None else fit / 2)
             secs = fresh * fade * (1 + heat) + elev * 0.6  # ~1 min per 100 m of climbing
-            seg.update(secs=secs, fresh=fresh, pace=fd("pace", secs / km), pace_s=secs / km)
+            seg.update(secs=secs, fresh=fresh, pace=fd("pace", secs / km), pace_s=secs / km,
+                       spread=run_spread(p, km, (d1, t1)) + (0.015 if i else 0), basis=(votes, c0))
         else:
             modelled = False
         segs.append(seg)
@@ -2084,12 +2229,15 @@ def predict(p, race, ctl, tsb=None):
             segs.append(dict(kind="trans", sport="T1" if i == 0 else f"T{i + 1}", secs=t))
             elapsed += t
     total = elapsed if modelled else (race.get("goal_s") or None)
+    # each leg is as uncertain as what it was worked out from; slower is likelier than faster, so the range leans to it
+    loose = lambda sg: sg.get("spread", 0.035 if sg["kind"] == "leg" else 0.15)
+    off = sum((sg["secs"] or 0) * loose(sg) for sg in segs) if modelled else 0
     return dict(
         segs=segs,
         total=total,
         modelled=modelled,
-        lo=total * 0.96 if total else None,
-        hi=total * 1.05 if total else None,
+        lo=total - 0.85 * off if total else None,
+        hi=total + 1.25 * off if total else None,
     )
 
 
@@ -2212,8 +2360,8 @@ def interp(table, x):
     return y1 + (y2 - y1) * (x - x1) / (x2 - x1)
 
 
-def age_factor(age):
-    return interp(AGE_CURVE, max(8.0, min(100.0, float(age or 30))))
+def age_factor(age, female=False):
+    return interp(AGE_CURVE["F" if female else "M"], max(8.0, min(90.0, float(age or 30))))
 
 
 def ref_for(p, key):
@@ -2261,23 +2409,23 @@ def tier_of(score):
 
 def grade_time(p, key, secs):
     """Score a time against its reference, age-adjusted."""
-    return ref_for(p, key) / max(1.0, secs * age_factor(p.get("age", 30))) * 100
+    return ref_for(p, key) / max(1.0, secs * age_factor(p.get("age", 30), _female(p))) * 100
 
 
 def time_for_score(p, key, score):
     """The inverse: what time scores exactly `score` for this athlete. Used for 'x to the next rank'."""
-    return ref_for(p, key) / (score / 100) / age_factor(p.get("age", 30))
+    return ref_for(p, key) / (score / 100) / age_factor(p.get("age", 30), _female(p))
 
 
 def grade_wkg(p, wkg):
     """Score W/kg at FTP the way a run or swim threshold is scored: its share of the world-best hour, age-adjusted."""
-    return max(0.0, wkg) / age_factor(p.get("age", 30)) / ref_for(p, ("Bike", "thr")) * 100
+    return max(0.0, wkg) / age_factor(p.get("age", 30), _female(p)) / ref_for(p, ("Bike", "thr")) * 100
 
 
 def coggan_score(p, wkg):
     """Where W/kg falls on the Coggan power-profile table (age-adjusted); only used to name the row."""
     table = COGGAN["F" if str(p.get("sex", "M")).upper().startswith("F") else "M"]
-    return interp(table, max(0.0, wkg) / age_factor(p.get("age", 30)))
+    return interp(table, max(0.0, wkg) / age_factor(p.get("age", 30), _female(p)))
 
 
 def coggan_label(score):
@@ -2384,6 +2532,13 @@ def track_peaks(raw):
         return {}, {}
     pw, pd, _ = _peak_windows(pts)
     return pw, pd
+
+
+@functools.lru_cache(maxsize=1024)
+def track_top_hr(raw):
+    """The third highest heart rate on a stored track (one stray beat is a sensor, not a heart), or None."""
+    hrs = sorted((x["hr"] for x in json.loads(raw or "[]") if x.get("hr")), reverse=True)
+    return hrs[2] if len(hrs) > 20 else None
 
 
 def workout_track(w):
@@ -2968,12 +3123,28 @@ def _scale(secs, have_km, want_km):
     return secs if abs(have_km - want_km) <= max(want_km * 0.005, 0.03) else secs * want_km / have_km
 
 
+def proves_effort(p, sport, km, secs):
+    """Whether a time speaks for itself: as fast as this athlete's own threshold says they could race the distance.
+    Nobody jogs that, so it needs no rating to count."""
+    if sport == "Run" and km >= 35:
+        return True  # and nobody runs a marathon as a training run
+    if sport == "Run" and km >= 1 and p.get("run_thr_pace"):
+        return secs <= 1.01 * riegel(3600 / p["run_thr_pace"], 3600.0, km)
+    if sport == "Swim" and km >= 0.35 and p.get("css"):
+        return secs <= km * 10 * (p["css"] + (0 if km < 1 else 2))
+    return False
+
+
 def _efforts(rows, races, p):
-    """Every qualifying effort as {(sport, key): [(secs, date, source, workout id)]}, plus the sessions that
-    came close enough to have been meant as that distance but fell outside the window, so the page can say why.
-    Any recording counts; one the athlete doesn't trust is kept out by hand (Api.exclude_pr), not by a rule."""
+    """Every qualifying effort as {(sport, key): [(secs, date, source, workout id, real, whole)]}, plus the sessions
+    that came close enough to have been meant as that distance but fell outside the window, so the page can say why.
+    Any recording counts as a best; one the athlete doesn't trust is kept out by hand (Api.exclude_pr), not by a rule.
+    Predictions ask for more: `real` is a race, a hard session (rated 8+, or fast enough to prove it) or a measured
+    block, since the time someone jogged a 10K in says nothing about the one they could race. `whole` is a hard effort
+    over that very distance: a 5K race is a fair mile best, but no guide to how fast the mile could be."""
     found, near = {}, {}
-    add = lambda k, secs, date, src, wid=0: found.setdefault(k, []).append((secs, date, src, wid))
+    add = lambda k, secs, date, src, wid=0, real=True, whole=True: found.setdefault(k, []).append(
+        (secs, date, src, wid, real, whole))
     rk, rs = p.get("recent_race_km") or 0, p.get("recent_race_s") or 0
     for sport, key, label, km in RECORD_EVENTS:
         for w in rows:
@@ -2981,6 +3152,7 @@ def _efforts(rows, races, p):
                 continue
             d = w["dist_km"] or 0
             wid = w["id"] if "id" in w.keys() else 0
+            hard = (w["rpe"] or 0) >= 8 or proves_effort(p, sport, d, w["dur_s"])
             splits = json.loads(w["splits"]) if w["splits"] else None
             t = None
             if sport == "Bike" and "track" in w.keys() and w["track"]:  # the fastest stretch of the GPS track
@@ -2990,13 +3162,13 @@ def _efforts(rows, races, p):
             if splits and d >= km:
                 t = _best_window(splits, km)
                 if t:
-                    add((sport, key), t, w["date"], say("pr.source.block"), wid)
+                    add((sport, key), t, w["date"], say("pr.source.block"), wid, True, hard)
             if (not splits or t is None) and d > event_window(km, sport)[1]:
                 # a longer run at this average pace means some stretch of it was at least that fast, however much
                 # shorter the distance: a safe floor, never an overstatement, so it counts until real splits show
                 # something quicker. No upper cap - a 5K PR lifts the mile and 2 mile too, not just the next step
                 src = say("pr.source.pace", dist=leg_label(sport, d))
-                add((sport, key), w["dur_s"] * km / d, w["date"], src, wid)
+                add((sport, key), w["dur_s"] * km / d, w["date"], src, wid, hard, False)
             if d and counts_as(d, km, sport):  # logged as that distance: the clean case
                 adj = _scale(w["dur_s"], d, km)
                 add(
@@ -3009,6 +3181,8 @@ def _efforts(rows, races, p):
                         else say("pr.source.adjusted", logged=leg_label(sport, d))
                     ),
                     wid,
+                    hard,
+                    hard,
                 )
             elif d and km * 0.8 <= d <= km * 1.35:
                 near.setdefault((sport, key), []).append((w["date"], d, w["dur_s"]))
@@ -3115,7 +3289,7 @@ def _multi_efforts(races):
 
 def _steps(ref, p, sport, km):
     """Every division's entry time, best first; Iron has no floor worth quoting."""
-    af = age_factor(p.get("age", 30))
+    af = age_factor(p.get("age", 30), _female(p))
     steps = []
     for name, lo, hi, _, colour in reversed(TIERS):
         if lo <= 0:
@@ -3139,7 +3313,7 @@ def _steps(ref, p, sport, km):
 def _thr_steps(p, sport, ref=None):
     """Like _steps, for an Engine row: the FTP (W/kg and watts), threshold pace or swim speed each division needs.
     `ref` swaps the world-class W/kg for a peak-power duration's."""
-    af = age_factor(p.get("age", 30))
+    af = age_factor(p.get("age", 30), _female(p))
     steps = []
     for name, lo, hi, _, colour in reversed(TIERS):
         if lo <= 0:
@@ -3205,7 +3379,7 @@ def _ranked(hits, ref, p, label, **extra):
     ranked = sorted(hits)
     secs, date, src, *rest = ranked[0]
     prev = ranked[1][0] if len(ranked) > 1 else None
-    af = age_factor(p.get("age", 30))
+    af = age_factor(p.get("age", 30), _female(p))
     t = tier_of(ref / max(1.0, secs * af) * 100)
     goal = ref / (t["next_at"] / 100) / af if t["next_at"] else None
     km = extra.get("km")
@@ -3239,8 +3413,16 @@ def event_pace(sport, secs, km):
     return (
         fd("swim", secs / (km * 10))
         if sport == "Swim"
-        else fd("swim", secs / (km * 5)).replace(unit("swim"), "/500m") if sport == "Row" else fd("pace", secs / km)
+        else f"{hms(secs / (km * 2))}/500m" if sport == "Row" else fd("pace", secs / km)
     )
+
+
+def ev_label(sport, label, km):
+    """A standard event keeps its own name (a 400 m swim), but in imperial the athlete's unit sits beside it, so the
+    distance and the pace on the same card read in one system."""
+    if not imp() or sport not in ("Swim", "Bike"):
+        return label
+    return f"{label} · {round(km * 1093.613)} yd" if sport == "Swim" else f"{label} · {num(km * 0.621371)} mi"
 
 
 def _near_hint(sport, label, km, miss):
@@ -3261,7 +3443,7 @@ def leg_rank(p, sport, km, secs):
         return None
     _, _, key, ek = min(near)
     ref = ref_for(p, (sport, key)) * (km / ek) ** 1.06
-    return tier_of(ref / (secs * age_factor(p.get("age", 30))) * 100)
+    return tier_of(ref / (secs * age_factor(p.get("age", 30), _female(p))) * 100)
 
 
 def log_estimate(rows, sport, km):
@@ -3280,7 +3462,7 @@ def power_ranks(rows, p):
     """Peak power for each ranked POWER_EVENTS duration, from every ride's power stream (a meter's, or the GPS
     estimate's) or its average (ride_bests), graded as W/kg the way FTP is. Weight is today's: the log keeps no
     weight per ride."""
-    hits, kg, af = {}, p.get("weight_kg") or 0, age_factor(p.get("age", 30))
+    hits, kg, af = {}, p.get("weight_kg") or 0, age_factor(p.get("age", 30), _female(p))
     skip = set(p.get("pr_skip") or [])
     for w in rows:
         if SPORT_FAMILY.get(w["sport"], w["sport"]) == "Bike":
@@ -3327,6 +3509,7 @@ def records(rows, races, p):
     """Ranked personal bests - single sport, multisport and off the bike - the threshold ranks and milestones."""
     found, near, out = *_efforts(rows, races, p), []
     for sport, key, label, km in RECORD_EVENTS:
+        label = ev_label(sport, label, km)
         hits = _kept(p, f"{sport}:{key}", found.get((sport, key)))
         if not hits:
             if sport in p.get("sports", []):
@@ -3430,7 +3613,7 @@ def records(rows, races, p):
         excluded=len(p.get("pr_skip") or []),
         sex="F" if _female(p) else "M",
         age=int(p.get("age", 30) or 30),
-        age_factor=round(age_factor(p.get("age", 30)), 3),
+        age_factor=round(age_factor(p.get("age", 30), _female(p)), 3),
         tiers=[dict(tier=n, at=lo, cls=lab, colour=c) for n, lo, _, lab, c in TIERS],
     )
 
@@ -3830,12 +4013,17 @@ def session_brief(p, sc, wx, tsb, ready, issues):
 def targets(p, race=None, pred=None):
     ftp, tp, css = p["ftp"], p["run_thr_pace"], p["css"]
     w = lambda a, b: f"{ftp * a:.0f}-{ftp * b:.0f} W"
-    racew, race_run, has_brick = w(0.75, 0.82), fd("pace", tp * 1.1), False
+    racew, race_run, has_brick, race_swim = w(0.75, 0.82), fd("pace", tp * 1.1), False, css + 4
+    ratios = dict(css=css)  # race effort as a share of threshold, and the paces reps by distance are timed with
     for s in (pred or {}).get("segs", []):
         if s["kind"] == "leg" and s["sport"] == "Bike" and s.get("watts"):
             racew = f"{s['watts'] - ftp * .03:.0f}-{s['watts']:.0f} W"
+            ratios["Bike"] = dict(race=max(0.68, min(1.05, s["watts"] / ftp)))
         if s["kind"] == "leg" and s["sport"] == "Run" and s.get("pace_s"):
             race_run = fd("pace", s["pace_s"])
+            ratios.update(Run=dict(race=max(0.8, min(1.12, tp / s["pace_s"]))), race_pace=s["pace_s"])
+        if s["kind"] == "leg" and s["sport"] == "Swim" and s.get("pace_s"):
+            race_swim = s["pace_s"]
     if race:
         sp = [l["sport"] for l in race["legs"]]
         has_brick = any(a == "Bike" and b == "Run" for a, b in zip(sp, sp[1:]))
@@ -3855,6 +4043,9 @@ def targets(p, race=None, pred=None):
         race_run=race_run,
         cssp=fd("swim", css),
         css_easy=fd("swim", css + 8),
+        css_end=fd("swim", css + 5),
+        race_swim=fd("swim", race_swim),
+        ratios=ratios,
         carbs=f"{p['gut_carbs']:.0f}",
         hr2=f"{hz[1][1]:.0f}-{hz[1][2]:.0f} bpm",
         hr4=f"{hz[3][1]:.0f}-{hz[3][2]:.0f} bpm",
@@ -4351,6 +4542,287 @@ def session_timer(desc, sport):
     return out
 
 
+# ---- key sessions: how much work, then how it is cut up
+# The most work at an intensity worth doing in one session, as (share of the week's minutes in that sport, least, most).
+# The running shares are the usual coaching limits: about a tenth of the week at threshold, less at VO2max pace.
+# Sizing from the athlete's own week is what makes a three-hour runner's threshold day 3 x 4 min and a ten-hour
+# runner's 3 x 15, where a fixed list gave both the same session.
+DOSE = {
+    "threshold": {"Run": (0.10, 10, 45), "Bike": (0.13, 15, 60), "*": (0.13, 12, 45)},
+    "vo2": {"Run": (0.07, 6, 24), "Bike": (0.065, 9, 25), "*": (0.08, 9, 24)},
+    "steady": {"Run": (0.16, 12, 60), "*": (0.2, 15, 60)},
+    "sweet spot": {"Bike": (0.20, 20, 75)},
+    "tempo": {"Bike": (0.28, 20, 90)},
+    "hills": {"Run": (0.045, 4, 11)},
+    "race": {"Run": (0.14, 12, 55), "Bike": (0.26, 20, 100), "*": (0.18, 15, 60)},
+}
+WORK_RATIO = {  # what each kind of work is done at, on the scale a logged session is scored on
+    "Run": {"threshold": 1.0, "vo2": 1.06, "steady": 0.91, "hills": 1.02, "race": 0.93},
+    "Bike": {"threshold": 1.0, "vo2": 1.13, "sweet spot": 0.91, "tempo": 0.83, "race": 0.79},
+    "Swim": {"threshold": 1.0, "steady": 0.96, "race": 0.97},
+    "*": {"threshold": 0.98, "vo2": 1.08, "steady": 0.84, "race": 0.92},
+}
+PLAN_EASY = {  # the easy part of each session, same scale; anything else is its sport's EASY_RATIO
+    "bike_easy": 0.58, "bike_end": 0.68, "bike_mid": 0.69, "long_bike": 0.69, "swim_easy": 0.86, "swim_q": 0.87,
+    "swim_end": 0.91, "swim_long": 0.91, "run_strides": 0.82,
+}
+# The most of a week's endurance time that is not easy. Four fifths easy is the shape the coach asks for, so the plan
+# has to keep to it: a race block may lean a little harder, never so far that doing the plan earns a warning.
+WORK_BUDGET = {"Base": 0.19, "Build": 0.23, "Peak": 0.25}
+REP_MIN = (3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30)
+
+
+def dose(zone, sport, week_min, q):
+    """Minutes of work: 72% of what the week can carry in a block's first session, all of it by the last."""
+    share, lo, hi = DOSE[zone].get(sport) or DOSE[zone]["*"]
+    return min(hi, max(lo, week_min * share)) * (0.72 + 0.28 * q)
+
+
+def cut(minutes, q, longest=30, reps=None):
+    """Work cut into reps: about five shorter ones early in a block, two or three long ones by its end. Never more
+    than a tenth over the minutes asked for: rounding up is how a safe dose stops being one."""
+    want = reps or 5 - 2.4 * q
+    best = min(
+        ((n, x) for x in REP_MIN if x <= longest for n in range(2, 9) if n * x <= minutes * 1.1),
+        key=lambda c: abs(c[0] * c[1] - minutes) / minutes * 4 + abs(c[0] - want) / want,
+        default=(2, REP_MIN[0]),
+    )
+    return best
+
+
+def rest_for(size):
+    return "90 s" if size <= 6 else f"{min(5, max(2, round(size / 5)))} min"
+
+
+def swim_reps(metres, size):
+    return max(3, round(metres / size))
+
+
+def plan_load(sport, dur_s, work_s=0, ratio=0.0, easy=None):
+    """TSS a planned session will log if it is done as written: the easy part and the work part combined the way
+    estimate_tss scores them. One scale for planned and done is what makes "under plan" mean something."""
+    if dur_s <= 0:
+        return 0.0
+    easy = easy or EASY_RATIO.get(sport, 0.68)
+    work = min(work_s, dur_s * 0.95)
+    r = (((dur_s - work) * easy**4 + work * (ratio or easy) ** 4) / dur_s) ** 0.25
+    return dur_s / 3600 * r ** (3 if sport == "Swim" else 2) * 100
+
+
+def key_session(key, sport, phase, idx, q, dur, week_min, cls, race_s, ratios, scale=1.0):
+    """The work in one session: dict(text, work_s, r, zone), or None when it is an easy one the catalog describes.
+    `idx` counts the block's sessions of this kind (it picks the format), `q` is how far through the block it is
+    (0 to 1, it sets the size), `cls` the length of the race's run leg ("short", "mid" or ""), and `scale` trims it to
+    the week's budget for hard work (WORK_BUDGET)."""
+    if phase not in ("Base", "Build", "Peak"):
+        return None
+    R = {**WORK_RATIO["*"], **WORK_RATIO.get(sport, {}), **ratios.get(sport, {})}
+    room = dur / 60  # minutes the week gave this session; the work never fills more than about half of it
+    amount = lambda zone, most=0.55: max(4.0, min(dose(zone, sport, week_min, q), max(room, 30) * most) * scale)
+    make = lambda text, zone, mins, r=None: dict(text=text, zone=zone, work_s=mins * 60, r=r or R[zone])
+    whole = lambda m, to=5: max(to, round(m / to) * to)
+    fuel = " Practise fueling." if room >= 75 else ""
+
+    if key == "run_q" and phase == "Base":
+        k = idx % 4
+        if k == 1:
+            n = max(6, min(16, round(amount("vo2"))))
+            return make(f"Fartlek: {n} x (1 min @ {{thr}}, 1 min easy) after a 15 min warm-up.", "threshold", n)
+        if k == 3:
+            n = 6 + round(4 * q)
+            return make(f"Hill sprints: {n} x 12 s all-out uphill with full recovery, then 20 min easy.",
+                        "hills", n * 0.2)
+        secs = 60 if k == 0 else 45
+        n = max(4, round(amount("hills") * 60 / secs))
+        end = "Builds strength and economy." if k == 0 else "Drive the knees, stay tall."
+        steep = "uphill" if k == 0 else "steep uphill"
+        return make(f"Hills: {n} x {secs} s {steep} hard, jog down. {end}", "hills", n * secs / 60)
+    if key == "run_q" and phase == "Build":
+        w = amount("threshold")
+        if idx % 3 == 2:
+            m = whole(w * 1.35)
+            return make(f"Progression: {m} min building from {{steady}} to {{thr}}, then 10 min easy.",
+                        "threshold", m, 0.955)
+        n, L = cut(w, q, 20)
+        name = "Cruise intervals" if L <= 6 else "Threshold"
+        return make(f"{name}: {n} x {L} min @ {{thr}}, {rest_for(L)} jog.", "threshold", n * L)
+    if key in ("run_q", "run_tempo") and phase == "Peak":
+        k, share = idx % 4 if key == "run_q" else 1 + 2 * (idx % 2), {"short": 0.45, "mid": 0.75}.get(cls, 1.0)
+        w, v = amount("race") * share, amount("vo2")
+        if k == 0:
+            L = 2 if v < 8 else 3 if q < 0.7 else 4
+            n = max(3, round(v / L))
+            return make(f"VO2 sharpening: {n} x {L} min @ {{vo2p}}, {max(1, L - 1)} min jog.", "vo2", n * L)
+        name = "Race-pace blocks" if key == "run_q" else "Race-pace run"
+        if cls == "short":  # reps by distance, 1.6 to 3.6 km of them
+            size = 400 if k == 1 else 800 if key == "run_q" else 300
+            n = max(3, round((1600 + 2000 * q) * (0.8 if key == "run_tempo" else 1) / size))
+            work, rest = n * size / 1000 * ratios.get("race_pace", 240) / 60, "90 s" if size <= 400 else "2 min"
+            if k == 2:
+                return make(f"Mixed: 3 x 2 min @ {{vo2p}}, {n} x {size} m @ {{race_run}}, easy jog between.",
+                            "race", 6 + work)
+            return make(f"Race-pace reps: {n} x {size} m @ {{race_run}}, {rest} jog.", "race", work)
+        if k == 2:
+            n, L = max(3, round(w * 0.55 / (4 if cls else 5))), 4 if cls else 5
+            return make(f"Mixed: 3 x 2 min @ {{vo2p}}, {n} x {L} min @ {{race_run}}, easy jog between.",
+                        "race", 6 + n * L)
+        if cls == "mid" and k == 1 and key == "run_q":
+            n = max(3, round(w * 60 / ratios.get("race_pace", 300)))
+            return make(f"Race-pace blocks: {n} x 1000 m @ {{race_run}}, 90 s jog.",
+                        "race", n * ratios.get("race_pace", 300) / 60)
+        n, L = cut(w, q, 12 if cls else 20, None if k == 1 else 2.2)
+        return make(f"{name}: {n} x {L} min @ {{race_run}}, {rest_for(L)} jog.", "race", n * L)
+    if key == "run_tempo":
+        w = amount("steady", 0.6)
+        if phase == "Base":
+            m, half = whole(w), max(5, round(w / 2))
+            return [
+                make(f"Steady: {m} min @ {{steady}} inside an easy run.", "steady", m),
+                make(f"Steady: 2 x {half} min @ {{steady}}, 3 min easy between, inside an easy run.",
+                     "steady", 2 * half),
+                make(f"Long steady: {m} min @ {{steady}} inside an easy run, nothing harder.", "steady", m),
+            ][idx % 3]
+        n, L = cut(w, q, 20)
+        k, m = max(3, round(w / 5)), whole(w)
+        return [
+            make(f"Tempo: {m} min @ {{steady}}, the last 5 building to {{thr}}, inside an easy run.",
+                 "steady", m, 0.925),
+            make(f"Tempo intervals: {n} x {L} min @ {{steady}}, {rest_for(L)} jog.", "steady", n * L),
+            make(f"Alternating: {k} x (3 min @ {{thr}}, 2 min @ {{steady}}) inside an easy run.",
+                 "threshold", 5 * k, 0.965),
+            make(f"Tempo: {m} min @ {{steady}} on a flat or rolling route, inside an easy run.", "steady", m),
+        ][idx % 4]
+    if key == "long_run" and phase != "Base":
+        if phase == "Build" or cls == "short":
+            m = whole(room * (0.14 + 0.14 * q) * scale)
+            n, L = cut(m, q, 15, 3)
+            return [
+                make(f"Long run Z2 @ {{easy}}, last {m} min @ {{steady}}.{fuel}", "steady", m),
+                make(f"Long run Z2 @ {{easy}}, with {n} x {L} min @ {{steady}} in the middle, easy between.",
+                     "steady", n * L),
+                make(f"Long run Z2 @ {{easy}}, last {m} min building to {{steady}}.{fuel}", "steady", m, 0.88),
+            ][idx % 3]
+        m = min(room * (0.12 + 0.10 * q if cls else 0.20 + 0.17 * q), (race_s or 1e9) / 60 * 0.45) * scale
+        kit = " Rehearse race shoes, kit and gels." if room >= 75 else " Rehearse race shoes and kit."
+        n, L = cut(m, q, 10 if cls else 25, 3)
+        if idx % 3 == 2:
+            return make(f"Long run Z2 @ {{easy}}, last {whole(m)} min @ {{race_run}}.{kit}", "race", whole(m))
+        return make(f"Long run with {n} x {L} min @ {{race_run}}, easy between.{kit}", "race", n * L)
+
+    if key == "bike_q" and phase == "Base":
+        n, L = cut(amount("sweet spot"), q, 30)
+        if idx % 4 == 3:
+            k = max(3, round(n * L * 0.8 / 5))
+            return make(f"Cadence work: {k} x 5 min @ {{ssw}} alternating 80 and 100+ rpm, 3 min easy.",
+                        "sweet spot", 5 * k)
+        return make(f"Sweet spot: {n} x {L} min @ {{ssw}}, {max(3, round(L / 3))} min easy between.",
+                    "sweet spot", n * L)
+    if key == "bike_q" and phase == "Build":
+        if idx % 4 == 3:
+            v = amount("vo2")
+            L = 3 if q < 0.5 else 4
+            n = max(3, round(v / L))
+            return make(f"VO2: {n} x {L} min @ {{vo2w}}, {L} min easy.", "vo2", n * L)
+        w = amount("threshold")
+        if idx % 4 == 2:
+            n = max(2, round(w * 1.15 / 12))
+            return make(f"Over-unders: {n} x 12 min alternating 2 min @ {{ssw}} and 1 min just over FTP, 5 min easy.",
+                        "threshold", 12 * n, 0.96)
+        n, L = cut(w, q, 20)
+        return make(f"Threshold: {n} x {L} min @ {{thrw}}, {max(3, round(L / 2.5))} min easy.", "threshold", n * L)
+    if key == "bike_q":
+        n, L = cut(amount("race", 0.5), q, 30, 3 - q)
+        top = [f"then 5 min easy and {2 + round(2 * q)} x 3 min @ {{vo2w}}", "then 3 x 1 min hard"][idx % 2]
+        return make(f"Race-specific: {n} x {L} min @ {{racew}}, 5 min easy, {top}.",
+                    "race", n * L + 8, R["race"] + 0.05)
+    if key == "bike_mid" and phase != "Base":
+        n, L = cut(amount("tempo" if phase == "Build" else "race", 0.5), q, 45, 3 - q)
+        if phase == "Peak":
+            end = ["Rehearse race fueling.", "Race position the whole time."][idx % 2]
+            return make(f"Endurance with {n} x {L} min @ {{racew}}. {end}", "race", n * L)
+        return make(f"Tempo: {n} x {L} min @ {{tempow}}, 5 min easy.{[' Race position.', ''][idx % 2]}", "tempo", n * L)
+    if key == "bike_end" and phase != "Base":
+        n, L = cut(amount("tempo", 0.4) * 0.7, q, 20, 3)
+        what = "tempo {tempow}" if phase == "Build" else "{racew}"
+        return make(f"Endurance ride with {n} x {L} min @ {what}, 5 min easy.",
+                    "tempo" if phase == "Build" else "race", n * L)
+    if key == "long_bike" and phase != "Base":
+        carbs = "{brick} Fuel {carbs} g carbs/h."
+        m = room * (0.16 + 0.14 * q if phase == "Build" else 0.30 + 0.16 * q) * scale
+        n, L = max(2, round(m / whole(m / (3 - q)))), whole(m / (3 - q))
+        if phase == "Peak":
+            split = idx % 2 == 0
+            how = f"with {n} x {L} min @ {{racew}}" if split else f"middle {whole(m)} min @ {{racew}}"
+            text = f"Race simulation: long ride{' ' if split else ', '}{how}.{{brick}} Full race kit + nutrition."
+            return make(text, "race", n * L if split else whole(m))
+        return [
+            make(f"Long ride Z2, last {whole(m)} min @ {{racew}}." + carbs, "race", whole(m)),
+            make(f"Long ride Z2 with {n} x {L} min @ {{racew}}, 10 min easy between." + carbs, "race", n * L),
+            make(f"Long ride Z2, first hour easy, then {whole(m)} min @ {{tempow}}." + carbs, "tempo", whole(m)),
+        ][idx % 3]
+
+    if key in ("swim_q", "swim_end", "swim_long"):
+        css = ratios.get("css", 110)
+        pace, frac = {"swim_q": (css, 0.40 + 0.14 * q), "swim_end": (css + 5, 0.66), "swim_long": (css + 6, 0.80)}[key]
+        metres = dur * frac / pace * 100 * (scale if key == "swim_q" else 1)
+        done = lambda n, size: n * size * pace / 6000
+        if key == "swim_q" and phase == "Peak":
+            size, rest = [(400, 45), (200, 30), (300, 40)][idx % 3]
+            n = swim_reps(metres, size)
+            return make(f"Race-pace set: {n} x {size} @ {{race_swim}}, {rest} s rest. Sight every 6-8 strokes.",
+                        "race", done(n, size))
+        if key == "swim_q":
+            sets = [(100, 15), (150, 20), (200, 20)] if phase == "Base" else [
+                (200, 20), (300, 25), (100, 10), (400, 30)]
+            size, rest = sets[idx % len(sets)]
+            n = swim_reps(metres, size)
+            hold = " Hold the stroke count." if idx % 2 else ""
+            return make(f"CSS set: {n} x {size} @ {{cssp}}, {rest} s rest.{hold}", "threshold", done(n, size))
+        size = [400, 500, 300][idx % 3] if key == "swim_end" else [800, 500, 1000][idx % 3]
+        n = max(2, round(metres / size))
+        at = "{css_easy}" if phase == "Base" else "{css_end}"
+        name = "Endurance" if key == "swim_end" else "Long swim"
+        end = [" Pull buoy on the last one.", ""][idx % 2] if phase != "Peak" else " Practise starts and sighting."
+        ratio = css / (pace + (3 if phase == "Base" else 0))
+        return make(f"{name}: {n} x {size} steady @ {at}, 30 s rest.{end}", "steady", done(n, size), ratio)
+
+    if key == "gen_q":
+        w = amount("vo2" if phase == "Base" else "threshold" if phase == "Build" else "race")
+        if phase == "Base":
+            n = max(4, round(w / 3))
+            return make(f"{{sport}}: {n} x 3 min hard (Z4, {{hr4}}), 2 min easy.", "vo2", n * 3, 1.0)
+        n, L = cut(w, q, 15)
+        if phase == "Peak":
+            return make(f"{{sport}}: race-pace blocks, {n} x {L} min at goal effort, 3 min easy.", "race", n * L)
+        return make(f"{{sport}}: {n} x {L} min at threshold (Z4, {{hr4}}), 3 min easy.", "threshold", n * L)
+    if key == "gen_tempo":
+        n, L = cut(amount("steady"), q, 30, 2)
+        return make(f"{{sport}}: {n} x {L} min tempo (Z3), rest aerobic Z2 ({{hr2}}).", "steady", n * L)
+    if key == "gen_long" and phase != "Base":
+        m = whole(room * (0.18 + 0.15 * q) * scale)
+        return make(f"{{sport}}: long session Z2 with the last {m} min at race effort.", "race", m)
+    return None
+
+
+def fit_reps(desc, sport, secs):
+    """Drop reps from an interval session that something later made shorter, so the text still fits the time."""
+    if "lanned: " in desc:  # it quotes the session it replaced, which should stay as it was
+        return desc
+    least = {}
+    for _ in range(12):
+        ps = parse_sets(desc, sport)
+        if not ps or ps["total_s"] <= secs * 1.08:
+            return desc
+        big = max(ps["sets"], key=lambda x: x["n"] * x["work_s"])
+        if big["n"] <= max(2, least.setdefault(big["d"], math.ceil(big["n"] / 2))):
+            return desc
+        new = re.sub(rf"(?<![\d.]){big['n']} ?x ?(?={big['d']}\b)", f"{big['n'] - 1} x ", desc, count=1)
+        if new == desc:
+            return desc
+        desc = new
+    return desc
+
+
 LONG_FLOOR = dict(Run=3600, Bike=5400, Swim=2400)  # the long session's least useful length, per sport
 LONG_CEIL = dict(Run=10800, Bike=18000, Swim=6300)  # and the most it is ever worth
 EASY_CEIL = dict(Run=5400, Bike=10800, Swim=4200)  # the most an ordinary session absorbs from a trimmed long one
@@ -4365,13 +4837,13 @@ def long_want(sport, race_s, goal):
     return min(ceil, max(fl, 0.9 * race_s)) if race_s else min(ceil, fl * 1.6 if goal else fl * 1.4)
 
 
-def size_long(sessions, ifs, weeks_out, phase, hist, legsecs, goal, av):
+def size_long(sessions, meta, weeks_out, phase, hist, legsecs, goal, av):
     """Long sessions are capped by what the athlete has recently done, grown weekly toward what the race needs; the
     time that frees goes to the week's other sessions, so the week keeps its hours where it can."""
     freed, room, longest = 0.0, [], {}
     for x in sessions:
-        sport = x[1]
-        if x[2] and ifs[id(x)][0].startswith(LONG_KEYS):
+        sport, m = x[1], meta[id(x)]
+        if x[2] and m["key"].startswith(LONG_KEYS):
             want = long_want(sport, legsecs.get(sport, 0), goal)
             cap = min(want, hist[sport] * LONG_GROWTH ** max(0, weeks_out)) if hist.get(sport) else want
             cap *= 0.8 if phase == "Recovery" else 1
@@ -4381,9 +4853,9 @@ def size_long(sessions, ifs, weeks_out, phase, hist, legsecs, goal, av):
             if x[2] > cap:
                 freed += x[2] - cap
                 have = f" (your longest lately is {fmt_dur(hist[sport])})" if hist.get(sport) else ""
-                x[4] += f" Length: {fmt_dur(cap)}{have}, building about 8% a week toward {fmt_dur(want)}."
+                m["tail"] = f" Length: {fmt_dur(cap)}{have}, building about 8% a week toward {fmt_dur(want)}."
                 x[2] = cap
-        elif x[2] and ifs[id(x)][1] >= 0.8:  # intervals are fixed work; time past the cool-down is filler
+        elif x[2] and m["quality"]:  # intervals are fixed work; time past the cool-down is filler
             ps = parse_sets(x[4], sport)
             q = min(QUALITY_CEIL.get(sport, 5400), av[x[0].weekday()] * 60 if av.get(x[0].weekday()) else 1e9)
             new = min(max(ps["total_s"], 1800), q) if ps else min(x[2], q)
@@ -4401,16 +4873,16 @@ def size_long(sessions, ifs, weeks_out, phase, hist, legsecs, goal, av):
     ask = sum(min(x[2] * 0.3, top(x) - x[2]) for x in room)
     for x in room:
         x[2] += min(x[2] * 0.3, top(x) - x[2]) * (min(1.0, freed / ask) if ask else 0)
-    for x in sessions:
-        x[3] = x[2] / 3600 * ifs[id(x)][1] ** 2 * 100
 
 
 def week_why(w):
     """What a week is for: the phase's aim, then the key work in it by name."""
     names = []
     for s in w["sessions"]:
-        head = s[4].split(":")[0].strip()
-        if is_hard(s) and ":" in s[4][:32] and head not in names and len(head) <= 24:
+        # a named session reads "Sweet spot: 3 x 12 min"; the ":" inside a pace ("@ 8:11/mi") is not a name
+        m = re.match(r"([^:.@]{3,24}?)\s*:\s", s[4])
+        head = m and m.group(1).strip()
+        if is_hard(s) and head and head not in names:
             names.append(head)
     return PHASE_FOCUS[w["phase"]] + (f" Key work: {', '.join(names)}." if names else "")
 
@@ -4437,6 +4909,53 @@ def adapt_for(weeks, rows, today, issues, wcfg):
         planned_h=round(planned / len(past), 1),
         weeks=len(past),
     )
+
+
+def held_steps(weeks, rows, today, began):
+    """{session key: steps to wait} for the block in progress. A key session that was missed, swapped for another sport
+    by an injury, or had to be fought for (rated 9 or 10) is not a foundation to build on, so the next one repeats its
+    size instead of growing. Days before the plan `began` owe nothing."""
+    now = next((w for w in weeks if w["start"] <= today < w["start"] + 7 * ONE), None)
+    if not now:
+        return {}
+    by_day = {}
+    for r in rows:
+        by_day.setdefault(r["date"], []).append(r)
+    out = {}
+    for w in weeks:
+        if w["phase"] != now["phase"] or not today - 42 * ONE <= w["start"] <= today:
+            continue
+        for s in w["sessions"]:
+            k = w["work"].get(s[5])
+            if not k or not began <= s[0] < today:
+                continue
+            own = next((v for n, v in (("run", "Run"), ("bike", "Bike"), ("swim", "Swim")) if n in k["key"]), s[1])
+            near = [r for n in (0, 1, -1) for r in by_day.get((s[0] + ONE * n).isoformat(), [])]
+            same = lambda r: SPORT_FAMILY.get(r["sport"], r["sport"]) == s[1]
+            did = [r for r in near if own == s[1] and same(r) and (r["dur_s"] or 0) >= 0.6 * s[2]]
+            if not did or min((r["rpe"] or 0) for r in did) >= 9:
+                out[k["key"]] = min(3, out.get(k["key"], 0) + 1)
+    return out
+
+
+def work_info(weeks):
+    """A function from a planned session to what its work is: the zone, the minutes, and every week's size of the same
+    session, so it can be shown as one step of a climb. None for an easy session, or one rewritten since."""
+    of, steps = {}, {}
+    for i, w in enumerate(weeks):
+        for ref, k in w["work"].items():
+            of[ref] = (i, k)
+            steps.setdefault(k["key"], []).append(
+                dict(i=i, label=f"{w['start']:%b} {w['start'].day}", zone=k["zone"], min=k["min"]))
+
+    def info(s):
+        i, k = of.get(s[5] if isinstance(s[5], str) else None, (0, None))
+        if not k or not s[4].startswith(k["text"]):
+            return None
+        return dict(zone=k["zone"], min=k["min"], r=round(k["r"], 3), held=k["held"],
+                    steps=[dict(x, now=x["i"] == i) for x in steps[k["key"]]])
+
+    return info
 
 
 def planned_text(desc):
@@ -4513,8 +5032,23 @@ def template_desc(cfg):
     return text + (f", {warm:g} min warm-up" if warm else "") + (f", {cool:g} min cool-down" if cool else "")
 
 
+HARD_NAMES = re.compile(
+    r"^(threshold|vo2|hills?\b|hill sprints|fartlek|cruise|sweet spot|over-unders|race-|race simulation|tempo|steady:|"
+    r"long steady|progression|mixed|alternating|css set|cadence work|ftp test|css test|lthr test|max heart rate test|"
+    r"time trial|(?!endurance)\w+: (\d+ x|race-pace))",
+    re.I,
+)
+
+
 def is_hard(s):
-    return s[1] not in ("Race", "Rest", "Mobility", "Strength") and bool(s[2]) and s[3] / (s[2] / 3600) > 60
+    """Whether a planned session is one of the week's hard ones: by what it is, or by carrying clearly more load an
+    hour than easy work in its sport does."""
+    if s[1] in ("Race", "Rest", "Mobility", "Strength") or not s[2]:
+        return False
+    text = planned_text(s[4]).split("Originally planned")[0].strip()
+    if text.startswith("Openers"):  # a few fast minutes the day before a race: quick, but it costs nothing
+        return False
+    return bool(HARD_NAMES.match(text)) or effort_of(s[1], s[2], s[3]) >= 0.86
 
 
 def spacing_fixes(weeks, locks, edits, today, limit=2):
@@ -4726,6 +5260,26 @@ def goal_checkpoint(gt):
     return None
 
 
+_LEN = re.compile(r"^((?:[A-Za-z-]+[: ]+){0,3}?)(\d+)(?:-(\d+))? min\b")
+# what has to follow a length for it to be the length of the whole session
+_WHOLE = re.compile(r" (?:very )?(?:easy|jog|spin|recovery|shakeout|Z1)\b")
+
+
+def sync_minutes(desc, secs):
+    """A session's text names its own length ("Easy 20-30 min jog", "Shakeout: 20 min easy"); once the plan has
+    scaled the duration, say the length it actually is. Only a length that describes the whole session counts: the
+    minutes of "Steady: 25 min @ 4:50/km" or "Tempo: 30 min continuous" are the work inside a longer one, and
+    stretching those to fit once asked for an hour at threshold pace."""
+    m = _LEN.match(desc or "")
+    if not m or " x " in m.group(1) or "last" in m.group(1).lower() or not secs or not _WHOLE.match(desc[m.end():]):
+        return desc
+    lo, hi = int(m.group(2)), int(m.group(3) or m.group(2))
+    mins = round(secs / 60)
+    if lo * 0.9 <= mins <= hi * 1.1:
+        return desc
+    return desc[: m.start(2)] + f"{mins}" + desc[m.end(3) if m.group(3) else m.end(2):]
+
+
 def build_plan(
     p, races, today=None, ctl=50, issues=None, scheduled=None, edits=None, locks=None, weeks_cfg=None, orphans=None,
     shelved=None,
@@ -4799,17 +5353,17 @@ def build_plan(
             n = segs[-1][0] + 1
     R = int(p.get("recovery_every", 4))
     build_n = max(1, n - T)
-    ifs, legsecs = {}, {}
+    legsecs = {}
     for sg in (tpred or {}).get("segs") or []:
         if sg["kind"] == "leg" and sg.get("secs"):
             legsecs[sg["sport"]] = legsecs.get(sg["sport"], 0) + sg["secs"]
     now_w = (today - ONE * today.weekday() - week0).days // 7
     run_s = legsecs.get("Run", 0)
     run_class = "short" if 0 < run_s < 720 else "mid" if 0 < run_s < 3000 else ""
-    weeks, seen, tkey = [], {}, {}  # tkey: which rhythm slot a session came from, so its ref ignores the weekday
+    cal, seen = [], {}  # each week's (start, phase, hours, block): the shape of the plan before anything goes in it
     for i in range(n):
         ws = week0 + dt.timedelta(weeks=i)
-        out, Ti, bn, iw, hlo, first_seg = n - i, T, build_n, i, p["weekly_hours"], True
+        out, Ti, bn, iw, hlo, first_seg, j = n - i, T, build_n, i, p["weekly_hours"], True, 0
         if segs:
             j = next(k for k, sg in enumerate(segs) if sg[0] >= i)
             a, s0, Ti = segs[j]
@@ -4845,28 +5399,82 @@ def build_plan(
             phase = "Peak" if ending and out <= Ti + peak else "Build" if frac >= build else "Base"
             if R and (iw + 1) % R == 0 and out > Ti + 1:
                 phase, hrs = "Recovery", hrs * (1 - float(p.get("recovery_cut", 35)) / 100)
-        seen[phase] = seen.get(phase, -1) + 1  # weeks of this phase so far; a recovery week doesn't reset the block
-        sessions = []
+        seen[j, phase] = seen.get((j, phase), -1) + 1  # weeks into this block; a recovery week doesn't reset it
+        cal.append((ws, phase, hrs, (j, phase), seen[j, phase]))
+    # where the athlete is behind the block's progression (missed key sessions), it waits for them
+    held, here = p.get("held") or {}, next((c[3] for k, c in enumerate(cal) if k == now_w), None)
+    by_sport = {}
+    for t in tmpl:
+        by_sport[t[2]] = by_sport.get(t[2], 0) + t[3]
+    weeks, tkey = [], {}  # tkey: which rhythm slot a session came from, so its ref ignores the weekday
+
+    def lay(i, ws, phase, hrs, block, step, scale=1.0):
+        """One week's sessions from the template, written and sized, with what is known about each (by id)."""
+        sessions, meta, times = [], {}, {}
+        dp = "Taper" if phase == "Checkpoint" else phase
+        # when there is too much hard work, the week's main session gives up the least: it is the one that has to grow
+        # from week to week. That is the interval session, and before a long race the long ride or run at race effort
+        first = {"run_q", "bike_q", "swim_q", "gen_q"}
+        if dp == "Peak" and not run_class:
+            first = {"long_bike"} if any(t[1] == "long_bike" for t in tmpl) else {"long_run", "gen_long", "run_q"}
+        trim = lambda key: scale**0.4 if key in first else scale**1.7
+        write = lambda m, sport, dur: key_session(
+            m["key"], sport, dp, m["idx"], m["q"], dur, m["min"], run_class, run_s, tgt["ratios"], trim(m["key"]))
         for wd, key, sport, share, IF, _ in tmpl:
             day = ws + dt.timedelta(days=(wd - ws.weekday()) % 7)
             dur = hrs * 3600 * share / tot
             if av.get(wd):  # a time cap trims the session; the hours are not moved elsewhere
                 dur = min(dur, av[wd] * 60)
+            nth = times[key] = times.get(key, -1) + 1  # the second of a kind in one week takes the next format
+            wait = min(step, held.get(key, 0)) if block == here and i >= now_w else 0
+            m = dict(key=key, quality=IF >= 0.8, idx=step - wait + nth, wait=wait, tail="", work=None,
+                     q=min(1.0, (step - wait) / max(1, seen[block])), min=hrs * 60 * by_sport[sport] / tot)
+            x = [day, sport, dur, 0.0, "", None]
             if phase == "Race week":
-                d = RACE_WEEK_DESC.get(sport, RACE_WEEK_DESC["*"])
-            else:
-                dp = "Taper" if phase == "Checkpoint" else phase
+                x[4] = RACE_WEEK_DESC.get(sport, RACE_WEEK_DESC["*"])
+            elif not key.startswith(LONG_KEYS):  # a long session is written once its length is settled
+                m["work"] = write(m, sport, dur)
+                x[4] = m["work"]["text"].format(sport=sport, **tgt) if m["work"] else ""
+            sessions.append(x)
+            meta[id(x)] = m
+        if phase != "Race week":
+            size_long(sessions, meta, i - now_w, phase, p.get("long_hist") or {}, legsecs, bool(gt), av)
+        for x in sessions:
+            m, key, sport = meta[id(x)], meta[id(x)]["key"], x[1]
+            if phase != "Race week" and key.startswith(LONG_KEYS):
+                m["work"] = write(m, sport, x[2])
+                x[4] = m["work"]["text"].format(sport=sport, **tgt) if m["work"] else ""
+            if not x[4]:
                 d = DESC[key].get(dp, DESC[key].get("*", DESC[key].get("Base")))
-                if isinstance(d, list):  # block progress, offset per session so the week's key sessions differ
-                    d = d[(seen[phase] + sum(map(ord, key)) + wd) % len(d)]
+                if isinstance(d, list):  # offset per session so the week's sessions differ
+                    d = d[(step + sum(map(ord, key)) + x[0].weekday()) % len(d)]
                 if sport == "Run":
                     d = EVENT_TEXT.get(run_class, {}).get(d, d)
-                d = d.format(sport=sport, **tgt)
-            sessions.append([day, sport, dur, dur / 3600 * IF * IF * 100, d, None])
-            tkey[id(sessions[-1])] = (key, sessions[-1])  # holding the session keeps its id from being reused
-            ifs[id(sessions[-1])] = (key, IF)
-        if phase != "Race week":
-            size_long(sessions, ifs, i - now_w, phase, p.get("long_hist") or {}, legsecs, bool(gt), av)
+                if key == "bike_easy" and x[2] > 4500:  # nobody recovers on a two-hour recovery spin
+                    d = "Easy ride at the bottom of Z2 ({z2w}) or below. Eat and drink as on any ride this long."
+                x[4] = d.format(sport=sport, **tgt)
+            x[4] += m["tail"]
+            wk = m["work"] or {}
+            if not wk and m["quality"] and phase in ("Taper", "Checkpoint", "Race week"):  # a few minutes to stay sharp
+                wk = dict(work_s=min(900, x[2] * 0.25), r=1.0)
+            x[3] = plan_load(sport, x[2], wk.get("work_s", 0), wk.get("r", 0), PLAN_EASY.get(key))
+        return sessions, meta
+
+    for i, (ws, phase, hrs, block, step) in enumerate(cal):
+        sessions, meta = lay(i, ws, phase, hrs, block, step)
+        budget = WORK_BUDGET.get(phase)
+        scale = 1.0
+        for _ in range(4 if budget else 0):  # trimming one session's reps moves in steps, so it takes a pass or two
+            # race effort in a long race is only a little harder than easy, so an hour of it spends less of the budget
+            spent = lambda x, k: k["work_s"] * (1 if k["r"] >= BAND_EDGE.get(x[1], (0, 0.86))[1] else 0.85)
+            share = sum(spent(x, meta[id(x)]["work"]) for x in sessions if meta[id(x)]["work"]) / max(
+                1, sum(x[2] for x in sessions))
+            if share <= budget * 1.05:
+                break
+            scale *= budget / share
+            sessions, meta = lay(i, ws, phase, hrs, block, step, scale)
+        for x in sessions:
+            tkey[id(x)] = (meta[id(x)]["key"], x)  # holding the session keeps its id from being reused
         sm = max(10.0, float(p.get("strength_min") or 30))
         if p.get("strength") and phase in ("Base", "Build", "Recovery", "Peak"):
             for k, off in enumerate((2, 4)[: 1 if phase in ("Peak", "Recovery") else 2]):
@@ -4893,9 +5501,9 @@ def build_plan(
             mins = float(p.get("team_min") or 90)
             for d in sorted(tdays):
                 sessions.append(
-                    [d, p.get("team_sport") or "Run", mins * 60, mins / 60 * 0.75**2 * 100, team_desc(p), None]
+                    [d, p.get("team_sport") or "Run", mins * 60, mins / 60 * 0.85**2 * 100, team_desc(p), None]
                 )
-        weeks.append(dict(start=ws, phase=phase, sessions=sessions, target_s=hrs * 3600, step=seen[phase]))
+        weeks.append(dict(start=ws, phase=phase, sessions=sessions, target_s=hrs * 3600, step=step, work={}, meta=meta))
 
     def on(d):
         return [s for w in weeks for s in w["sessions"] if s[0] == d]
@@ -5041,6 +5649,11 @@ def build_plan(
                 if tk:  # a session of the weekly rhythm is named by its slot in the week, not its day
                     m = slot[w["start"], tk[0], s[1]] = slot.get((w["start"], tk[0], s[1]), -1) + 1
                     alias[s[5]] = s[5] = f"p:{w['start'].isoformat()}|{tk[0]}|{s[1]}|{m}"
+                    wk = (w["meta"].get(id(s)) or {}).get("work")
+                    if wk:  # what the session is for and how big it is, for the ladder the plan page draws
+                        w["work"][s[5]] = dict(key=tk[0], zone=wk["zone"], min=round(wk["work_s"] / 60), r=wk["r"],
+                                               text=s[4][:24], held=w["meta"][id(s)]["wait"])
+        del w["meta"]
     apply_weeks(weeks, weeks_cfg or [], today)
     apply_locks(weeks, locks or [], today)
     apply_edits(weeks, edits or [], last_day, alias, orphans, today, shelved)
@@ -5060,12 +5673,12 @@ def build_plan(
             if same:
                 x = max(same, key=lambda x: x[2])
                 x[2] = max(1800, x[2] * 0.5)
-                x[3] = x[2] / 3600 * 0.7**2 * 100
+                x[3] = plan_load(x[1], x[2])
                 x[4] = f"Easy {x[1].lower()} Z2, shorter this week: your long {sc['sport'].lower()} is on {d:%A}."
         if IF >= 0.85 or sc["kind"] == "Long":  # no hard session the day after a hard one
             for x in on(d + ONE):
-                if not mine(x) and x[2] and x[3] / (x[2] / 3600) > 60:
-                    x[3] = x[2] / 3600 * 0.7**2 * 100
+                if not mine(x) and is_hard(x):
+                    x[3] = plan_load(x[1], x[2])
                     x[4] = (
                         f"Easy {x[1].lower()} Z2, conversational: yesterday was your {sc['kind'].lower()} {sc['sport'].lower()}."
                     )
@@ -5086,6 +5699,9 @@ def build_plan(
                         x[4] += " Trimmed to fit the session you added."
     adapt_plan(p, weeks, issues or [])
     for w in weeks:
+        for x in w["sessions"]:
+            if not is_theirs(x[5]) and x[1] not in ("Race", "Rest"):
+                x[4] = fit_reps(sync_minutes(x[4], x[2]), x[1], x[2])
         w["sessions"] = sorted(
             (tuple(s) for s in w["sessions"] if s[0] >= first_day), key=lambda s: (s[0], s[1] == "Race")
         )
@@ -5333,14 +5949,16 @@ def workout_if(dur_s, tss):
     return min(1.25, max(0.3, math.sqrt((tss or 0) / h / 100))) if h > 0.05 and tss else 0.65
 
 
-def recovery_hours(dur_s, tss, sport):
-    """How long a session needs before the body is square again.
-    ponytail: a load-and-intensity curve fitted to the usual rules of thumb - a threshold hour costs about two
-    days, an easy hour about half of one. A real EPOC model would need beat-by-beat HR we do not store."""
+def recovery_hours(dur_s, tss, sport, ctl=None):
+    """How long a session needs before the body is square again: a load-and-intensity curve fitted to the usual rules
+    of thumb (a threshold hour costs about two days, an easy hour about half of one) for someone with a fitness of
+    50, scaled to the athlete's own. 150 TSS is a week's worth of trouble for a beginner and a Tuesday for a pro.
+    ponytail: a real EPOC model would need beat-by-beat HR we do not store."""
     if sport in ("Rest", "Mobility") or not tss:
         return 0.0
-    IF = workout_if(dur_s, tss)
-    return min(96.0, tss * (0.22 + 0.22 * IF))
+    e, h = effort_of(sport, dur_s, tss), (dur_s or 0) / 3600
+    hours = h * e * e * 100 * (0.22 + 0.22 * e) * (0.5 if sport == "Strength" else 1)
+    return min(96.0, hours * (min(1.4, max(0.45, (50 / max(ctl, 5)) ** 0.7)) if ctl else 1.0))
 
 
 def _ended_at(w, p):
@@ -5355,7 +5973,7 @@ def _ended_at(w, p):
     return at(day, p.get("train_time", "07:00")) + dt.timedelta(seconds=w["dur_s"] or 0)
 
 
-def recovery_clock(rows, p, now=None):
+def recovery_clock(rows, p, now=None, ctl=None):
     """Hours of recovery still owed, and what is owing them. Sessions stack: the biggest debt counts in full and
     the rest add a share, because two hard days in a row cost more than the harder of the two alone."""
     now = now or dt.datetime.now()
@@ -5363,7 +5981,7 @@ def recovery_clock(rows, p, now=None):
     for w in rows:
         if not 0 <= (now.date() - dt.date.fromisoformat(w["date"])).days <= 5:
             continue  # filtered rather than broken out of: this must not depend on how rows are sorted
-        full = recovery_hours(w["dur_s"], w["tss"], w["sport"])
+        full = recovery_hours(w["dur_s"], w["tss"], w["sport"], ctl)
         if full <= 0:
             continue
         left = full - (now - _ended_at(w, p)).total_seconds() / 3600
@@ -5390,21 +6008,28 @@ def recovery_clock(rows, p, now=None):
     )
 
 
-def load_state(rows, series, p, today=None, now=None):
+def load_state(rows, series, p, today=None, now=None, before=None):
     """Everything the coach reasons from: acute vs chronic load, how spiky and how monotonous the last week was,
-    how many hard days are stacked up, how long since a genuine day off, and what is still owed in recovery."""
+    how many hard days are stacked up, how long since a genuine day off, and what is still owed in recovery.
+    `before` is load_history's (first day, load a day before it): what stands in for the weeks not on record."""
     today = today or dt.date.today()
     by_day, hard_days = {}, set()
     for w in rows:
         d = dt.date.fromisoformat(w["date"])
         by_day[d] = by_day.get(d, 0.0) + (w["tss"] or 0)
-        if workout_if(w["dur_s"], w["tss"]) >= HARD_IF and (w["tss"] or 0) >= 35:
+        if was_hard(w):
             hard_days.add(d)
+    first = min([*by_day, today])
+    if before:
+        first, seed = before[0], before[1]
+    known = lambda d: by_day.get(d, 0.0) if d >= first or not before else seed
     day = lambda n: by_day.get(today - ONE * n, 0.0)
     week = [by_day.get(today - ONE * i, 0.0) for i in range(7)]
-    month = [by_day.get(today - ONE * i, 0.0) for i in range(28)]
-    acute, chronic = sum(week) / 7, sum(month) / 28
-    mean7 = acute
+    acute = sum(known(today - ONE * i) for i in range(7)) / 7
+    chronic = sum(known(today - ONE * i) for i in range(28)) / 28
+    if not before and (today - first).days < 13:
+        chronic = 0.0  # under two weeks on record there is no "usual" to compare with
+    mean7 = sum(week) / 7
     sd7 = (sum((x - mean7) ** 2 for x in week) / 7) ** 0.5
     monotony = mean7 / sd7 if sd7 > 1 else (3.0 if mean7 > 10 else 0.0)  # every day the same is the risky shape
     streak = 0
@@ -5415,6 +6040,7 @@ def load_state(rows, series, p, today=None, now=None):
     since_rest, d = 0, today if by_day.get(today, 0.0) > 0 else today - ONE
     while by_day.get(d, 0.0) > 0 and since_rest < 40:  # length of the run of days without one off
         since_rest, d = since_rest + 1, d - ONE
+    ctl = series[-1][1] if series else 0
     return dict(
         today_tss=round(day(0)),
         yesterday_tss=round(day(1)),
@@ -5428,18 +6054,22 @@ def load_state(rows, series, p, today=None, now=None):
         since_rest=since_rest,
         trained_today=day(0) > 0,
         tsb=round(series[-1][3]) if series else 0,
-        ctl=round(series[-1][1]) if series else 0,
-        recovery=recovery_clock(rows, p, now),
+        ctl=round(ctl),
+        recovery=recovery_clock(rows, p, now, ctl),
         by_day=by_day,
     )
 
 
-def daily_advice(state, readiness_score, active_issues=(), today=None):
+def daily_advice(state, readiness_score, active_issues=(), today=None, ctx=None):
     """The verdict for today and, in plain words, every reason behind it. Reasons are ordered by how much they
-    moved the answer, so the first line is always the one that actually decided it."""
+    moved the answer, so the first line is always the one that actually decided it. `ctx` (advice_context) is what
+    the load numbers can't see: the plan's phase, a gap in the log, a race close ahead, and whether the load of the
+    last week is the load the plan asked for. A plan already spaces its hard days and pays for its long ones, so
+    being tired from doing it is not news: on plan, only how the athlete feels or a genuine extreme changes today."""
     today = today or dt.date.today()
+    ctx = ctx or {}
     rec, votes = state["recovery"], []
-    vote = lambda level, why: votes.append((ORDER.index(level), level, why))
+    vote = lambda level, why, load=False: votes.append((ORDER.index(level), level, why, load))
     hours, streak, rest_days = rec["hours"], state["hard_streak"], state["since_rest"]
     acwr, monotony, tsb = state["acwr"], state["monotony"], state["tsb"]
     if active_issues:
@@ -5449,30 +6079,30 @@ def daily_advice(state, readiness_score, active_issues=(), today=None):
             say("advice.issue", name=worst["name"], severity=SEVERITY[worst["severity"]].lower()),
         )
     if streak >= 3:
-        vote("rest", say("advice.streak.many", n=streak))
+        vote("rest", say("advice.streak.many", n=streak), streak == 3)
     elif streak == 2 and hours >= 14:
-        vote("rest", say("advice.streak.owed", hours=hours))
+        vote("rest", say("advice.streak.owed", hours=hours), True)
     elif streak == 2:
-        vote("easy", say("advice.streak.two"))
+        vote("easy", say("advice.streak.two"), True)
     if hours >= 30:
-        vote("rest", say("advice.recovery.deep", hours=hours))
+        vote("rest", say("advice.recovery.deep", hours=hours), hours < 60)
     elif hours >= 14:
-        vote("easy", say("advice.recovery.some", hours=hours))
+        vote("easy", say("advice.recovery.some", hours=hours), True)
     elif hours >= 6:
-        vote("moderate", say("advice.recovery.tail", hours=hours))
+        vote("moderate", say("advice.recovery.tail", hours=hours), True)
     if rest_days >= 12:
         vote("rest", say("advice.rest.none", n=rest_days))
     elif rest_days >= 8:
-        vote("easy", say("advice.rest.few", n=rest_days))
+        vote("easy", say("advice.rest.few", n=rest_days), True)
     if acwr is not None:
         if acwr >= 1.6:
             vote("rest", say("advice.acwr.spike", acwr=acwr))
         elif acwr >= 1.35:
-            vote("easy", say("advice.acwr.high", acwr=acwr))
+            vote("easy", say("advice.acwr.high", acwr=acwr), True)
         elif acwr < 0.8 and state["ctl"] > 25:
-            vote("push", say("advice.acwr.low", acwr=acwr))
+            vote("push", say("advice.acwr.low", acwr=acwr), True)
     if monotony >= 2.2 and state["week_tss"] > 250:
-        vote("easy", say("advice.monotony", monotony=monotony))
+        vote("easy", say("advice.monotony", monotony=monotony), True)
     if readiness_score is not None:
         if readiness_score < 45:
             vote("rest", say("advice.ready.poor", score=readiness_score))
@@ -5481,24 +6111,81 @@ def daily_advice(state, readiness_score, active_issues=(), today=None):
         elif readiness_score < 75:
             vote("moderate", say("advice.ready.mid", score=readiness_score))
         elif readiness_score >= 88 and hours <= 3:
-            vote("push", say("advice.ready.good", score=readiness_score))
+            vote("push", say("advice.ready.good", score=readiness_score), True)
+    if ctx.get("new"):  # nothing on record: every load number is a guess from setup, and none of them is news
+        votes = [v for v in votes if not v[3]]
+        if not votes:
+            return dict(level="normal", label=VERDICTS["normal"][0], reasons=[say("advice.new")], others=[])
     if tsb <= -35:
         vote("rest", say("advice.form.hole", tsb=tsb))
     elif tsb <= -22:
-        vote("easy", say("advice.form.low", tsb=tsb))
+        vote("easy", say("advice.form.low", tsb=tsb), True)
     elif tsb >= 8 and state["ctl"] > 20:
-        vote("push", say("advice.form.fresh", tsb=tsb))
+        vote("push", say("advice.form.fresh", tsb=tsb), True)
+    if (ctx.get("gap") or 0) >= 7:
+        vote("easy", say("advice.gap", n=ctx["gap"]))
+    # the plan's own load, on a morning the body has no complaint: expected, so it explains rather than decides
+    expected = []
+    if ctx.get("on_plan") and not active_issues and (readiness_score is None or readiness_score >= 70):
+        expected = [v for v in votes if v[3]]
+        votes = [v for v in votes if not v[3]]
+        if any(v[0] < ORDER.index("normal") for v in expected):
+            vote("normal", say("advice.on_plan", done=ctx["did"], planned=ctx["planned"]))
+        elif (readiness_score or 0) >= 85:
+            vote("normal", say("advice.ready.plan", score=readiness_score))
+            expected = [v for v in expected if v[1] != "push"]
+    # freshness is the point of a recovery week, a taper or race week, not a licence to go harder
+    calm = None
+    if ctx.get("race_in") is not None and ctx["race_in"] <= 7:
+        calm = say("advice.race.near", name=ctx["race_name"], n=ctx["race_in"])
+    elif ctx.get("phase") in ("Recovery", "Taper", "Race week"):
+        calm = say("advice.phase.fresh", phase=ctx["phase"].lower())
+    if calm and any(v[1] == "push" for v in votes + expected):
+        votes = [v for v in votes if v[1] != "push"]
+        expected = [v for v in expected if v[1] != "push"]
+        vote("normal", calm)
     if not votes:
         vote("normal", say("advice.nothing"))
     votes.sort(key=lambda v: v[0])  # stable: within a level the earlier, more specific rule leads
     level = votes[0][1]
     # only reasons that argue for at least as much caution as the verdict belong in the explanation
-    reasons = [w for i, lv, w in votes if i <= ORDER.index(level)] or [votes[0][2]]
+    reasons = [v[2] for v in votes if v[0] <= ORDER.index(level)] or [votes[0][2]]
     return dict(
         level=level,
         label=VERDICTS[level][0],
         reasons=reasons,
-        others=[w for i, lv, w in votes if i > ORDER.index(level)],
+        others=[v[2] for v in votes if v[0] > ORDER.index(level)] + [v[2] for v in expected],
+    )
+
+
+def advice_context(rows, weeks, races, today):
+    """What the verdict needs beyond load: this week's phase, days since the last logged session, the next A/B race
+    (whether or not the plan is built toward it), and whether the last week's load is what the plan asked for."""
+    phase = next((w["phase"] for w in weeks if w["start"] <= today < w["start"] + 7 * ONE), None)
+    past = [r["date"] for r in rows if r["date"] < today.isoformat()]
+    gap = (today - dt.date.fromisoformat(max(past))).days if past else None
+    if any(r["date"] == today.isoformat() for r in rows):
+        gap = 0
+    up = sorted((r for r in races if r["date"] >= today.isoformat() and r.get("priority") in ("A", "B")),
+                key=lambda r: r["date"])
+    nxt = up[0] if up else None
+    want, got = {}, {}
+    for w in weeks:
+        for s in w["sessions"]:
+            want[s[0]] = want.get(s[0], 0.0) + (s[3] or 0)
+    for r in rows:
+        d = dt.date.fromisoformat(r["date"])
+        got[d] = got.get(d, 0.0) + (r["tss"] or 0)
+    began = min((w["start"] for w in weeks), default=today)
+    days = [today - ONE * k for k in range(1, 8) if today - ONE * k >= began]
+    planned, did = sum(want.get(d, 0) for d in days), sum(got.get(d, 0) for d in days)
+    last = lambda x: sum(x.get(d, 0) for d in days[:2])
+    on_plan = len(days) >= 3 and planned > 0 and did <= planned * 1.15 + 15 and last(got) <= last(want) * 1.2 + 15
+    return dict(
+        phase=phase, gap=gap, new=not rows,
+        race_in=(dt.date.fromisoformat(nxt["date"]) - today).days if nxt else None,
+        race_name=nxt["name"] if nxt else "",
+        on_plan=on_plan, planned=round(planned), did=round(did),
     )
 
 
@@ -5514,7 +6201,8 @@ def adapt_for_load(p, sessions, advice, state):
         text = (
             say("session.rest.had", why=why, planned=planned.lower()) if planned else say("session.rest.empty", why=why)
         )
-        return [[sessions[0][0], "Rest", 0, 0.0, text, None]]
+        # rehab is part of resting an injury, not training: a day off keeps it
+        return [[sessions[0][0], "Rest", 0, 0.0, text, None]] + [list(s) for s in sessions if s[1] == "Mobility"]
     factor = VERDICTS[level][1]
     hz, out = hr_zones(p), []
     for s in sessions:
@@ -5551,7 +6239,9 @@ def training_status(rows, series, state, days_to_race=None, why=""):
     """Productive, overreaching, detraining and the rest - from the direction fitness is moving and what it is
     costing. Garmin calls this training status; the inputs are the same ones, the labels are the standard ones.
     `why` names a planned reason for a drop (an injury, a recovery week, the taper): that is recovery, not loss."""
-    if len(series) < 21 or state["ctl"] < 5:
+    logged = [r["date"] for r in rows]
+    young = not logged or (dt.date.today() - dt.date.fromisoformat(min(logged))).days < 14
+    if len(series) < 21 or state["ctl"] < 5 or young:  # two weeks of log is the least that has a direction
         return dict(status="No data", colour=STATUS_COLOUR["No data"], ramp=0.0, detail=say("status.none"))
     ramp = round(series[-1][1] - series[-8][1], 1)  # CTL change over the last week
     ramp4 = round(series[-1][1] - series[-29][1], 1) if len(series) > 29 else ramp
@@ -5564,7 +6254,7 @@ def training_status(rows, series, state, days_to_race=None, why=""):
         s, d = "Overreaching", say(
             "status.overreach.load" if acwr and acwr >= 1.5 else "status.overreach.form", tsb=tsb
         )
-    elif tsb >= 5 and state["ctl"] >= 25 and (days_to_race is None or days_to_race <= 21):
+    elif tsb >= 5 and state["ctl"] >= 25 and days_to_race is not None and days_to_race <= 21:
         s, d = "Peaking", say("status.peaking")
     elif ramp >= 1.5 and tsb > -32:
         s, d = "Productive", say("status.productive", ramp=ramp)
@@ -5578,30 +6268,28 @@ def training_status(rows, series, state, days_to_race=None, why=""):
 
 
 def efficiency_trend(rows, today=None):
-    """Percent change in aerobic efficiency - speed per heartbeat - over six weeks against the six before.
-    Rising means the same pace is costing you less. Only steady aerobic sessions with heart rate count, because
-    intervals and hills make the number meaningless."""
+    """Percent change in aerobic efficiency - output per heartbeat - over six weeks against the six before. Rising
+    means the same work is costing you less. Only steady aerobic sessions with heart rate count, because intervals
+    make the number meaningless, and a ride counts only with power: its speed is mostly wind, hills and drafting."""
     today = today or dt.date.today()
-    buckets = [[], []]
+    buckets = {}
     for w in rows:
-        if w["sport"] not in ("Run", "Bike", "Brick") or not w["avg_hr"] or not w["dist_km"] or not w["dur_s"]:
+        ride = w["sport"] in ("Bike", "Brick")
+        out = (w["avg_w"] if "avg_w" in w.keys() else None) if ride else (w["dist_km"] or 0) * 1000 / (w["dur_s"] or 1)
+        if w["sport"] not in ("Run", "Bike", "Brick") or not w["avg_hr"] or not out or (w["dur_s"] or 0) < 1500:
             continue
-        if w["avg_hr"] < 90 or workout_if(w["dur_s"], w["tss"]) > 0.82 or w["dur_s"] < 1500:
+        if w["avg_hr"] < 90 or was_hard(w):
             continue
         age = (today - dt.date.fromisoformat(w["date"])).days
-        b = 0 if age < 42 else 1 if age < 84 else None
-        if b is not None:
-            buckets[b].append((w["dist_km"] * 1000 / w["dur_s"]) / w["avg_hr"] * 100)
-    if len(buckets[0]) < 3 or len(buckets[1]) < 3:
-        return None
-    now, before = sum(buckets[0]) / len(buckets[0]), sum(buckets[1]) / len(buckets[1])
-    return round((now / before - 1) * 100, 1)
+        if 0 <= age < 84:
+            buckets.setdefault("Bike" if ride else "Run", ([], []))[age >= 42].append(out / w["avg_hr"])
+    ch = [(sum(a) / len(a)) / (sum(b) / len(b)) - 1 for a, b in buckets.values() if len(a) >= 3 and len(b) >= 3]
+    return round(sum(ch) / len(ch) * 100, 1) if ch else None
 
 
-# Easy / moderate / hard by intensity factor. The classic finding is that most training should sit in the first
-# band; the middle one is where amateurs quietly lose the plot.
 def intensity_mix(rows, today=None, days=28):
-    """How the last four weeks split across easy, moderate and hard - by time, not session count."""
+    """How the last four weeks split across easy, moderate and hard - by time, not session count. The classic finding
+    is that most training should sit in the first band; the middle is where amateurs quietly lose the plot."""
     today = today or dt.date.today()
     band = [0.0, 0.0, 0.0]
     for w in rows:
@@ -5609,20 +6297,22 @@ def intensity_mix(rows, today=None, days=28):
             continue
         if w["sport"] in ("Rest", "Mobility", "Strength"):
             continue
-        IF = workout_if(w["dur_s"], w["tss"])
-        band[0 if IF < 0.75 else 1 if IF < 0.87 else 2] += w["dur_s"] / 3600
+        band = [a + b / 3600 for a, b in zip(band, bands_of(w))]
     total = sum(band)
     if total < 2:
         return None
     pct = [round(x / total * 100) for x in band]
+    pct[0] = 100 - pct[1] - pct[2]
     note = say(
         (
             "mix.polarised"
-            if pct[0] >= 75 and pct[2] >= 5
-            else "mix.grey" if pct[1] >= 30 else "mix.too_easy" if pct[2] < 4 else "mix.too_hard"
+            if pct[0] >= 72 and pct[2] >= 4
+            else "mix.grey" if pct[1] >= 30 else "mix.too_easy" if pct[2] < 4 else "mix.too_hard" if pct[2] >= 25
+            else "mix.close"
         ),
         moderate=pct[1],
         hard=pct[2],
+        easy=pct[0],
     )
     return dict(
         hours=round(total, 1),
@@ -5638,16 +6328,18 @@ def intensity_mix(rows, today=None, days=28):
     )
 
 
-def threshold_drift(p, recs, ftp_floor=0.0):
+def threshold_drift(p, recs, ftp_floor=0.0, rows=()):
     """Your bests say one thing, your saved thresholds say another. Surfaces the gap and the number to change,
-    but never changes it - a PR can be a downhill course or a short GPS track, and only you know which."""
-    out = []
-    best = {e["key"]: e for e in recs["events"] if e.get("have") and e["sport"] == "Run"}
+    but never changes it - a PR can be a downhill course or a short GPS track, and only you know which. Everything
+    downstream (zones, load, paces, predictions) is only as good as these, so each one the log can check is checked."""
+    out, today = [], dt.date.today()
+    ago = lambda iso: (today - dt.date.fromisoformat(iso)).days
+    best = {(e["sport"], e["key"]): e for e in recs["events"]
+            if e.get("have") and not e.get("training") and e["date"] and ago(e["date"]) <= 120}
+    say_when = lambda e: f"Your {e['label']} of {e['time']} on {_nice_date(dt.date.fromisoformat(e['date']))}"
     for key, km in (("5k", 5.0), ("10k", 10.0), ("half", 21.0975)):
-        e = best.get(key)
-        if not e or not e["date"]:
-            continue
-        if (dt.date.today() - dt.date.fromisoformat(e["date"])).days > 120:
+        e = best.get(("Run", key))
+        if not e:
             continue
         implied = threshold_from_race(km, e["secs"])
         gain = p["run_thr_pace"] - implied
@@ -5660,7 +6352,7 @@ def threshold_drift(p, recs, ftp_floor=0.0):
                     suggested=fd("pace", implied),
                     value=implied,
                     gain=f"{gain:.0f} s/km faster",
-                    why=f"Your {e['label']} of {e['time']} on {_nice_date(dt.date.fromisoformat(e['date']))} implies it.",
+                    why=f"{say_when(e)} implies it.",
                 )
             )
             break
@@ -5676,6 +6368,35 @@ def threshold_drift(p, recs, ftp_floor=0.0):
                 why="A ride in the last eight weeks averaged more than your FTP can explain.",
             )
         )
+    short, long = best.get(("Swim", "400m")), best.get(("Swim", "1500m"))
+    if long:  # two distances give CSS by definition; a 1500 alone is raced a touch slower than it
+        both = short and long["secs"] > short["secs"] * 3
+        css = (long["secs"] - short["secs"]) / 11 if both else long["secs"] / 15 - 1.5
+        if p["css"] - css >= 1.5 and css > 45:
+            out.append(dict(
+                what="Critical swim speed", key="css", now=fd("swim", p["css"]), suggested=fd("swim", css),
+                value=round(css, 1), gain=f"{p['css'] - css:.0f} s per 100 faster",
+                why=f"{say_when(long)}{' and your 400 m imply' if both else ' implies'} it."))
+    recent = [r for r in rows if ago(r["date"]) <= 90 and r["avg_hr"] and r["sport"] in ("Run", "Bike", "Brick")]
+    # 35 to 75 minutes flat out is ridden or run right around threshold heart rate
+    tests = [r for r in recent if (r["rpe"] or 0) >= 8 and 2100 <= (r["dur_s"] or 0) <= 4500]
+    top = max(tests, key=lambda r: r["avg_hr"], default=None)
+    if top and top["avg_hr"] >= p["lthr"] + 3 and top["avg_hr"] < p["max_hr"]:
+        out.append(dict(
+            what="Threshold heart rate", key="lthr", now=f"{p['lthr']:.0f} bpm", suggested=f"{top['avg_hr']:.0f} bpm",
+            value=round(top["avg_hr"]), gain=f"{top['avg_hr'] - p['lthr']:.0f} bpm higher",
+            why=f"You averaged {top['avg_hr']:.0f} for {hms(top['dur_s'])} on "
+                f"{_nice_date(dt.date.fromisoformat(top['date']))}, longer than anyone holds above threshold."))
+    peak = None
+    for r in sorted(recent, key=lambda r: -r["avg_hr"])[:12]:  # the hardest dozen; reading every track would be slow
+        v = track_top_hr(r["track"] if "track" in r.keys() else None) or r["avg_hr"]
+        if v > (peak[0] if peak else p["max_hr"] + 1):
+            peak = (v, r["date"])
+    if peak:
+        out.append(dict(
+            what="Maximum heart rate", key="max_hr", now=f"{p['max_hr']:.0f} bpm", suggested=f"{peak[0]:.0f} bpm",
+            value=round(peak[0]), gain=f"{peak[0] - p['max_hr']:.0f} bpm higher",
+            why=f"You reached it on {_nice_date(dt.date.fromisoformat(peak[1]))}."))
     return out
 
 
@@ -5772,18 +6493,33 @@ def bmr(p):
     return 10 * p["weight_kg"] + 6.25 * p["height_cm"] - 5 * p["age"] + (5 if p["sex"] == "M" else -161)
 
 
-def daily_nutrition(p, sessions, goal):
-    """sessions: [(sport, dur_s, kcal)]. Carb targets per ACSM/IOC g/kg ranges by training volume."""
+def carb_share(effort):
+    """The share of a session's energy that comes from carbohydrate: about half when easy, most of it at threshold."""
+    return max(0.4, min(0.9, 0.52 + 0.95 * (effort - 0.65)))
+
+
+FFM = {"M": 0.86, "F": 0.77}  # lean share of body weight assumed for an endurance athlete
+EA_FLOOR = 32.0  # kcal per kg of lean mass left after training; under ~30 hormones, bone and immunity pay for it
+
+
+def daily_nutrition(p, sessions, goal, tomorrow=()):
+    """sessions (and tomorrow's): [(sport, dur_s, kcal[, effort])], effort on effort_of's scale. Carbohydrate is a daily
+    base plus what the training burns, so an easy 90 minutes and a threshold 90 no longer ask for the same plate, and
+    61 minutes isn't a third more food than 59. It lands inside the ACSM/IOC ranges (3-5 g/kg on a light day, 6-10 for
+    one to three hours, up to 12). A long day tomorrow starts tonight."""
     kg = p["weight_kg"]
     h = sum(s[1] for s in sessions) / 3600
     train = sum(s[2] for s in sessions)
+    burnt = lambda day: sum(s[2] * carb_share(s[3] if len(s) > 3 else 0.68) / 4 for s in day)
     tdee = bmr(p) * ACTIVITY.get(p.get("activity"), 1.35) + train
     kcal = tdee + {"lose": -400 if h < 1.5 else -200, "gain": 300}.get(goal, 0)
-    cpk = 3.5 if h == 0 else 5 if h < 1 else 6.5 if h < 2 else 8 if h < 3 else 10
-    if goal == "lose" and h < 1.5:
-        cpk -= 1
+    lean = kg * FFM["F" if _female(p) else "M"]
+    floor = EA_FLOOR * lean + train
+    guard = kcal < floor
+    kcal = max(kcal, floor)
     protein = kg * (p.get("protein_gkg") or (2.2 if goal == "lose" else 1.8))
-    carbs = kg * cpk
+    ahead = min(1.5 * kg, max(0.0, burnt(tomorrow) - max(burnt(sessions), 1.6 * kg)) * 0.35)
+    carbs = min(12 * kg, (3.2 if goal == "lose" else 3.8) * kg + burnt(sessions) + ahead)
     fat = (kcal - 4 * carbs - 4 * protein) / 9
     if fat < 0.8 * kg:  # keep fat at a healthy floor; trim carbs (not below 3 g/kg) to stay near target
         fat = 0.8 * kg
@@ -5800,6 +6536,9 @@ def daily_nutrition(p, sessions, goal):
         protein=protein,
         fat=fat,
         cpk=carbs / kg,
+        ahead=ahead,
+        ea=(kcal - train) / lean,
+        guard=guard and (kcal - train) / lean < EA_FLOOR + 1.5,  # and not already above it for other reasons
     )
 
 
@@ -6033,6 +6772,8 @@ def _sport_from(s):
         (("hik",), "Hike"),
         (("walk",), "Walk"),
         (("paddl", "kayak", "canoe"), "Paddle"),
+        (("strength", "weight"), "Strength"),
+        (("yoga", "pilates", "stretch", "mobility"), "Mobility"),
     ):
         if any(k in s for k in keys):
             return sport
@@ -6191,7 +6932,7 @@ def _sum_fit_laps(laps):
 
 
 def _parse_fit(path):
-    """A Garmin/Wahoo .fit activity file -> (sport, start, dur_s, dist_km, hrs, watts), the same ingredients
+    """A Garmin/Wahoo .fit activity file -> (sport, start, dur_s, dist_km, hrs, watts, track, normalised power), what
     the TCX/GPX branches of parse_activity build. Record-message lat/lon (semicircles -> degrees, same as a
     GPX trackpoint) are decoded only as a fallback for files missing session/lap totals."""
     with open(path, "rb") as fh:
@@ -6262,7 +7003,8 @@ def _parse_fit(path):
         watts = [session[20]]
     t0 = samples[0]["t"] if samples else 0
     track = downsample_track([dict(p, t_s=p.pop("t") - t0) for p in samples])
-    return sport, start, dur, dist, hrs, watts, track
+    np_w = session.get(34) if session.get(34) not in (None, 0, 0xFFFF) else None  # normalized_power, whole watts
+    return sport, start, dur, dist, hrs, watts, track, np_w
 
 
 _FIT_OUT = dict(Run=1, Bike=2, Swim=5, Walk=11, Ski=12, Row=15, Hike=17, Paddle=19, Strength=10)
@@ -6331,7 +7073,7 @@ def parse_activity(path):
     """FIT, TCX or GPX -> dict(date, sport, dur_s, dist_km, avg_hr, avg_w, track)."""
     hrs, watts, track = [], [], None
     if path.lower().endswith(".fit"):
-        sport, start, dur, dist, hrs, watts, track = _parse_fit(path)
+        sport, start, dur, dist, hrs, watts, track, np_w = _parse_fit(path)
         local = _local(dt.datetime.fromisoformat(start.strip())) if start else None
         return dict(
             date=(local.date() if local else dt.date.today()).isoformat(),
@@ -6341,6 +7083,7 @@ def parse_activity(path):
             dist_km=dist,
             avg_hr=sum(hrs) / len(hrs) if hrs else None,
             avg_w=sum(watts) / len(watts) if watts else None,
+            np_w=np_w,
             track=track or None,
             notes="Imported: " + os.path.basename(path),
         )
@@ -6499,6 +7242,118 @@ def _strptime_any(s, formats):
         except ValueError:
             pass
     return None
+
+
+TABLE_COLS = dict(  # what each app calls a column; the first name found wins, whatever order they come in
+    date=("activity date", "workoutday", "start time", "start date", "date"),
+    sport=("activity type", "workouttype", "sport", "type"),
+    title=("title", "activity name", "name"),
+    dur=("moving time", "timetotalinhours", "time", "duration", "elapsed time"),
+    dist=("distanceinmeters", "distance", "distance (km)", "distance (mi)", "distance (m)"),
+    hr=("heartrateaverage", "avg hr", "average heart rate", "avg heart rate"),
+    w=("poweraverage", "avg power", "average power", "average watts"),
+    np=("normalized power® (np®)", "normalized power", "np"),
+    rpe=("rpe",),
+    notes=("athletecomments", "description", "notes"),
+)
+
+
+def parse_table(path):
+    """A list of workouts with named columns -> ([activity dicts], bad rows, planned rows). Garmin Connect's
+    Activities.csv and TrainingPeaks' workouts.csv both land here. Their columns come and go: they are found by name."""
+    with open(path, newline="", encoding="utf-8-sig", errors="replace") as fh:
+        rows = list(csv.reader(fh))
+    head = [h.strip().lower() for h in rows[0]] if rows else []
+    at = {k: next((head.index(n) for n in names if n in head), None) for k, names in TABLE_COLS.items()}
+    if None in (at["date"], at["sport"], at["dur"]):
+        raise ValueError("no workouts found. It needs columns for the date, the sport and the time")
+    out, bad, planned = [], 0, 0
+    unit_ = head[at["dist"]] if at["dist"] is not None else ""
+    timed_by = [head.index(n) for n in TABLE_COLS["dur"] if n in head]  # a gym session has a time but no moving time
+    for r in rows[1:]:
+        cell = lambda k: r[at[k]].strip() if at[k] is not None and at[k] < len(r) else ""
+
+        def number(k):
+            s = re.sub(r"[^\d.,-]", "", cell(k)).replace(",", "")
+            return float(s) if re.search(r"\d", s) else 0.0
+
+        if not any(x.strip() for x in r):
+            continue
+        try:
+            when = _strptime_any(cell("date").replace("T", " ")[:19], (
+                "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d", "%m/%d/%Y", "%m/%d/%Y %H:%M", "%d.%m.%Y"))
+            if when is None:
+                raise ValueError("date")
+            i = next((i for i in timed_by if i < len(r) and re.search(r"\d", r[i])), None)
+            t = r[i].strip() if i is not None else ""
+            sec = parse_clock(t.split(".")[0]) if ":" in t else float(t.replace(",", "") or 0) * (
+                3600 if i is not None and "hour" in head[i] else 60)
+            if sec <= 0:
+                planned += 1  # TrainingPeaks lists sessions that were planned and never done
+                continue
+            sport = _sport_from(cell("sport"))
+            d = number("dist")
+            if "meters" in unit_ or unit_.endswith("(m)"):
+                km = d / 1000
+            elif unit_.endswith("(km)") or unit_.endswith("(mi)"):
+                km = d * (KM_MI if unit_.endswith("(mi)") else 1)
+            else:  # Garmin writes the account's own units and doesn't say which: take them to be the app's
+                km = leg_dist_from(sport, d)
+            text = " · ".join(x for x in (cell("title"), cell("notes")) if x)
+            timed = when.hour or when.minute
+            out.append(dict(
+                date=when.date().isoformat(), start=_stamp(when) if timed else None, sport=sport, dur_s=sec, dist_km=km,
+                avg_hr=number("hr") or None, avg_w=number("w") or None, np_w=number("np") or None,
+                rpe=number("rpe") if 1 <= number("rpe") <= 10 else None, notes=text or "Imported",
+                indoor=bool(re.search(r"treadmill|indoor|virtual", cell("sport").lower())),
+            ))
+        except (ValueError, IndexError):
+            bad += 1
+    runs = sorted(a["dist_km"] / a["dur_s"] * 3600 for a in out if a["sport"] == "Run" and a["dist_km"])
+    if imp() and not re.search(r"meters|\(", unit_) and runs and runs[len(runs) // 2] > 18:
+        for a in out:  # nobody's ordinary run is that fast: the file was in km and metres, not miles and yards
+            a["dist_km"] /= KM_MI if a["sport"] != "Swim" else YD
+    return out, bad, planned
+
+
+def parse_archive(path, depth=0):
+    """Every workout file in a zip, and in the zips inside it (a Garmin account export is zips of .fit files).
+    -> ([activity dicts], how many files inside were something else)."""
+    import gzip
+    import tempfile
+    import zipfile
+
+    out, other, folder = [], 0, tempfile.mkdtemp()
+    with zipfile.ZipFile(path) as z:
+        for i, info in enumerate(z.infolist()):
+            name = os.path.basename(info.filename)
+            low = name.lower()
+            gz = low.endswith(".gz")
+            kind = os.path.splitext(low[:-3] if gz else low)[1]
+            if info.is_dir() or kind not in (".fit", ".tcx", ".gpx", ".csv", ".zip") or info.file_size > 300 << 20:
+                continue
+            local = os.path.join(folder, f"{i}{kind}")
+            try:
+                data = z.read(info)
+                with open(local, "wb") as fh:
+                    fh.write(gzip.decompress(data) if gz else data)
+                if kind == ".zip":
+                    if depth < 3:
+                        got, n = parse_archive(local, depth + 1)
+                        out, other = out + got, other + n
+                elif kind == ".csv":
+                    out += parse_table(local)[0]
+                else:
+                    a = parse_activity(local)
+                    if not a["dur_s"]:
+                        raise ValueError("not a workout")
+                    out.append(dict(a, notes="Imported: " + name))
+            except Exception:  # a watch's own export is full of settings and step counts: not workouts, not errors
+                other += 1
+            finally:
+                if os.path.exists(local):
+                    os.remove(local)
+    return out, other
 
 
 def parse_strava_zip(path):
@@ -6825,6 +7680,8 @@ def open_db(path=DB_PATH):
         ("gear_id", "INTEGER"),
         ("track", "TEXT"),  # downsampled GPS profile (dist/time/elevation), set only by live GPS sessions
         ("elapsed_s", "REAL"),  # wall-clock time for a live session, when auto-pause makes it differ from dur_s
+        ("np_w", "REAL"),  # normalised power, from the file or worked out from the track
+        ("bands", "TEXT"),  # [easy, moderate, hard] seconds: from the track, or the planned session it was
         ("wx_wind", "REAL"),  # mean 10 m wind during the session, km/h
         ("est_w", "REAL"),  # physics-estimated average power for a ride with no power meter (ride_power)
     ):
@@ -7129,64 +7986,140 @@ def save_profile(db, touch=True):
     db.commit()
 
 
-def readiness(rows, tsb, issues=()):
-    """rows: wellness rows newest first; issues: health issues active today."""
-    # a day with only a weight or VO2max reading is not a check-in: it says nothing about how the body feels
+def _spread(vals, floor):
+    """(mean, standard deviation) with a floor on the spread, so a handful of identical mornings can't make the next
+    ordinary one look like an emergency."""
+    m = sum(vals) / len(vals)
+    return m, max(floor, (sum((v - m) ** 2 for v in vals) / len(vals)) ** 0.5)
+
+
+FEEL = {"fatigue": 5.0, "soreness": 4.0, "stress": 3.0, "mood": 3.0}  # points each step of a 1-5 rating costs
+
+
+def readiness_detail(rows, tsb, issues=(), p=None, today=None):
+    """This morning against the athlete's own normal, signal by signal. rows: wellness rows newest first.
+
+    Fixed cut-offs ("resting HR up 5") are wrong for nearly everyone: five beats is noise for one athlete and illness
+    for another. Each signal is measured in the athlete's own day-to-day spread, today and over the last week
+    together, and costs points in proportion. HRV is read as the literature reads it: on a log scale, a 7-day average
+    against a longer baseline, with half a standard deviation as the smallest change that means anything."""
+    p, today = p or P, today or dt.date.today()
     felt = ("rhr", "hrv", "sleep_h", "soreness", "stress", "fatigue", *NIGHT_KINDS.values())
+    get = lambda r, k: r[k] if k in r.keys() else None  # rows made before the overnight columns
+    # a day with only a weight or VO2max reading is not a check-in: it says nothing about how the body feels
     rows = [r for r in rows if any(r[k] is not None for k in felt)]
-    yesterday = (dt.date.today() - dt.timedelta(days=1)).isoformat()
-    if rows and rows[0]["date"] < yesterday:
-        rows = []  # a check-in from days ago says nothing about this morning
-    if not rows and not issues:
-        return None, ["Log a morning check-in on the Wellness page to get a readiness score."]
-    if not rows:
-        rows = [
-            dict(
-                date=dt.date.today().isoformat(),
-                rhr=None,
-                hrv=None,
-                sleep_h=None,
-                soreness=None,
-                stress=None,
-                fatigue=None,
-            )
-        ]
-    t, prev = rows[0], rows[1:8]
-    get = lambda r, k: r[k] if k in r.keys() else None  # an old database's rows lack the overnight columns
-    avg = lambda k: (lambda v: sum(v) / len(v) if v else None)([get(r, k) for r in prev if get(r, k)])
-    score, notes = 100, []
-    ra, ha = avg("rhr"), avg("hrv")
-    if t["rhr"] and ra and t["rhr"] > ra + 5:
-        score -= 20
-        notes.append(f"Resting HR {t['rhr']:.0f} vs {ra:.0f} avg - possible fatigue/illness")
-    if t["hrv"] and ha and t["hrv"] < ha * 0.9:
-        score -= 20
-        notes.append(f"HRV {t['hrv']:.0f} below {ha:.0f} avg")
-    # each of these tends to move a day or two before you feel ill; the margins sit above normal night-to-night noise
-    rr, tc, ox = get(t, "resp"), get(t, "wrist_c"), get(t, "spo2")
-    if rr and avg("resp") and rr > avg("resp") + 1.5:
-        score -= 15
-        notes.append(f"Breathing {rr:.1f}/min asleep vs {avg('resp'):.1f} usual - an early sign of illness")
-    if tc and avg("wrist_c") and tc > avg("wrist_c") + 0.5:
-        score -= 15
-        notes.append(f"Wrist temperature +{tc - avg('wrist_c'):.1f}°C overnight - often the first sign of getting ill")
-    if ox and ox < 94 and (not avg("spo2") or ox < avg("spo2") - 2):
-        score -= 10
-        notes.append(f"Blood oxygen {ox:.0f}% overnight, lower than usual")
+    if not rows or rows[0]["date"] < (today - ONE).isoformat():
+        return None  # a check-in from days ago says nothing about this morning
+    t, age = rows[0], lambda r: (today - dt.date.fromisoformat(r["date"])).days
+    prev = [r for r in rows[1:] if age(r) <= 67]
+    out = []
+
+    def add(key, label, value, cost, text, usual="", scale=None):
+        watch, low = (9, 22) if key == "feel" else (4, 10)  # four ratings in one row, so they add up to more
+        state = "ok" if cost < watch else "watch" if cost < low else "low"
+        out.append(dict(key=key, label=label, value=value, cost=round(cost, 1), text=text, usual=usual, scale=scale,
+                        state=state))
+
+    body = (("hrv", "HRV", "ms", -1, 0.06, 24), ("rhr", "Resting HR", "bpm", 1, 1.5, 20))
+    for key, label, unit_, worst, floor, most in body:
+        if not t[key]:
+            continue
+        f, back = (math.log, math.exp) if key == "hrv" else (float, float)
+        old = [f(r[key]) for r in prev if r[key] and age(r) > 7]
+        base = old if len(old) >= 10 else [f(r[key]) for r in prev if r[key]]
+        if len(base) < 4:
+            add(key, label, f"{t[key]:.0f} {unit_}", 0, f"Learning your normal: {len(base)} of 4 mornings so far.")
+            continue
+        m, sd = _spread(base, floor)
+        week = [f(r[key]) for r in [t, *prev] if r[key] and age(r) <= 7]
+        z = max(-4.0, min(4.0, (f(t[key]) - m) / sd)) * worst
+        zw = max(-4.0, min(4.0, (sum(week) / len(week) - m) / sd)) * worst
+        off = 0.55 * z + 0.6 * zw  # above zero is the bad direction for both
+        cost = max(0.0, min(1.0, (off - 0.5) / 2.2)) * most
+        # far outside anything normal is not a bigger version of a little off: it is usually the first sign of illness
+        alarm = (t[key] - m >= max(8, 3.5 * sd)) if key == "rhr" else (f(t[key]) - m <= -max(0.45, 3.5 * sd))
+        if alarm:
+            cost = 46.0 if key == "rhr" else 34.0
+        lo, hi = back(m - sd), back(m + sd)
+        way = "below" if worst < 0 else "above"
+        text = "In your normal range." if cost < 4 else (
+            f"{'Well ' if cost >= 10 else 'A little '}{way} your normal"
+            + (", and it has been drifting that way all week." if zw > 0.7 else " this morning."))
+        if alarm:
+            text = f"Far {way} your normal, which often comes a day before feeling ill. See how you are first."
+        if key == "hrv" and z < -2.2 and cost < 4:
+            text = "Unusually high for you. Often just well rested; with heavy legs it can mean deep fatigue."
+        add(key, label, f"{t[key]:.0f} {unit_}", cost, text, f"{lo:.0f}-{hi:.0f}",
+            dict(v=round(t[key], 1), lo=round(lo, 1), hi=round(hi, 1), min=round(back(m - 3.2 * sd), 1),
+                 max=round(back(m + 3.2 * sd), 1)))
+    # Overnight vitals tend to move a day or two before you feel ill; the margins sit above ordinary nightly noise
+    for key, label, unit_, margin, most, why in (
+        ("resp", "Breathing asleep", "/min", 1.5, 16, "Breathing faster asleep than usual, an early sign of illness."),
+        ("wrist_c", "Wrist temperature", "°C", 0.5, 16,
+         "Wrist temperature up overnight, often the first sign of illness."),
+        ("spo2", "Blood oxygen", "%", -2.0, 11, "Blood oxygen lower overnight than usual."),
+    ):
+        now, usual = get(t, key), [get(r, key) for r in prev[:7] if get(r, key)]
+        if not now or not usual:
+            continue
+        m = sum(usual) / len(usual)
+        off = now - m > margin if margin > 0 else now < 94 and now - m < margin
+        as_ = lambda v: f"{v:.0f}{unit_}" if key == "spo2" else f"{v:.1f}{unit_}"
+        if off and key == "wrist_c":  # the watch reports the change from your norm, not a body temperature
+            add(key, label, f"{now - m:+.1f}{unit_}", most, why)
+        elif off:
+            add(key, label, as_(now), most, why, as_(m))
     if t["sleep_h"]:
-        if t["sleep_h"] < 6:
-            score -= 15
-            notes.append("Short sleep")
-        elif t["sleep_h"] < 7:
-            score -= 5
-    score -= ((t["soreness"] or 1) - 1) * 6 + ((t["stress"] or 1) - 1) * 4 + ((t["fatigue"] or 1) - 1) * 6
+        need = sleep_goal(p)
+        nights = [r["sleep_h"] for r in [t, *prev] if r["sleep_h"] and age(r) <= age(t) + 3]
+        short, debt = need - t["sleep_h"], need - sum(nights) / len(nights)
+        cost = max(0.0, min(1.0, (short - 0.5) / 2.5)) * 13 + max(0.0, min(1.0, (debt - 0.5) / 2)) * 9
+        text = "Enough." if cost < 4 else (
+            f"{short:.1f} h short of the {need:g} h you aim for" if short >= 0.5 else "Last night was fine")
+        if len(nights) >= 3 and debt >= 0.75:
+            text += f", and {debt:.1f} h a night short over the last {len(nights)}"
+        add("sleep", "Sleep", f"{t['sleep_h']:.1f} h", cost, text.rstrip(".") + ".", f"goal {need:g} h",
+            dict(v=t["sleep_h"], lo=need - 0.5, hi=need + 1.5, min=3, max=max(11, need + 2)))
+    rated = [(k, get(t, k)) for k in FEEL if get(t, k)]
+    if rated:
+        cost, top = 0.0, []
+        for k, v in rated:
+            mine = [r[k] for r in prev if r[k]]
+            usual = sorted(mine)[len(mine) // 2] if len(mine) >= 7 else 1
+            pts = max(0.0, (v - 1) - 0.5 * (usual - 1)) * FEEL[k]  # half credit for what is normal for you
+            cost += pts
+            if v >= 3 and v >= usual + 1:
+                top.append(("low mood" if k == "mood" else k, v))
+        names = " and ".join(n for n, _ in sorted(top, key=lambda x: -x[1])[:2]) if cost >= 6 else ""
+        avg = sum(v for _, v in rated) / len(rated)
+        plain = "About your usual." if cost < 14 else "Rated heavy, as it has been lately."
+        text = f"{names[:1].upper()}{names[1:]} up on your usual." if names else (
+            "You rate yourself fresh." if avg < 2 else plain)
+        add("feel", "How you feel", f"{avg:.1f} of 5", cost, text, "1 is best",
+            dict(v=round(avg, 1), lo=1, hi=2.2, min=1, max=5))
+    if tsb < -20:
+        cost = min(1.0, (-20 - tsb) / 25) * 12
+        add("form", "Form", f"{tsb:+.0f}", cost, "You are carrying a lot of recent training.", "above -20")
     for i in issues:
-        score -= i["severity"] * 8
-        notes.append(f"{i['name']} ({SEVERITY[i['severity']].lower()})")
-    if tsb < -30:
-        score -= 15
-        notes.append("Training stress balance very negative")
-    score = max(0, score)
+        add("issue", i["name"], SEVERITY[i["severity"]].lower(), i["severity"] * 8, "Active, so today bends around it.")
+    # costs add up with diminishing effect, so one bad night is a bad night and not a zero; each is then restated in
+    # points of the final score, so the parts still sum to the whole
+    total = sum(f["cost"] for f in out)
+    score = round(100 * math.exp(-total / 90))
+    for f in out:
+        f["cost"] = round(f["cost"] * (100 - score) / total, 1) if total else 0
+    have = [k for k in ("hrv", "rhr", "sleep", "feel") if any(f["key"] == k for f in out)]
+    return dict(score=score, factors=out, signals=len(have), of=4, yesterday=t["date"] < today.isoformat())
+
+
+def readiness(rows, tsb, issues=()):
+    """(score, lines) for the places that show one number and a sentence; readiness_detail has the working."""
+    d = readiness_detail(rows, tsb, issues)
+    if not d:  # an injury alone is not a reading of this morning: the verdict handles it, not a made-up score
+        return None, ["Log a morning check-in on the Wellness page to get a readiness score."] + [
+            f"{i['name']} ({SEVERITY[i['severity']].lower()})" for i in issues
+        ]
+    score = d["score"]
     advice = (
         "Green light - hit today's key session."
         if score >= 80
@@ -7196,7 +8129,9 @@ def readiness(rows, tsb, issues=()):
             else "Easy day or rest. Recovery is where fitness is banked."
         )
     )
-    when = " (from yesterday)" if t["date"] == yesterday else ""
+    when = " (from yesterday)" if d["yesterday"] else ""
+    notes = [f"{f['label']} {f['value']}: {f['text'][:1].lower()}{f['text'][1:]}"
+             for f in sorted(d["factors"], key=lambda f: -f["cost"]) if f["state"] != "ok"]
     return score, [f"Readiness {score}/100{when}: {advice}"] + notes
 
 
@@ -7273,10 +8208,1560 @@ def _nice_date(d):
     return f"{d:%a, %b} {d.day}{year}"
 
 
+# ---------------------------------------------------------------- plain words
+# "ran 8k in 42 min, felt easy", "holiday 3 to 10 jan", "how far did I run last month?" A grammar, not a language model:
+# it works offline, answers the same way every time and cannot make a number up. Each reader lifts the parts it knows
+# out of the sentence and what nobody took becomes the note. Reading never saves: the screen shows what was understood,
+# and the athlete presses the button.
+_WORD_N = dict(a=1, an=1, one=1, two=2, three=3, four=4, five=5, six=6, seven=7, eight=8, nine=9, ten=10, eleven=11,
+               twelve=12, fifteen=15, twenty=20, thirty=30, forty=40, fifty=50, sixty=60, ninety=90)
+_D = r"(\d+(?:[.,]\d+)*)"  # a number in digits; _N also takes it in words, for units long enough not to be a slip
+_N = r"(\d+(?:[.,]\d+)*|" + "|".join(sorted(_WORD_N, key=len, reverse=True)) + ")"
+_MON = r"(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|" \
+       r"oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)"
+_DAY = r"(mon(?:day)?|tues?(?:day)?|wed(?:nesday|s)?|thur?s?(?:day)?|fri(?:day)?|saturday|sunday|" \
+       r"(?<=[a-z\d-] )(?:sat|sun)(?=$|[^a-z]))(?:'?s)?"
+_NTH = r"(\d{1,2})(?:st|nd|rd|th)?"
+SAY_SPORTS = [  # (sport, indoors, words)
+    ("Brick", False, r"brick"),
+    ("Swim", False, r"swam|swum|swim(?:s|ming)?"),
+    ("Bike", True, r"zwift(?:ed)?|turbo|peloton|trainer|spin class"),
+    ("Bike", False, r"rode|rides?|riding|bik(?:e|es|ed|ing)|cycl(?:e|ed|ing)|spin"),
+    ("Run", True, r"treadmill|dreadmill"),
+    ("Run", False, r"ran|runs?|running|jog(?:s|ged|ging)?|parkrun"),
+    ("Hike", False, r"hik(?:e|es|ed|ing)"),
+    ("Walk", False, r"walk(?:s|ed|ing)?"),
+    ("Row", False, r"row(?:s|ed|ing)?|erg(?:ed)?"),
+    ("Ski", False, r"ski(?:s|ed|ied|ing)?"),
+    ("Paddle", False, r"paddl(?:e|ed|ing)|kayak(?:ed|ing)?|canoe(?:d|ing)?"),
+    ("Strength", False, r"gym|strength(?: training| session| work)?|lift(?:ed|ing)?|weights|weight training"),
+    ("Mobility", False, r"yoga|pilates|stretch(?:ed|ing)?|mobility|foam roll(?:ed|ing)?"),
+]
+SAY_EFFORT = [  # (RPE, words), the longer phrase before the shorter one it contains
+    (10, r"all[ -]?out|max(?:imal|ed out)?(?: effort)?|full gas|flat out"),
+    (9, r"(?:very|really|super|extremely) (?:hard|tough)|brutal"),
+    (7, r"comfortably hard|tempo|solid|challenging|fairly hard|quite hard"),
+    (2, r"(?:very|really|super|extremely) (?:easy|gentle|relaxed)|recovery"),
+    (5, r"moderate|steady|medium"),
+    (3, r"easy|relaxed|comfortable|gentle|chilled?"),
+    (8, r"hard|tough|threshold|intervals?|vo2"),
+]
+_PAST = (r"\b(ran|rode|swam|swum|biked|cycled|jogged|walked|hiked|rowed|lifted|did|done|finished|completed|logged|"
+         r"went|was|raced|zwifted|skied|paddled)\b")
+_ASKS = (
+    r"^(how|what|what's|whats|when|when's|which|who|where|why|did i|do i|am i|are my|is my|can i|could i|should i|"
+    r"show|compare|tell me|find|list|explain|define|average|avg|total|longest|furthest|farthest|biggest|fastest|"
+    r"quickest|predict|estimate|my (?:longest|fastest|average|best|last|next|total)|last (?:run|ride|swim)|"
+    r"next (?:run|ride|swim|race|long|key|hard)|days (?:to|until|till)|pb|pr|best)\b|\?\s*$|"
+    r"^(?:today|tomorrow|(?:this|next) week(?:end)?|(?:mon|tues|wednes|thurs|fri|satur|sun)day)$|"
+    r"^(?:training load|tss|distance|mileage|hours|volume|sleep|hrv|weight|calories|pace|runs|rides|swims|workouts|"
+    r"sessions)(?! ?:? ?\d)\b.*\b(?:this|last|past|since|in)\b")
+_EDGE = set("i i'm im my me we it its it's was were is am are be been the a an in for with at of on and then to from "
+            "by "
+            "about around took take got get had have today this that please log did do done just but so went go going "
+            "felt feel feeling feels session workout effort avg average averaged averaging total pace time distance hr "
+            "km k mi miles min mins minutes hours hour watts w bpm over all up some very really quite bit long "
+            "finished completed".split())
+
+
+class Words:
+    """A sentence being read. `take` lifts a part out, so what is left at the end is what nobody understood."""
+
+    def __init__(self, text):
+        t = str(text or "").translate(str.maketrans("’‘“”–—−×", "''\"\"---x"))
+        self.raw = " ".join(t.split())[:300]
+        self.more = []  # understood, but as words: "6x800m at 3:10" belongs in the note
+        # lower-casing may lengthen a string (İ); positions in `low` have to be positions in `raw`
+        self.low = "".join(c.lower() if len(c.lower()) == 1 else c for c in self.raw)
+
+    def see(self, rx):
+        return re.search(rx, self.low)
+
+    def take(self, rx):
+        m = re.search(rx, self.low)
+        if m:
+            self.low = self.low[:m.start()] + "\x01" * (m.end() - m.start()) + self.low[m.end():]
+        return m
+
+    def note(self):
+        """What the athlete added in their own words: the leftovers, clause by clause, without the glue around them."""
+        m = re.search(r"\bnotes?\s*:\s*(.+)$", self.low)
+        if m:
+            return self.raw[m.start(1):].strip()
+        keep, at = [], 0
+        for sep in [*re.finditer(r"[,;!?\n]|\.(?!\d)|\s-+\s", self.low), None]:
+            end = sep.start() if sep else len(self.low)
+            for seg in re.finditer(r"[^\x01]+", self.low[at:end]):
+                words = list(re.finditer(r"[^\s]+", seg.group()))
+                while words and words[0].group().strip("'\"()") in _EDGE:
+                    # "with Sam", "along the river" read better with the word that ties them on
+                    rest = [x.group() for x in words[1:] if x.group() not in ("the", "my", "a")]
+                    if words[0].group() == "with" and rest and rest[0] not in _EDGE:
+                        break
+                    words.pop(0)
+                while words and words[-1].group().strip("'\"()") in _EDGE:
+                    words.pop()
+                if words and any(c.isalpha() for c in "".join(x.group() for x in words)):
+                    a, b = at + seg.start() + words[0].start(), at + seg.start() + words[-1].end()
+                    keep.append(self.raw[a:b].strip())
+            at = sep.end() if sep else end
+        text = ", ".join(self.more + keep)
+        return text[:1].upper() + text[1:]
+
+
+def _nof(s):
+    if s in _WORD_N:
+        return float(_WORD_N[s])
+    if re.fullmatch(r"\d{1,3}(?:,\d{3})+", s):
+        return float(s.replace(",", ""))
+    s = s.replace(",", ".")
+    return float(s if s.count(".") < 2 else s.replace(".", ""))
+
+
+def _month_span(y, m):
+    a = dt.date(y, m, 1)
+    return a, dt.date(y + m // 12, m % 12 + 1, 1) - ONE
+
+
+def say_days(w, today, ahead):
+    """Every day or stretch of days named in the sentence, in the order they were said: [(first, last, position)].
+    `ahead` settles the unclear ones: "saturday" is the coming one in a plan and the last one in a log."""
+    found, wk = [], today - ONE * today.weekday()
+    add = lambda m, a, b=None: found.append((a, b or a, m.start()))
+    first3 = lambda s: "jan feb mar apr may jun jul aug sep oct nov dec".split().index(s[:3]) + 1
+
+    def near(month, day, year=None):
+        out = []
+        for y in [int(year)] if year else (today.year - 1, today.year, today.year + 1):
+            try:
+                out.append(dt.date(y, month, day))
+            except ValueError:
+                pass
+        if year or not out:
+            return out[0] if out else None
+        side = [d for d in out if (d >= today if ahead else d <= today)]
+        return (min if ahead else max)(side) if side else None
+
+    def each(rx, fn):
+        while True:
+            m = w.take(rx)
+            if not m:
+                return
+            got = fn(m)
+            if got and got[0]:
+                add(m, *got)
+
+    iso = lambda m: (dt.date(int(m[1]), int(m[2]), int(m[3])),)
+    try:
+        each(r"\b(20\d\d)-(\d\d)-(\d\d)\b", iso)
+    except ValueError:
+        pass
+    yr = r"(?:,? (20\d\d))?\b"
+    link = r" ?(?:-|to|until|till|through|thru|and) ?(?:the )?"
+
+    def both(a, b):  # the end of a range decides its year; the start is the last such day before it
+        if not a or not b:
+            return None
+        while a > b:
+            a = a.replace(year=a.year - 1) if (a.month, a.day) != (2, 29) else a - 365 * ONE
+        return a, b
+
+    each(rf"\b{_NTH}{link}{_NTH}(?: of)? {_MON}{yr}",
+         lambda m: both(near(first3(m[3]), int(m[1]), m[4]), near(first3(m[3]), int(m[2]), m[4])))
+    each(rf"\b{_MON} {_NTH}{link}{_NTH}{yr}(?! ?(?:min|km|k\b|mi|h\b|h\d))",
+         lambda m: both(near(first3(m[1]), int(m[2]), m[4]), near(first3(m[1]), int(m[3]), m[4])))
+    each(rf"\b{_NTH}(?: of)? {_MON}{yr}", lambda m: (near(first3(m[2]), int(m[1]), m[3]),))
+    each(rf"\b{_MON} (?:the )?{_NTH}(?!\d|:|[.,]\d| ?(?:k|km|mi|min)\b){yr}",
+         lambda m: (near(first3(m[1]), int(m[2]), m[3]),))
+
+    def slashed(m):
+        a, b = int(m[1]), int(m[2])
+        month, day = (a, b) if a <= 12 and (imp() or b > 12) else (b, a)
+        y = m[3] and (int(m[3]) if len(m[3]) == 4 else 2000 + int(m[3]))
+        return (near(month, day, y),) if 1 <= month <= 12 else None
+
+    each(r"(?:(?<=\bon )|(?<=from )|(?<=\bto )|(?<=since )|(?<=until ))(\d{1,2})/(\d{1,2})(?:/(\d{4}|\d\d))?\b",
+         slashed)
+    each(r"\bday after tomorrow\b", lambda m: (today + 2 * ONE,))
+    each(r"\bday before yesterday\b", lambda m: (today - 2 * ONE,))
+    each(r"\b(?:tomorrow|tmrw|tmr|tomorow)(?:'?s)?\b", lambda m: (today + ONE,))
+    each(r"\b(?:yesterday(?:'?s)?|last night)\b", lambda m: (today - ONE,))
+    each(rf"\b{_N} (day|week)s? ago\b", lambda m: (today - ONE * int(_nof(m[1])) * (7 if m[2] == "week" else 1),))
+    each(rf"\bin {_N} (day|week)s?\b", lambda m: (today + ONE * int(_nof(m[1])) * (7 if m[2] == "week" else 1),))
+    each(r"\b(?:the )?rest of (?:the|this) week\b", lambda m: (today, wk + 6 * ONE))
+
+    def rolling(m):
+        k = int(_nof(m[2])) * dict(day=1, week=7, month=30, year=365)[m[3]]
+        return (today, today + ONE * (k - 1)) if m[1] == "next" else (today - ONE * (k - 1), today)
+
+    each(rf"\b(?:the )?(last|past|next|previous) {_N} (day|week|month|year)s?\b", rolling)
+    # "the 12th", with the month left out: the nearest one in the right direction
+
+    def bare(m):
+        d = int(m[1])
+        for k in range(0, 62):
+            x = today + ONE * (k if ahead else -k)
+            if x.day == d:
+                return (x,)
+        return None
+
+    each(r"\bthe (\d{1,2})(?:st|nd|rd|th)\b", bare)
+
+    def calendar(m):
+        which, what = m[1], m[2]
+        if what == "weekend":
+            sat = wk + 5 * ONE
+            sat += {"last": -7, "past": -7, "next": 7}.get(which, 0) * ONE
+            if not ahead and which not in ("last", "past", "next") and sat > today:
+                sat -= 7 * ONE
+            return sat, sat + ONE
+        if what == "week":
+            if which == "past":
+                return today - 6 * ONE, today
+            a = wk + {"last": -7, "previous": -7, "next": 7}.get(which, 0) * ONE
+            return a, a + 6 * ONE
+        k = {"last": -1, "previous": -1, "next": 1}.get(which, 0)
+        if which == "past":
+            return today - ONE * (29 if what == "month" else 364), today
+        if what == "year":
+            return dt.date(today.year + k, 1, 1), dt.date(today.year + k, 12, 31)
+        i = today.year * 12 + today.month - 1 + k
+        return _month_span(i // 12, i % 12 + 1)
+
+    each(r"\b(this|the|next|last|past|previous) (weekend|week|month|year)(?:'?s)?\b", calendar)
+
+    def weekday(m):
+        i = "mon tue wed thu fri sat sun".split().index(m[2][:3])
+        if m[1] == "next":
+            return (wk + ONE * (7 + i),)
+        if m[1] == "this":
+            return (wk + ONE * i,)
+        if m[1] in ("last", "past"):
+            return (today - ONE * ((today.weekday() - i - 1) % 7 + 1),)
+        return (today + ONE * ((i - today.weekday()) % 7) if ahead else today - ONE * ((today.weekday() - i) % 7),)
+
+    each(rf"\b(?:(last|past|next|this|on|coming) )?{_DAY}(?![a-z])", weekday)
+
+    def month(m):
+        k = first3(m[1])
+        if m[2]:
+            return _month_span(int(m[2]), k)
+        y = today.year + (1 if ahead and k < today.month else -1 if not ahead and k > today.month else 0)
+        return _month_span(y, k)
+
+    each(rf"(?:(?<=\bin )|(?<=since )|(?<=during )|(?<=last )|(?<=for )|(?<=vs )|(?<=and )|(?<=with )|(?<=to )){_MON}"
+         r"(?: (20\d\d))?\b", month)
+    each(rf"\b(jan(?:uary)|feb(?:ruary)|april|june|july|august|september|october|november|december)(?: (20\d\d))?\b",
+         month)
+    each(r"\b(20[0-4]\d)\b", lambda m: (dt.date(int(m[1]), 1, 1), dt.date(int(m[1]), 12, 31)))
+    each(r"\b(?:today(?:'?s)?|tonight|this (?:morning|afternoon|evening))\b", lambda m: (today,))
+    each(r"\bweekend\b", lambda m: calendar({1: "this", 2: "weekend"}))
+    return sorted(found, key=lambda x: x[2])
+
+
+def say_sport(w):
+    """(sport, indoors) named first in the sentence, or (None, False)."""
+    hits = [(m.start(), s, ins, rx) for s, ins, rx in SAY_SPORTS for m in [w.see(rf"\b(?:{rx})\b")] if m]
+    if not hits:
+        return None, False
+    _, sport, _, _ = min(hits)
+    inside = any(h[2] and h[1] == sport for h in hits) or bool(w.see(r"\bindoors?\b"))
+    # the verb and the place it happened are both spent: "rode zwift", "ran on the treadmill"
+    for _, s, _, rx in hits:
+        if s == sport:
+            w.take(rf"\b(?:on (?:the|my) )?(?:{rx})\b")
+    w.take(r"\bindoors?\b")
+    return sport, inside
+
+
+_HMS = r"(\d{1,2}):(\d\d)(?::(\d\d))?"
+
+
+def say_amounts(w, sport):
+    """How far, how long and how hard: dict(km, dur, pace, hr, watts, rpe). `pace` is seconds per km."""
+    out = dict(km=None, dur=None, pace=None, hr=None, watts=None, rpe=None)
+    w.take(r"\bat \d{1,2}(?::\d\d)? ?(?:am|pm)\b")
+    m = w.take(r"\b\d{1,2} ?x ?\d+(?:[.,:]\d+)? ?(?:m|km|k|min(?:ute)?s?|mi|miles?|sec(?:ond)?s?|s|yds?)?\b"
+               r"(?: ?(?:@|at|in|on) ?\d{1,2}:\d\d(?: ?/ ?\w+)?)?")
+    if m:
+        w.more.append(w.raw[m.start():m.end()].strip())
+    per = lambda u: 10 / YD if u.startswith("100") and "y" in u else 10 if u.startswith("100") else (
+        1 / KM_MI if u.startswith("mi") else 1)
+    m = w.take(r"(?:(?:@|\bat|\bpace(?: of)?|\baverag\w+|\bavg) ?)?\b(\d{1,2}):(\d\d) ?(?:min(?:utes?)? ?)?(?:/|per |"
+                "a |an ) ?"
+               r"(100 ?(?:m|yd?s?|yards|met\w+)?|kilomet\w+|km|k|miles?|mi)\b")
+    if m:
+        out["pace"] = (int(m[1]) * 60 + int(m[2])) * per(m[3])
+    else:
+        m = w.take(r"(?:(?:@|\bat) ?)?\b(\d{1,2}):(\d\d) pace\b") or w.take(r"@ ?(\d{1,2}):(\d\d)\b(?!:)") or (
+            w.see(r"\bpace\b") and w.take(r"\bpace(?: of| was)? (\d{1,2}):(\d\d)\b"))
+        if m:
+            unit_ = "100" + ("y" if imp() else "") if sport == "Swim" else "mi" if imp() else "km"
+            out["pace"] = (int(m[1]) * 60 + int(m[2])) * per(unit_)
+    m = w.take(rf"(?:(?:@|\bat|\baverag\w+|\bavg) ?)?\b{_D} ?(km/?h|kph|mph)\b")
+    if m:
+        out["pace"] = 3600 / max(1.0, _nof(m[1]) * (KM_MI if m[2] == "mph" else 1))
+    m = (w.take(r"\b(?:avg|average|mean)? ?(?:hr|heart ?rate|pulse)(?: (?:of|was|avg|average|averaged|around|about|at|"
+                 "~))* ?:? ?"
+                r"(\d{2,3})\b") or w.take(r"\b(\d{2,3}) ?(?:bpm|hr)\b"))
+    out["hr"] = int(m[1]) if m and 40 <= int(m[1]) <= 230 else None
+    m = w.take(r"(?:(?:@|\bat|\baverag\w+|\bavg) ?)?\b(\d{2,4}) ?(?:w|watts?)\b")
+    out["watts"] = int(m[1]) if m else None
+    m = w.take(r"\b(?:rpe|effort)(?: of| was|:)? ?(10|\d)\b(?:/10)?") or w.take(r"\b(10|\d) ?(?:/|out of) ?10\b")
+    if m:
+        out["rpe"] = max(1, int(m[1]))
+    # how long
+    dur = None
+    if w.take(r"\bhalf (?:an|a) hour\b"):
+        dur = 1800.0
+    else:
+        m = w.take(rf"\b{_N} hours? and a half\b") or w.take(r"\b(an) hour and a half\b")
+        if m:
+            dur = (_nof(m[1]) + 0.5) * 3600
+        else:
+            m = w.take(rf"\b{_N} ?(?:h|hrs?|hours?)(?:(?: and)? ?(\d{{1,2}}) ?(?:m(?:in(?:ute)?s?)?)?)?"
+                       r"(?: ?(\d{1,2}) ?s(?:ec(?:ond)?s?)?)?(?![a-z\d:])")
+            if m:
+                dur = _nof(m[1]) * 3600 + int(m[2] or 0) * 60 + int(m[3] or 0)
+    # how far, before a bare "1500 m" can be mistaken for minutes
+    km = None
+    if w.take(r"\bhalf[ -]?marathon\b") or (sport in (None, "Run") and w.take(r"\bhalf\b(?! an| a\b)")):
+        km = 21.0975
+    elif w.take(r"\bmarathon\b"):
+        km = 42.195
+    else:
+        long_ = r"kilomet(?:er|re)s?|kms?|k|clicks|miles?|mi|yards?|yds?|met(?:er|re)s?"
+        m = w.take(rf"\b{_D} ?({long_})\b") or w.take(rf"\b{_N} (kilomet(?:er|re)s?|miles?|k)\b")
+        if not m and sport in ("Swim", None):
+            m = w.take(r"\b(\d{3,5}|\d,\d{3}) ?(m)\b")
+        if not m:
+            m = w.take(r"\b([2-9]\d\d|\d{4,5}|\d,\d{3}) ?(m)\b")
+        if m:
+            u = m[2]
+            f = KM_MI if u.startswith("mi") else YD / 1000 if u.startswith("y") else 0.001 if u.startswith("m") else 1
+            km = _nof(m[1]) * f
+    m = w.take(r"\b(\d{1,3}) (?:lengths?|laps?)\b") if sport == "Swim" and not km else None
+    if m:
+        pool = w.take(r"\b(?:of |in |x )?(?:a |an )?(25|50|33|20) ?(m|y(?:d|ard)?s?)?(?:et\w+)?(?: pool)?\b")
+        out["lengths"] = int(m[1])
+        if pool:
+            km = int(m[1]) * int(pool[1]) * (YD if (pool[2] or "").startswith("y") else 1) / 1000
+    if "parkrun" in w.raw.lower() and not km:
+        km = 5.0
+    out["km"] = km
+    if dur is None:
+        m = w.take(rf"\b{_HMS}\b")
+        if m and m[3]:
+            dur = int(m[1]) * 3600 + int(m[2]) * 60 + int(m[3])
+        elif m:  # "1:05" is an hour and five for a run of 12 km and a minute for a sprint: the likely speed decides
+            a, b = int(m[1]) * 3600 + int(m[2]) * 60, int(m[1]) * 60 + int(m[2])
+            lo, hi = SAY_SPEED.get(sport, (2, 60))
+            fits = [d for d in (a, b) if km and lo <= km / (d / 3600) <= hi]
+            dur = fits[0] if len(fits) == 1 else b if int(m[1]) >= 10 else a
+        else:
+            m = w.take(rf"\b{_N} ?(?:minutes?|mins?)(?: (?:and )?(\d{{1,2}}) ?s(?:ec(?:ond)?s?)?)?\b") or w.take(
+                r"\b(\d{1,3}) ?(?:m|')(?: ?(\d{1,2}) ?(?:s|\"))?(?![a-z\d])")
+            if m:
+                dur = _nof(m[1]) * 60 + int(m[2] or 0)
+            elif km:  # "8k in 42"
+                m = w.take(r"\bin (\d{2,3})\b(?!:)")
+                dur = int(m[1]) * 60.0 if m else None
+    out["dur"] = dur
+    if out["rpe"] is None:
+        for rpe, rx in SAY_EFFORT:
+            if w.see(rf"(?<!not )(?<!n't )\b(?:{rx})\b"):
+                w.take(rf"\b(?:{rx})\b")
+                out["rpe"] = rpe
+                break
+    return out
+
+
+# km/h an amateur can plausibly average: outside it, the sentence was misread or mistyped
+SAY_SPEED = dict(Run=(4.5, 23.5), Bike=(9, 62), Swim=(1.2, 7.2), Walk=(1.5, 9), Hike=(1, 9), Row=(5, 23), Ski=(4, 35),
+                 Paddle=(2, 18), Brick=(6, 50))
+_IN_SPORT = dict(Run="run", Bike="ride", Swim="swim", Walk="walk", Hike="hike", Row="row", Ski="ski", Paddle="paddle",
+                 Strength="strength session", Mobility="mobility session", Brick="brick", Other="session")
+_DID_SPORT = dict(Run="ran", Bike="rode", Swim="swam", Walk="walked", Hike="hiked", Row="rowed", Ski="skied",
+                  Paddle="paddled")
+
+
+def _d(day, today=None):
+    """"today", "tomorrow", "Fri 9 Jan" - a day the way a person would say it back."""
+    today = today or dt.date.today()
+    k = (day - today).days
+    if -1 <= k <= 1:
+        return ("yesterday", "today", "tomorrow")[k + 1]
+    return f"{day:%a} {day.day} {day:%b}" + (f" {day.year}" if day.year != today.year and abs(k) > 200 else "")
+
+
+def _up(s):
+    return s[:1].upper() + s[1:]
+
+
+def _span(a, b, today):
+    """A stretch of days in words: "this week", "November 2026", "3 Jan to 10 Jan"."""
+    wk = today - ONE * today.weekday()
+    if a == b:
+        return _d(a, today)
+    if a <= dt.date(1971, 1, 1):
+        return "all time"
+    if b - a == 6 * ONE and a.weekday() == 0 and abs((a - wk).days) <= 7:
+        return ("last week", "this week", "next week")[(a - wk).days // 7 + 1]
+    if a.day == 1 and _month_span(a.year, a.month) == (a, b):
+        return f"{a:%B}" + ("" if a.year == today.year else f" {a.year}")
+    if (a.month, a.day, b.month, b.day) == (1, 1, 12, 31) and a.year == b.year:
+        return str(a.year)
+    if b == today:
+        return f"the last {(b - a).days + 1} days"
+    return f"{a.day} {a:%b} to {b.day} {b:%b}"
+
+
+def _when(named):
+    """A stretch of time with the word that ties it to a sentence: "in November", "from 3 Jan to 10 Jan"."""
+    if named == "all time":
+        return "in all"
+    if re.match(r"(?:this|last|next) |yesterday|today|tomorrow|since ", named):
+        return named
+    return ("on " if re.match(r"[A-Z][a-z]{2} \d", named) else "from " if " to " in named else "in ") + named
+
+
+def _hm(sec):
+    """'45 min', '1 h 20' - for a sentence rather than a clock."""
+    m = round((sec or 0) / 60)
+    return f"{m} min" if m < 60 else f"{m // 60} h" + (f" {m % 60:02d}" if m % 60 else "")
+
+
+def _far(sport, km):
+    return swim_dist_ui(km) if sport == "Swim" and km < 10 else fd("dist", round(km, 1 if km >= 10 else 2))
+
+
+def sess_name(s):
+    """A planned session by name: "CSS set", "Long run Z2"."""
+    head = re.split(r"[.:](?:\s|$)", planned_text(s[4] or "").strip() or s[1])[0]
+    return re.sub(r"\s+@.*$|,.*$|\s+Z\d(?:-Z\d)?\b.*$|\s+\d+(?:-\d+)? min\b.*$", "", head).strip() or s[1]
+
+
+def _say_log(api, text, today):
+    """A workout that was done: "ran 8k in 42:10 yesterday, felt easy, knee a bit sore"."""
+    w = Words(text)
+    if w.see(_ASKS) or w.see(r"^(?:please )?(?:move|swap|skip|cancel|push|postpone|plan|schedule|add|only|set|"
+                             r"shorten)\b"
+                             r"|\b(?:goal|target|aiming)\b"):
+        return None
+    past = bool(w.see(_PAST))
+    days = say_days(w, today, ahead=False)
+    sport, indoor = say_sport(w)
+    a = say_amounts(w, sport)
+    if not (a["km"] or a["dur"] or (sport and (w.more or a.get("lengths")))) or not (sport or (a["km"] and a["dur"])):
+        return None
+    if days and days[0][0] > today:
+        return None
+    if a["pace"] and not (a["km"] and a["dur"]):
+        if a["km"]:
+            a["dur"] = a["km"] * a["pace"]
+        elif a["dur"]:
+            a["km"] = round(a["dur"] / a["pace"], 2)
+    guess = False
+    if not sport:  # two numbers give a speed, and a speed gives the sport away
+        kmh, guess = a["km"] / (a["dur"] / 3600), True
+        mine = [s for s in ("Run", "Bike", "Swim", "Walk", "Row") if s in P["sports"]]
+        fits = [s for s in mine if SAY_SPEED[s][0] <= kmh <= SAY_SPEED[s][1]]
+        sport = fits[0] if fits else mine[0] if mine else "Run"
+        if "Bike" in fits and kmh > 16:
+            sport = "Bike"
+    day = days[0][0] if days else today
+    if a["dur"] and a["dur"] > 30 * 3600:
+        return None
+    note, chips, warn = w.note(), [], ""
+    f = dict(date=day.isoformat(), sport=sport, h="", m="", s="", dist="", hr=a["hr"] or "", w=a["watts"] or "",
+             rpe=a["rpe"] or "", notes=note, indoor=indoor)
+    if a["dur"]:
+        sec = int(round(a["dur"]))
+        f.update(h=sec // 3600 or "", m=sec % 3600 // 60, s=sec % 60 or "")
+    if a["km"]:
+        f["dist"] = leg_dist_ui(sport, a["km"])
+    chips.append(dict(k="sport", t=sport + (" (my guess)" if guess else "") + (", indoors" if indoor else "")))
+    chips.append(dict(k="day", t=_up(_d(day, today))))
+    if a["km"]:
+        chips.append(dict(k="dist", t=_far(sport, a["km"])))
+    if a["dur"]:
+        chips.append(dict(k="dur", t=hms(a["dur"])))
+    if a["km"] and a["dur"]:
+        kmh = a["km"] / (a["dur"] / 3600)
+        chips.append(dict(k="pace", t=event_pace(sport, a["dur"], a["km"]) if sport in ("Run", "Swim", "Bike", "Row")
+                          else speed_ui(kmh)))
+        lo, hi = SAY_SPEED.get(sport, (0, 99))
+        if not lo <= kmh <= hi:
+            warn = f"That works out at {chips[-1]['t']}. Check the distance and the time."
+    for k, v in (("hr", a["hr"] and f"{a['hr']} bpm"), ("w", a["watts"] and f"{a['watts']} W"),
+                 ("rpe", a["rpe"] and f"Effort {a['rpe']}/10"), ("note", note and f"“{note}”")):
+        if v:
+            chips.append(dict(k=k, t=v))
+    if not warn and a["dur"]:
+        same = next((r for r in api._workouts() if r["date"] == day.isoformat() and r["sport"] == sport
+                     and abs((r["dur_s"] or 0) - a["dur"]) < 0.15 * a["dur"]), None)
+        if same:
+            thing = f"{hms(same['dur_s'])} {_IN_SPORT.get(sport, 'session')}"
+            warn = f"There is already a {thing} logged for {_d(day, today)}."
+    what = _IN_SPORT.get(sport, "session")
+    need = "" if a["dur"] else "How long did it take? Add it to the sentence, like “42 min”."
+    if a.get("lengths") and not a["km"]:
+        need = "How long is the pool? Say it like “60 lengths in a 25 m pool”."
+    return dict(kind="log", icon="check", sport=sport, title=f"Log a {what}", chips=chips, warn=warn, need=need,
+                form=f, open=["workout", f, "Edit details"], toast=f"{what.capitalize()} logged",
+                do=None if need else [f"Log {what}", "save_workout", f],
+                score=0.9 if past or not days else 0.72 if day == today else 0.6)
+
+
+def _say_target(w, weeks, day, sport, today, end=None):
+    """The planned sessions a sentence means: a day's, "the long run", "my next swim", else today's."""
+    long_, hard = w.take(r"\blong\b"), w.take(r"\b(?:hard|key|intervals?|quality|speed) ?(?:session|workout|day)?\b")
+    fam = lambda s: SPORT_FAMILY.get(s, s)
+    live = [s for x in weeks for s in x["sessions"]
+            if s[1] not in ("Race", "Rest", "Mobility") and isinstance(s[5], str) and s[2]
+            and (not sport or fam(s[1]) == fam(sport))]
+    if long_:
+        live = [s for s in live if "long" in (s[5].split("|") + [""])[1] or s[4].startswith("Long")]
+    if hard:
+        live = [s for s in live if is_hard(s)]
+    if day:
+        return [s for s in live if day <= s[0] <= (end or day)]
+    ahead = sorted((s for s in live if s[0] >= today), key=lambda s: s[0])
+    if long_ or hard or sport:
+        return [s for s in ahead if s[0] == ahead[0][0]] if ahead else []
+    return [s for s in ahead if s[0] == today]
+
+
+def _names(got):
+    bits = [f"{sess_name(s)} ({_hm(s[2])})" for s in got[:3]]
+    return " and ".join(", ".join(bits).rsplit(", ", 1)) + (f" and {len(got) - 3} more" if len(got) > 3 else "")
+
+
+def _say_plan(api, text, today):
+    """A change to the plan: move, swap, skip, days off, shorter, an easier week, a session of one's own."""
+    w = Words(text)
+    if w.see(_ASKS) and not w.see(r"^can i (?:move|swap|skip)"):
+        return None
+    verb = lambda rx: w.take(rf"\b(?:{rx})\b")
+    card = lambda icon, title, change=None, **k: dict(
+        dict(kind="plan", icon=icon, title=title, chips=[], score=0.95, change=change, toast="Plan updated",
+             do=["Do it", "apply_change", change, title] if change else None), **k)
+    moving = verb(r"move|shift|push(?: back)?|postpone|reschedule|bring forward|delay")
+    swapping = not moving and verb(r"swap|switch|trade")
+    skipping = not moving and not swapping and verb(r"skip|cancel|drop|miss|missing|ditch|scrap")
+    off = not (moving or swapping or skipping) and verb(
+        r"(?:a )?(?:rest|day|days) (?:day|off)|off day|no training|(?:can't|cannot|can not|won't) (?:train|run|ride|"
+         "swim|make it)|"
+        r"not training|days? off") or (w.see(r"\btake\b.{0,24}\boff\b") and verb("off") and w.take(r"\btake\b"))
+    trip = verb(r"travell?ing|travel|away|(?:business )?trip|flying|abroad|holidays?|vacation|on hols|camping")
+    busy = verb(r"busy|swamped|hectic|slammed")
+    easier = verb(r"(?:easy|easier|lighter|light|recovery|down|deload) week|take it easy|go easy|ease off|back off|"
+                   "deload")
+    cap = w.see(r"\b(?:only|just|max(?:imum)?|at most|up to|shorten|shorter|cut|trim|short on time|fit)\b") or w.see(
+        r"\bi(?:'ve| have)(?: got)? .{0,14}(?:min|hour|h\b)")
+    past = bool(w.see(_PAST))
+    if not (moving or swapping or skipping or off or trip or busy or easier or cap) and past:
+        return None
+    ranged = bool(w.see(r"\b(?:to|until|till|through|thru)\b|[a-z\d] ?- ?[a-z\d]"))
+    days = say_days(w, today, ahead=True)
+    weeks = api._plan()[1]
+    wk = today - ONE * today.weekday()
+    last = max(x["start"] for x in weeks) + 6 * ONE if weeks else today
+    sport, _ = say_sport(w)
+    inplan = lambda d: d <= last
+    if moving or swapping:
+        spots = [a for a, b, _ in days if a == b]
+        if moving and not spots and not sport and not w.see(r"\b(?:long|hard|key|session|workout|training|today)\b"):
+            return None
+        if moving:
+            if len(spots) >= 2:
+                src, dst = spots[0], spots[1]
+                if src > dst and src - 7 * ONE >= wk:
+                    src -= 7 * ONE  # "move Monday's run to Friday", said on a Wednesday
+                got = _say_target(w, weeks, src, sport, today)
+            elif spots and not w.raw.lower()[:days[0][2]].rstrip().endswith((" to", " until", " till")) and not w.see(
+                    r"\b(?:long|hard|key|intervals?)\b"):
+                dst = spots[0] + ONE  # "postpone Friday's run": the day named is the one it leaves
+                got = _say_target(w, weeks, spots[0], sport, today)
+            else:
+                dst = spots[0] if spots else today + ONE
+                got = _say_target(w, weeks, None, sport, today)
+            got = [s for s in got if s[0] != dst]
+            if not got:
+                return card("cal", "Nothing to move", need="I couldn't find a session like that in the plan.",
+                            score=0.8)
+            if any(s[1] == "Race" and s[0] == dst for x in weeks for s in x["sessions"]):
+                return card("flag", "That's race day", need=f"There is a race on {_d(dst, today)}. Pick another day.")
+            change = dict(edits=[dict(ref=s[5], date=dst.isoformat()) for s in got])
+            return card("cal", f"Move {_names(got)} to {_d(dst, today)}", change, toast=f"Moved to {_d(dst, today)}",
+                        chips=[dict(k="day", t=f"{_up(_d(got[0][0], today))} → {_d(dst, today)}")])
+        if len(spots) >= 2:
+            one, two = (_say_target(w, weeks, d, sport, today) for d in spots[:2])
+            if not one and not two:
+                return card("cal", "Nothing to swap", need="Neither day has a session.", score=0.8)
+            edits = [dict(ref=s[5], date=spots[1].isoformat()) for s in one] + [
+                dict(ref=s[5], date=spots[0].isoformat()) for s in two]
+            a, b = _d(spots[0], today), _d(spots[1], today)
+            say_ = lambda got: _names(got) if got else "nothing"
+            return card("cal", f"Swap {a} and {b}", dict(edits=edits), toast="Days swapped",
+                        sub=f"{_up(a)}: {say_(two)}. {_up(b)}: {say_(one)}.")
+        return None
+    if skipping:
+        a, b = (days[0][0], days[0][1]) if days else (None, None)
+        a = max(a, today) if a and b > a else a
+        got = _say_target(w, weeks, a, sport, today, b)
+        if not got:
+            return card("cal", "Nothing to skip", need="I couldn't find a session like that in the plan.", score=0.8)
+        when = _span(got[0][0], got[-1][0], today) if got[0][0] != got[-1][0] else _d(got[0][0], today)
+        return card("folder", f"Skip {_names(got)}, {when}", dict(edits=[dict(ref=s[5], date=None) for s in got]),
+                    sub="Set aside, not deleted: you can put it back from the plan.", toast="Skipped")
+    m = w.see(rf"\b{_N} ?(?:h|hrs?|hours?)\b")
+    span = next(((a, b) for a, b, _ in days if b > a), None)
+    if (cap or easier or busy) and span and span[1] - span[0] == 6 * ONE and span[0].weekday() == 0:
+        start, label = span[0].isoformat(), _span(*span, today)
+        if m and cap:
+            h = _nof(m[1])
+            if not 0.5 <= h <= 40:
+                return None
+            return card("cal", f"At most {h:g} hours {label}",
+                        dict(weeks=[dict(start=start, mode="Normal", budget_h=h)]),
+                        sub="Drops the easiest sessions first and never the longest, then trims to fit.")
+        return card("cal", f"An easier week, {label}", dict(weeks=[dict(start=start, mode="Busy")]),
+                    sub="Every session about a third shorter. The hard ones stay in.")
+    if easier and not days:
+        nxt = wk + 7 * ONE if today.weekday() >= 5 else wk
+        return card("cal", f"An easier week, {_span(nxt, nxt + 6 * ONE, today)}",
+                    dict(weeks=[dict(start=nxt.isoformat(), mode="Busy")]),
+                    sub="Every session about a third shorter. The hard ones stay in.", score=0.7)
+    if off or trip or busy:
+        if not days:
+            days = [(today, today, 0)] if off else []
+        if not days:
+            return None
+        if ranged and len(days) == 2 and days[1][0] >= days[0][0]:
+            days = [(days[0][0], days[1][1], 0)]
+        dates = [a + ONE * k for a, b, _ in days for k in range(min(61, (b - a).days + 1))]
+        dates = [d for d in dates if d >= today]
+        races = {s[0] for x in weeks for s in x["sessions"] if s[1] == "Race"}
+        if dates and not set(dates) - races:
+            return card("flag", "That's race day", need="A race stays where it is. Change it on the Races page.")
+        dates = [d for d in dates if d not in races]
+        if not dates:
+            return None
+        kind = "travel" if trip and re.match(r"trav|away|bus|trip|fly|abr",
+                                             trip[0]) else "busy" if busy and not off else "off"
+        when = _span(dates[0], dates[-1], today)
+        title = (f"No training {when}" if len(dates) > 1 else f"Day off {when}")
+        out = card("cal", title, dict(locks=[dict(date=d.isoformat(), kind=kind) for d in dates]),
+                   toast=f"{len(dates)} day{'s' if len(dates) > 1 else ''} blocked",
+                   chips=[dict(k="day", t=LOCK_KINDS[kind]),
+                          dict(k="n", t=f"{len(dates)} day{'s' if len(dates) > 1 else ''}")],
+                   sub="Sessions move to a free day that week, or drop out if there is none.")
+        mondays = sorted({d - ONE * d.weekday() for d in dates})
+        if trip and len(dates) >= 5:
+            out["also"] = card("leaf", f"Keep it easy instead, {when}",
+                               dict(weeks=[dict(start=d.isoformat(), mode="Holiday") for d in mondays]),
+                               sub="Only the easy sessions stay, shorter. Good when you will have your shoes with you.",
+                               score=0.6)
+        return out
+    a = say_amounts(w, sport)
+    day = next((x for x, y, _ in days if x == y), None)
+    if cap and a["dur"] and not a["km"]:
+        got = [s for s in _say_target(w, weeks, day or today, sport, today) if s[1] != "Strength"]
+        if not got:
+            return card("cal", "Nothing to shorten", score=0.7,
+                        need=f"There is no session {_d(day or today, today)}.")
+        s = max(got, key=lambda s: s[2])
+        mins = round(a["dur"] / 60)
+        if s[2] <= a["dur"] * 1.02:
+            return card("check", f"{sess_name(s)} already fits", score=0.8,
+                        need=f"It is {_hm(s[2])}, inside the {_hm(a['dur'])} you have.")
+        dur, tss = reshape(s, a["dur"])
+        desc = f"Short on time: {dur / 60:.0f} min. Planned: {planned_text(s[4])}"
+        return card("clock", f"Fit {sess_name(s)} into {_hm(a['dur'])}",
+                    dict(edits=[dict(ref=s[5], dur_s=dur, tss=round(tss, 1), desc=desc)]),
+                    sub=f"{_up(_d(s[0], today))}, instead of {_hm(s[2])}. A little harder, so most of the benefit "
+                         "stays.",
+                    do=["Do it", "fit_session", s[5], mins], toast="Session shortened")
+    # a session of the athlete's own
+    adding = verb(r"add|plan|schedule|book|put in|i want to|want to|i will|i'll|gonna|going to|let's")
+    if not sport or not (a["km"] or a["dur"]) or past or not (adding or (day and day >= today)):
+        return None
+    day = day or today
+    if not inplan(day):
+        return card("cal", "That's past the end of the plan", need="Pick a day inside the plan.", score=0.7)
+    about = not a["dur"]
+    if about:
+        a["dur"] = a["km"] * (a["pace"] or say_pace(api, sport))
+        a["dur"] = max(300, round(a["dur"] / 300) * 300)
+    word = {2: "Recovery", 3: "Easy", 5: "Steady", 7: "Tempo", 8: "Hard", 9: "Hard", 10: "All-out"}.get(a["rpe"] or 3)
+    what = _IN_SPORT.get(sport, "session")
+    desc = f"{word} {what}" + (f", {_far(sport, a['km'])}" if a["km"] else "") + "."
+    note = w.note()
+    desc += f" {note}." if note else ""
+    e = dict(ref="", date=day.isoformat(), sport=sport, dur_s=a["dur"], desc=desc)
+    if a["rpe"] and a["rpe"] >= 7:
+        e["tss"] = round(estimate_tss(P, sport, a["dur"], 0, a["rpe"], None, None), 1)
+    return card("plus", f"Add {word.lower()} {what} {_d(day, today)}", dict(edits=[e]), sport=sport,
+                chips=[dict(k="dur", t=("about " if about else "") + _hm(a["dur"]))]
+                + ([dict(k="dist", t=_far(sport, a["km"]))] if a["km"] else []),
+                toast="Added to the plan", score=0.93 if adding else 0.75)
+
+
+def say_pace(api, sport):
+    """Seconds per km this athlete usually takes, for a planned distance with no time given."""
+    rows = [r["dur_s"] / r["dist_km"] for r in api._workouts()[:200] if r["sport"] == sport and r["dist_km"]
+            and r["dur_s"]]
+    if len(rows) >= 3:
+        return sorted(rows)[len(rows) // 2]
+    return dict(Run=P["run_thr_pace"] * 1.25, Bike=3600 / 27, Swim=P["css"] * 11, Walk=660, Hike=840,
+                Row=290).get(sport, 300)
+
+
+def _say_checkin(api, text, today):
+    """This morning's numbers and how it feels: "slept 7.5, hrv 62, legs sore"."""
+    w = Words(text)
+    if w.see(_ASKS):
+        return None
+    days = say_days(w, today, ahead=False)
+    day = next((a for a, b, _ in days if a == b and a <= today and "night" not in w.raw.lower()), today)
+    f, chips, firm = {}, [], 0
+    put = lambda k, v, t: (f.__setitem__(k, v), chips.append(dict(k=k, t=t)))
+    m = w.take(rf"\b(?:slept|sleep|asleep)(?: for| about| around| only| was|:)* ?{_D}(?: ?(?:h|hrs?|hours?))?(?: ?:? "
+               rf"?(\d\d)(?: ?m(?:ins?)?)?)?\b") \
+        or w.take(rf"\b{_D} ?(?:h|hrs?|hours?)(?: ?(\d\d) ?(?:m(?:ins?)?)?)?(?: of)? sleep\b")
+    if m:
+        h = _nof(m[1]) + int(m[2] or 0) / 60
+        if 0 < h <= 16:
+            put("sleep_h", f"{h:.1f}", f"Slept {_hm(h * 3600)}")
+            firm += 1
+    m = w.take(r"\bhrv(?: of| was| is| at|:)* ?(\d{1,3})\b")
+    if m:
+        put("hrv", m[1], f"HRV {m[1]}")
+        firm += 1
+    m = w.take(r"\b(?:resting (?:hr|heart ?rate|pulse)|rhr)(?: of| was| is| at|:)* ?(\d{2,3})\b")
+    if m:
+        put("rhr", m[1], f"Resting HR {m[1]}")
+        firm += 1
+    m = w.take(rf"\b(?:weigh(?:t|ed|s|ing)?|scales?)(?: in)?(?: of| was| is| at| says?| said|:)* ?{_D} ?(kg|kgs|"
+               rf"kilos?|lbs?|pounds?)?\b")
+    if m:
+        v = _nof(m[1])
+        if m[2]:  # in the other unit than the app is set to
+            v = v * (1 if m[2][0] == "k" else 1 / LIN["weight"][0]) if not imp() else v * (
+                LIN["weight"][0] if m[2][0] == "k" else 1)
+        put("weight_kg", num(round(v, 1)), f"{num(round(v, 1))} {unit('weight')}")
+        firm += 1
+    strong = r"(?:very|really|super|so|extremely|totally|completely)"
+    for k, good, bad in (
+        ("soreness", r"fresh legs|legs (?:feel |are |feeling )?fresh|not sore|no soreness",
+         r"sore|soreness|achy|stiff|legs (?:feel |are |feeling )?heavy|heavy legs|doms"),
+        ("fatigue", r"well[ -]?rested|energi[sz]ed|energetic|full of energy|feel(?:ing)? (?:great|fresh|good)|"
+                     "refreshed",
+         r"tired|fatigued?|exhausted|knackered|drained|wiped out|shattered|sleepy|low energy|run down"),
+        ("stress", r"no stress|not stressed|calm", r"stress(?:ed|ful)?|overloaded|anxious"),
+        ("mood", r"(?:good|great) mood|happy|cheerful",
+         r"(?:bad|low|terrible) mood|feeling (?:down|low)|unhappy|grumpy|fed up"),
+    ):
+        if w.take(rf"\b(?:{good})\b"):
+            v, t = 1, {"soreness": "Fresh legs", "fatigue": "Rested", "stress": "Calm", "mood": "Good mood"}[k]
+        else:
+            m = w.take(rf"\b({strong} |a bit |slightly |a little |bit )?({bad})\b")
+            if not m:
+                continue
+            lead = (m[1] or "").strip()
+            v = 5 if lead and re.match(strong, lead) or m[2] in ("exhausted", "shattered",
+                                                                 "wiped out") else 3 if lead else 4
+            t = {"soreness": "Soreness", "fatigue": "Tiredness", "stress": "Stress", "mood": "Low mood"}[k] + f" {v}/5"
+        put(k, str(v), t)
+    if not f or not firm and w.see(_PAST):  # "ran 8k, legs sore" is a note on the run
+        return None
+    w.take(r"\b(?:check[ -]?in|legs|muscles|badly|well)\b")
+    note = w.note()
+    if note:
+        put("notes", note, f"“{note}”")
+    f["date"] = day.isoformat()
+    return dict(kind="checkin", icon="heart", title="Check in for " + _d(day, today), chips=chips, form=f,
+                do=["Save check-in", "save_checkin", f], open=["checkin", f, "Edit"], toast="Checked in",
+                score=0.93 if firm else 0.62)
+
+
+_AREAS = [("Ankle", r"ankles?"), ("Foot / plantar", r"foot|feet|plantar|heels?|arch(?:es)?|toes?"),
+          ("Achilles / calf", r"achilles|cal(?:f|ves)"), ("Shin", r"shins?(?: splints)?"),
+          ("IT band / outer knee", r"it ?band|itb|outer knee"), ("Knee", r"knees?"),
+          ("Hip / groin", r"hips?|groin|glutes?"), ("Hamstring", r"hamstrings?|hammy|hammies"),
+          ("Lower back", r"(?:lower )?back"), ("Shoulder", r"shoulders?"), ("Wrist / hand", r"wrists?|hands?|thumb")]
+
+
+def _say_issue(api, text, today):
+    """Something hurts, or the athlete is ill. It only opens the form: how bad it is has to be their call."""
+    w = Words(text)
+    if w.see(_ASKS):
+        return None
+    ill = w.see(r"\b(?:i'?m|i am|feeling|feel|got|have|caught|down with|been) (?:a |an |the |really |very |so |quite )*"
+                r"(sick|ill|unwell|cold|flu|fever|covid|bug|virus|sore throat|poorly)\b") or w.see(r"^(sick|ill|flu|"
+                                                                                                    "covid|fever)$")
+    if ill:
+        return dict(kind="issue", icon="shield", title="Report an illness",
+                    chips=[dict(k="kind", t=ill[1].capitalize())],
+                    sub="The plan backs off while you are ill and brings you back in steps.", do=None,
+                    open=["issue", dict(kind="Illness", name=ill[1].capitalize() if ill[1] not in ("sick", "ill")
+                                        else "",
+                                        severity=2 if ill[1] == "cold" else 3), "Open the form"], score=0.86)
+    pain = (r"hurts?|hurting|pain(?:s|ful)?|injur(?:y|ed)|niggles?|strain(?:ed)?|sprain(?:ed)?|pulled|twisted|"
+            r"rolled|tweaked|tore|torn|sore|aches?|aching|tight")
+    if not w.see(rf"\b(?:{pain})\b"):
+        return None
+    area = next((k for k, rx in _AREAS if w.see(rf"\b(?:{rx})\b")), None)
+    if not area:
+        return None
+    side = w.see(r"\b(left|right|both)\b")
+    words = [side[1].capitalize()] if side else []
+    return dict(kind="issue", icon="shield", title=f"Report an injury: {' '.join([*words, area.lower()]).capitalize()}",
+                chips=[], sub="The plan swaps what it stops you doing, then brings you back in steps.", do=None,
+                open=["issue", dict(kind="Injury", area=area, side=words[0] if words else "", severity=2, notes=w.raw),
+                      "Open the form"], score=0.55 if w.see(rf"\b(?:sore|tight|aches?|aching)\b") else 0.88)
+
+
+_RACES = [  # what a race is called -> the preset it means, most specific first
+    ("70.3 / half-distance triathlon", r"70\.3|half[ -]?(?:iron(?:man)?|distance)|middle distance"),
+    ("Ironman / full-distance triathlon", r"iron ?man|full[ -]distance|140\.6"),
+    ("Olympic triathlon", r"olympic(?: tri(?:athlon)?)?|standard distance tri(?:athlon)?"),
+    ("Sprint triathlon", r"sprint(?: tri(?:athlon)?)?"), ("Standard duathlon", r"duathlon"),
+    ("Backyard ultra", r"backyard(?: ultra)?"), ("100-mile ultra", r"100[ -]?mil(?:e|er)s?"),
+    ("50-mile ultra", r"50[ -]?mil(?:e|er)s?"), ("100K ultra", r"100 ?k(?:m)?"), ("50K ultra", r"50 ?k(?:m)?|ultra"),
+    ("Half marathon", r"half[ -]?marathon|half"), ("Marathon", r"marathon"), ("10K", r"10 ?k(?:m)?"),
+    ("5K", r"5 ?k(?:m)?|parkrun"), ("Gran fondo (120 km)", r"gran ?fondo|sportive"), ("Century (100 mi)", r"century"),
+    ("40K time trial", r"time trial"), ("Olympic triathlon", r"tri(?:athlon)?"),
+]
+
+
+def _say_race(api, text, today):
+    """A race to add: "Berlin marathon on 26 sep, goal 3:30"."""
+    w = Words(text)
+    if w.see(_ASKS) or w.see(_PAST) or not w.see(
+            r"\b(?:race|racing|races|signed up|sign up|entered|enter|registered|goal|target)\b|marathon|"
+            r"tri(?:athlon)?\b|iron ?man|70\.3|fondo|duathlon|ultra|parkrun"):
+        return None
+    low = w.low
+    if w.see(rf"\b{_HMS}\b|\b\d+ ?min") and not w.see(r"\b(?:goal|target|aim(?:ing)?|sub|under)\b"):
+        return None  # a time that isn't a goal is a result: that is for the log
+    goal = w.take(rf"\b(?:goal|target|aiming for|aim|sub|under)(?: of| is|-|:)* ?{_HMS}\b")
+    days = [d for d in say_days(w, today, ahead=True) if d[0] == d[1] and d[0] >= today]
+    preset = next((n for n, rx in _RACES if re.search(rf"\b(?:{rx})\b", low)), None)
+    pr = re.search(r"\b([abc])[ -](?:race|priority)\b|\bpriority ([abc])\b", low)
+    w.take(r"\b[abc][ -](?:race|priority)\b|\bpriority [abc]\b")
+    if not days or not preset:
+        if not w.see(r"\b(?:race|signed up|entered|registered)\b"):
+            return None
+        return dict(kind="race", icon="flag", title="Add a race", chips=[dict(k="p", t=preset)] if preset else [],
+                    do=None,
+                    need="" if preset and days else "Say which race and when: “Berlin marathon on 26 Sep, goal 3:30”.",
+                    open=["race", dict(preset=preset, date=days[0][0].isoformat() if days else None), "Open the form"],
+                    score=0.6)
+    day = days[0][0]
+    w.take(r"\b(?:i'm|i am|i|add|new|my|a|racing|race|races|signed up|sign up|entered|enter|registered|for|on|the|at|"
+           r"do|doing)\b"
+           r"(?: (?:for|the|a|on|my|race|racing|at))*:?")
+    name = re.sub(r"^[^\w]+|(?<=: )$", "", w.note())
+    name = re.sub(r"^(?:for|the|a|on|my|race|at|in)\s+|\s+(?:on|in|at|with|the)$", "", name.strip(),
+                  flags=re.I) or preset
+    name = preset if name.lower() == preset.lower() else " ".join(map(_up, name.split()))
+    legs = [dict(sport=s, dist=leg_dist_ui(s, km), elev="0", time="") for s, km in PRESETS[preset][1]]
+    first = pr and next(x for x in pr.groups() if x)
+    top = any(r["priority"] == "A" and r["date"] >= today.isoformat() for r in api._races(forecast=False))
+    f = dict(name=name, date=day.isoformat(), preset=preset, legs=legs,
+             priority=(first or ("b" if top else "a")).upper(),
+             start="08:00", temp=to_ui("temp", 18), t1="3:00", t2="2:00", result="", notes="", goal="")
+    if goal:
+        a, b, c = int(goal[1]), int(goal[2]), int(goal[3] or 0)
+        long_ = sum(km / dict(Swim=3, Bike=30, Run=11).get(s, 12) for s, km in PRESETS[preset][1]) > 1
+        f["goal"] = hms(a * 3600 + b * 60 + c if goal[3] or long_ else a * 60 + b)
+    chips = [dict(k="p", t=preset), dict(k="day", t=f"{day:%a} {day.day} {day:%b %Y}"),
+             dict(k="pr", t=f"Priority {f['priority']}")]
+    if f["goal"]:
+        chips.append(dict(k="goal", t=f"Goal {f['goal']}"))
+    away = (day - today).days
+    return dict(kind="race", icon="flag", title=f"Add {name}", chips=chips, sub=f"{away} days away." if away > 1
+                else "",
+                do=["Add race", "save_race", f], open=["race", f, "Edit details"], toast=f"{name} added", score=0.94)
+
+
+_SETTINGS = [  # (profile key, words, value pattern)
+    ("ftp", r"ftp", r"(\d{2,3})(?: ?w(?:atts)?)?"), ("css", r"css|swim threshold(?: pace)?", r"(\d:\d\d)"),
+    ("run_thr_pace", r"(?:run )?threshold(?: pace)?|run threshold", r"(\d{1,2}:\d\d)"),
+    ("lthr", r"lthr|threshold (?:hr|heart ?rate)|lactate threshold", r"(\d{3})(?: ?bpm)?"),
+    ("max_hr", r"max(?:imum)? (?:hr|heart ?rate|pulse)", r"(\d{3})(?: ?bpm)?"),
+    ("weekly_hours", r"weekly hours|hours (?:a|per) week|training hours", r"(\d{1,2}(?:\.\d)?)"),
+    ("days_per_week", r"training days|days (?:a|per) week", r"([1-7])"), ("vo2max", r"vo2 ?max", r"(\d{2}(?:\.\d)?)"),
+    ("age", r"age", r"(\d{2})"),
+]
+
+
+def _say_set(api, text, today):
+    """A setting: "ftp 260", "max hr is 188", "dark mode", "use miles"."""
+    w = Words(text)
+    if w.see(_ASKS):
+        return None
+    m = w.see(r"^(?:switch to |use |turn on |go )?(dark|light|system)(?: mode| theme)?$")
+    if m and (m[0] != m[1] or m[1] != "system"):
+        return dict(kind="set", icon="moon", title=f"{m[1].capitalize()} theme", chips=[],
+                    do=["Switch", "set_theme", m[1]],
+                    toast="Theme changed", score=0.95)
+    m = w.see(r"^(?:switch to |use |show |change to )?(miles|imperial|km|kms|kilomet(?:er|re)s|metric)(?: units)?$")
+    if m:
+        to = "imperial" if m[1] in ("miles", "imperial") else "metric"
+        same = P["units"] == to
+        return dict(kind="set", icon="gauge", title=f"Show "
+            f"{'miles and pounds' if to == 'imperial' else 'kilometres and kilos'}",
+                    chips=[], do=None if same else ["Switch", "set_value", "units", to], toast="Units changed",
+                    need="That is what you use now." if same else "", score=0.9)
+    for k, rx, val in _SETTINGS:
+        m = w.see(rf"^(?:(?:set|change|update|new|my) )*(?:{rx})(?: is| to| =|=|:| now| at| of)* ?{val}(?:/\w+| w| "
+                    "bpm)?[.!]?$") or (
+            k in ("weekly_hours", "days_per_week", "age") and w.see(
+                rf"^(?:(?:i|train|i'm|set) )*{val} (?:{rx}|years old)[.!]?$"))
+        if not m:
+            continue
+        label, kind, _ = PROFILE_META[k]
+        now = api._profile_value(k, kind)
+        u = {"ftp": " W", "lthr": " bpm", "max_hr": " bpm",
+             "weekly_hours": " h"}.get(k) or unit(kind) if kind != "int" else ""
+        return dict(kind="set", icon="gauge", title=f"{label}: {now}{u} → {m[1]}{u}", chips=[],
+                    sub="Zones, paces, predictions and old rides follow." if k == "ftp" else
+                    "Zones, paces and predictions follow." if k in ("css", "run_thr_pace", "lthr", "max_hr") else "",
+                    do=None if str(now) == m[1] else ["Change it", "set_value", k, m[1]],
+                    toast=f"{label} is now {m[1]}{u}",
+                    need="It already is." if str(now) == m[1] else "", score=0.97)
+    return None
+
+
+def _say_undo(api, text, today):
+    w = Words(text)
+    if not w.see(r"^(?:undo|take (?:that|it) back|revert)(?: (?:that|it|the last(?: change| one)?|last))?[.!]?$"):
+        return None
+    top = next(iter(api.history()["items"]), None)
+    if not top:
+        return dict(kind="set", icon="undo", title="Nothing to undo", chips=[], do=None, need="No recent changes.",
+                    score=1)
+    return dict(kind="set", icon="undo", title=f"Undo: {top['label']}", chips=[], do=["Undo", "undo", top["seq"]],
+                toast="Undone", score=1)
+
+
+def _say_done(api, text, today):
+    """"done", "did it": today's session as it was planned."""
+    w = Words(text)
+    m = w.take(r"^(?:done|did it|did (?:today'?s?|the|my)(?: \w+)?(?: session| workout| run| ride| swim)?|finished|"
+               r"completed)\b"
+               r"(?: (?:as planned|today'?s?(?: \w+)?|it))*")
+    if not m:
+        return None
+    sport, _ = say_sport(Words(text))
+    a = say_amounts(w, sport)
+    if a["km"] or a["dur"]:
+        return None
+    todo = not_done([s for x in api._plan()[1] for s in x["sessions"] if s[0] == today and s[1] not in ("Race", "Rest")
+                     and (not sport or s[1] == sport)], api._workouts(), today)
+    if not todo:
+        return dict(kind="log", icon="check", title="Nothing left to tick off", chips=[], do=None, score=0.7,
+                    need="Today has no open session. Say what you did instead: “ran 8k in 42 min”.")
+    s = todo[0]
+    sec = int(s[2])
+    f = dict(date=today.isoformat(), sport=s[1], h=sec // 3600 or "", m=sec % 3600 // 60, s="", rpe=a["rpe"] or "",
+             hr=a["hr"] or "", w=a["watts"] or "", dist="", notes=w.note(), indoor=False)
+    chips = [dict(k="sport", t=s[1]), dict(k="dur", t=_hm(s[2]))]
+    chips += [dict(k="rpe", t=f"Effort {a['rpe']}/10")] if a["rpe"] else []
+    return dict(kind="log", icon="check", sport=s[1], title=f"{sess_name(s)}, done as planned", chips=chips, form=f,
+                score=0.92,
+                do=["Log it", "save_workout", f], open=["workout", f, "Edit details"], toast=f"{s[1]} logged")
+
+
+# ---------------------------------------------------------------- what the numbers mean
+# key: (words that ask for it, name, what it is in plain words, what moves it, [(up to, what that means)] or None, page)
+TERMS = {
+    "tss": (r"tss|training stress(?: score)?|training load|load", "Training load (TSS)",
+            "One number for how much a session took out of you: how long it was and how hard. An hour as hard as you "
+            "could "
+            "possibly hold is 100, and an easy hour is about 45.",
+            "Longer sessions raise it steadily. Harder ones raise it fast, because intensity counts twice.", None,
+            "log"),
+    "ctl": (r"ctl|fitness|chronic(?: training)? load", "Fitness (CTL)",
+            "Your average daily training load over about six weeks. It is what your body has got used to carrying.",
+            "It climbs slowly with steady weeks and fades slowly without them. Three to seven points a week is a good "
+            "climb.",
+            None, "dashboard"),
+    "atl": (r"atl|fatigue|acute(?: training)? load", "Fatigue (ATL)",
+            "The same average over about one week, so it shows how tired recent training has made you.",
+            "One big weekend sends it up. A few easy days bring it back down.", None, "dashboard"),
+    "tsb": (r"tsb|form|training stress balance|freshness", "Form (TSB)",
+            "Fitness minus fatigue. Below zero you are working hard and carrying it. Above zero you are fresh.",
+            "Training pushes it down and rest lifts it. The plan aims to have it above zero on race morning.",
+            [(-30, "Overreaching, back off"), (-10, "Productive training"), (5, "Neutral"), (25, "Fresh, race ready"),
+             (999, "Very fresh, fitness is fading")], "dashboard"),
+    "acwr": (r"acwr|load ratio|acute[ :-]*(?:to[ -])?chronic.*|week vs normal", "Load ratio",
+             "This week's load against your normal week. 1.0 is a normal week for you.",
+             "Sudden jumps raise it. Building by about a tenth a week keeps it in the safe range.",
+             [(0.8, "Lighter than usual"), (1.35, "Normal range"), (1.6, "Climbing fast"),
+              (99, "A spike, higher injury risk")],
+             "coach"),
+    "ftp": (r"ftp|functional threshold(?: power)?", "FTP",
+            "The most power you could hold on a bike for about an hour. Your power zones and bike training load come "
+            "from it.",
+            "Threshold and sweet spot work raise it. Test it every six to eight weeks.", None, "zones"),
+    "np": (r"np|normali[sz]ed power", "Normalised power",
+           "What a stop-and-go ride would have been if you had held one steady power. Surges cost more than the "
+           "average shows.",
+           "Hills, sprints and stop signs push it above your average power.", None, "log"),
+    "if": (r"if|intensity factor", "Intensity factor",
+           "How hard a session was compared with your threshold. 1.0 is threshold and an easy ride is about 0.65.",
+           "It follows the effort, not the length.", None, "log"),
+    "css": (r"css|critical swim speed", "CSS",
+            "Critical swim speed: about the fastest pace you could keep up for a 1500 m swim. Swim paces come from it.",
+            "Sets at this pace with short rests raise it. The test is a 400 and a 200, all out.", None, "zones"),
+    "thr": (r"threshold(?: pace)?|run threshold", "Threshold pace",
+            "The pace you could race for about an hour. Every other run pace in the app is worked out from it.",
+            "Threshold runs and steady weeks lower it. A recent race updates it best.", None, "zones"),
+    "lthr": (r"lthr|(?:lactate )?threshold (?:hr|heart ?rate)|lactate threshold", "Threshold heart rate",
+             "Your heart rate at the hardest effort you could hold for about an hour. Heart rate zones come from it.",
+             "It barely changes with fitness. What changes is how fast you go at it.", None, "zones"),
+    "rpe": (r"rpe|perceived (?:exertion|effort)|effort", "Effort (RPE)",
+            "How hard it felt, from 1 to 10. 3 is chatty, 5 is short sentences, 7 is a few words, 10 is everything "
+            "you had.",
+            "It is worth a second of thought after each session: it catches bad days that pace and power miss.", None,
+            "log"),
+    "hrv": (r"hrv|heart ?rate variability", "HRV",
+            "How much the time between heartbeats varies at rest. For most people a normal or higher value means "
+            "recovered.",
+            "Poor sleep, alcohol, illness, stress and hard training lower it. Only compare it with your own normal.",
+            None,
+            "wellness"),
+    "rhr": (r"rhr|resting (?:hr|heart ?rate|pulse)", "Resting heart rate",
+            "Your heart rate when you wake up. It drifts down over months of training.",
+            "Seven or more beats above your normal is an early sign of illness, heat or too much training.", None,
+            "wellness"),
+    "readiness": (r"readiness(?: score)?|ready", "Readiness",
+                  "How recovered you are this morning, from 0 to 100, measured against your own normal and nobody "
+                  "else's.",
+                  "Sleep, HRV, resting heart rate, how you feel and recent load all count.",
+                  [(40, "Rest or very easy"), (60, "Keep it easy"), (80, "Train, watch the hard parts"),
+                   (101, "Ready for anything")],
+                  "wellness"),
+    "zones": (r"zones?|z[1-6]|zone [1-6]|heart ?rate zones?|power zones?", "Training zones",
+              "Bands of effort from very easy (Z1) to all out. Z2 is easy enough to talk in full sentences, and most "
+              "of your "
+              "training belongs there.", "They follow your thresholds, so a new test moves all of them.", None,
+              "zones"),
+    "decoupling": (r"(?:aerobic )?decoupling|cardiac drift|drift", "Aerobic decoupling",
+                   "How much your heart rate crept up for the same pace between the first and second half.",
+                   "Easy volume brings it down. Heat and too little to drink push it up.",
+                   [(5, "Strong endurance at that effort"), (10, "Fair, more easy volume helps"),
+                    (99, "Too hard or too long for now")],
+                   "log"),
+    "vo2max": (r"vo2 ?max|vo2", "VO2max",
+               "The most oxygen your body can use, per kilo of body weight. It is the size of your engine.",
+               "Short hard intervals raise it, and so does more easy volume over months.", None, "ranks"),
+    "vdot": (r"vdot", "VDOT",
+             "Your running level worked out from a race time instead of a lab. A 20 minute 5K is about 50.",
+             "It goes up when you race faster.", None, "ranks"),
+    "monotony": (r"monotony|training monotony", "Monotony",
+                 "How alike your days are. High means every day is about the same, which wears you down more than "
+                 "hard days with easy "
+                 "days between them.", "Make hard days harder and easy days easier.",
+                 [(1.5, "Good variety"), (2, "A bit samey"), (99, "Too samey, add a real rest day")], "coach"),
+    "strain": (r"strain|training strain", "Strain",
+               "The week's load multiplied by its monotony. It is highest when weeks are both big "
+               "and samey.", "A rest day lowers it more than trimming every session does.", None, "coach"),
+    "taper": (r"taper(?:ing)?", "Taper",
+              "The last one to three weeks before a race. You train less so fatigue drops while fitness stays.",
+              "Keep some short fast work in and cut the time.", None, "plan"),
+    "base": (r"base(?: phase)?|build(?: phase)?|peak(?: phase)?|phases?", "Base, Build, Peak",
+             "The three parts of a plan. Base builds endurance, Build adds hard work at threshold, and Peak practises "
+             "race effort.",
+             "Every few weeks there is a lighter recovery week, where the fitness from the hard ones settles in.",
+             None, "plan"),
+    "sweetspot": (r"sweet ?spot", "Sweet spot",
+                  "Riding at 84 to 94% of FTP: hard enough to raise it, easy enough to do a lot of.",
+                  "It builds FTP for less fatigue than threshold work.", None, "zones"),
+    "tempo": (r"tempo", "Tempo", "Comfortably hard: you can say a few words but you would rather not. Between easy "
+                                 "and threshold.",
+              "It builds the ability to hold a strong pace for a long time.", None, "zones"),
+    "strides": (r"strides?", "Strides", "Short, fast, relaxed runs of about 20 seconds with full rest between them.",
+                "They keep your legs quick without tiring you.", None, "plan"),
+    "brick": (r"bricks?", "Brick", "A run straight after a ride, to get your legs used to the change.",
+              "Even 10 minutes of running off the bike counts.", None, "plan"),
+    "polarised": (r"polari[sz]ed|80 ?/ ?20|intensity mix", "Easy and hard mix",
+                  "About four fifths easy and one fifth hard. Endurance athletes improve most when easy days are "
+                  "really easy.",
+                  "Slow down on easy days. That is what makes the hard ones possible.", None, "coach"),
+    "rank": (r"ranks?|tiers?|rank score|age[ -]grad(?:e|ed|ing)", "Ranks",
+             "Your best time as a share of world class for your age and sex, from Iron up to Elite. It never compares "
+             "you with other users.",
+             "Any recording can set a best. If one is wrong (a short GPS track, a lift home), open it on Ranks and "
+             "leave it out.", None, "ranks"),
+    "recovery": (r"recovery(?: hours| time)?", "Recovery hours",
+                 "How long until your recent sessions stop costing you. It counts down on its own.",
+                 "Harder sessions add more, and the fitter you are the faster it clears.", None, "coach"),
+    "carbs": (r"carbs per hour|carbs/h|g/h|carbohydrates?|carbs", "Carbs",
+              "The fuel for anything harder than easy. Your body stores enough for about 90 minutes of hard effort.",
+              "Past 75 to 90 minutes, eating on the move keeps you going.", None, "nutrition"),
+}
+
+
+def explain_term(api, key):
+    """A number in plain words, with the athlete's own value and what it means for them."""
+    t = TERMS.get(key)
+    if not t:
+        return None
+    _, name, what, moves, bands, page = t
+    series = api._series()
+    now = series[-1] if series else None
+    back = lambda i, k: series[-1 - k][i] if len(series) > k else None
+    val = yours = trend = None
+    if key in ("ctl", "atl", "tsb") and now:
+        i = dict(ctl=1, atl=2, tsb=3)[key]
+        val, was = now[i], back(i, 28)
+        yours = f"{val:+.0f}" if key == "tsb" else f"{val:.0f}"
+        if was is not None:
+            trend = f"Four weeks ago it was {was:+.0f}." if key == "tsb" else f"Four weeks ago it was {was:.0f}."
+        if key == "ctl" and len(series) > 60:
+            hi = max(series, key=lambda x: x[1])
+            trend = (trend or "") + f" Your highest is {hi[1]:.0f}, on {hi[0].day} {hi[0]:%b %Y}."
+    elif key == "tss":
+        rows = [r for r in api._workouts() if r["tss"] and r["date"] >= (dt.date.today() - 41 * ONE).isoformat()]
+        if len(rows) >= 4:
+            yours = f"{sum(r['tss'] for r in rows) / 6:.0f} a week"
+            mid = sorted(r["tss"] for r in rows)[len(rows) // 2]
+            trend = f"Averaged over six weeks. A typical session of yours is {mid:.0f}."
+    elif key in ("acwr", "monotony", "strain"):
+        st = load_state(api._workouts(), series, P, dt.date.today(),
+                        before=load_history(api._workouts(), P, dt.date.today()))
+        val = st[key]
+        yours = None if val is None else {"strain": f"{val:.0f}", "acwr": f"{val:.2g}×"}.get(key, f"{val:.1f}")
+    elif key in ("ftp", "css", "thr", "lthr"):
+        yours = {"ftp": f"{P['ftp']:.0f} W", "css": fd("swim", P["css"]), "thr": fd("pace", P["run_thr_pace"]),
+                 "lthr": f"{P['lthr']:.0f} bpm"}[key]
+        if key == "ftp" and P["weight_kg"]:
+            trend = f"That is {P['ftp'] / P['weight_kg']:.1f} W per kg."
+    elif key in ("hrv", "rhr"):
+        got = [r[key] for r in api._wellness()[:28] if r[key]]
+        if got:
+            yours = f"{got[0]:.0f}" + (" ms" if key == "hrv" else " bpm")
+            if len(got) >= 7:
+                lo, hi = sorted(got)[len(got) // 6], sorted(got)[-1 - len(got) // 6]
+                trend = f"Most of your mornings this month were {lo:.0f} to {hi:.0f}."
+    elif key == "readiness":
+        val, _ = readiness(api._wellness(), series[-1][3], active_on(api._issues(), dt.date.today()))
+        yours = None if val is None else f"{val}"
+    elif key == "vo2max":
+        v = api._vo2()
+        yours = f"{v if isinstance(v, (int, float)) else P['vo2max']:.0f}" if v or P["vo2max"] else None
+    elif key == "recovery":
+        yours = f"{recovery_clock(api._workouts(), P, ctl=series[-1][1])['hours']:g} h"
+    scale = None
+    if bands and val is not None:
+        i = next((i for i, (hi, _) in enumerate(bands) if val < hi), len(bands) - 1)
+        scale = dict(at=i, labels=[b for _, b in bands])
+    return dict(key=key, name=name, what=what, moves=moves, yours=yours, trend=trend, scale=scale, page=page)
+
+
+def _say_explain(api, text, today):
+    w = Words(text)
+    m = w.see(r"^(?:what(?:'s| is| are| does)|explain|define|meaning of|how does|help with)(?: (?:a|an|the|my))? (.+?)"
+              r"(?: mean| stand for| work| tell me)?\??$")
+    q = m[1] if m else w.low.strip(" ?.")
+    for k, t in TERMS.items():
+        if re.fullmatch(rf"(?:{t[0]})", q):
+            x = explain_term(api, k)
+            return dict(kind="explain", icon="info", title=x["name"], chips=[], explain=x, do=None,
+                        score=0.98 if m else 0.9)
+    return None
+
+
+# ---------------------------------------------------------------- questions about the athlete's own log
+_METRIC = [  # (metric, words)
+    ("count", r"how many (?:times|workouts|sessions|runs|rides|swims|walks|hikes|activities|days)|how often|number of"),
+    ("kcal", r"calories|kcal|burn(?:t|ed)?"), ("tss", r"tss|training load|training stress|load"),
+    ("sleep_h", r"sleep|slept"), ("hrv", r"hrv"), ("rhr", r"resting (?:hr|heart ?rate|pulse)|rhr"),
+    ("weight_kg", r"weigh(?:t|ed)?"), ("avg_hr", r"(?:avg |average )?(?:hr|heart ?rate|pulse)"),
+    ("avg_w", r"power|watts"), ("pace", r"pace|speed"),
+    ("dist", r"how far|distance|mileage|kilomet(?:er|re)s?|kms?|miles|metres"),
+    ("dur", r"how long|how much|hours|time|duration|volume|train(?:ed|ing)?"),
+]
+_BARS = lambda n: 1 if n <= 14 else 7 if n <= 126 else 30 if n <= 900 else 365
+
+
+def _agg(metric, rows, sport):
+    """(value, text) of a metric over workouts."""
+    tot = lambda k: sum(r[k] or 0 for r in rows)
+    if metric == "count":
+        return len(rows), f"{len(rows)}"
+    if metric == "kcal":
+        return tot("kcal"), f"{tot('kcal'):,.0f} kcal"
+    if metric == "tss":
+        return tot("tss"), f"{tot('tss'):,.0f} TSS"
+    if metric == "dist":
+        km = tot("dist_km")
+        d = km / (KM_MI if imp() else 1)
+        far = f"{d:,.0f} {unit('dist')}" if d >= 1000 else f"{d:.1f} {unit('dist')}"
+        return km, swim_dist_ui(km) if sport == "Swim" and km < 10 else far
+    if metric in ("avg_hr", "avg_w"):
+        got = [(r[metric], r["dur_s"] or 0) for r in rows if r[metric]]
+        v = sum(a * b for a, b in got) / max(1, sum(b for _, b in got))
+        return v, f"{v:.0f} {'bpm' if metric == 'avg_hr' else 'W'}" if got else "–"
+    if metric == "pace":
+        got = [r for r in rows if r["dist_km"] and r["dur_s"]]
+        km, s = sum(r["dist_km"] for r in got), sum(r["dur_s"] for r in got)
+        return (s / km if km else 0), event_pace(sport or "Bike", s, km) if km else "–"
+    return tot("dur_s"), _hm(tot("dur_s"))
+
+
+def _bars(a, b, today, value):
+    """The span cut into days, weeks, months or years for a small chart: [{l, v}], oldest first."""
+    step, out, d = _BARS((b - a).days + 1), [], a
+    if step == 7:
+        d -= ONE * d.weekday()
+    elif step >= 30:
+        d = d.replace(day=1) if step == 30 else d.replace(month=1, day=1)
+    while d <= b and len(out) < 60:
+        e = (d + ONE * step if step < 30 else _month_span(d.year, d.month)[1] + ONE if step == 30
+             else dt.date(d.year + 1, 1, 1))
+        lab = {30: f"{d:%b}", 365: str(d.year)}.get(step, f"{d.day} {d:%b}")
+        if step == 1 and (b - a).days < 8:
+            lab = f"{d:%a}"
+        out.append(dict(l=lab, v=round(value(max(a, d), min(b, e - ONE)), 2)))
+        d = e
+    return out
+
+
+def _say_ask(api, text, today):
+    """A question about the log, the plan or the races, answered from the database."""
+    w = Words(text)
+    if not w.see(_ASKS):
+        return None
+    ans = lambda head, sub="", **k: dict(
+        dict(kind="answer", icon="search", title=head, sub=sub, chips=[], do=None, score=0.9, rows=[], asks=[]), **k)
+    rows, low = api._workouts(), w.low
+    iso = lambda d: d.isoformat()
+    sess = lambda s: dict(sport=s[1], title=sess_name(s), sub=f"{_up(_d(s[0], today))} · {_hm(s[2])}", ref=s[5],
+                          date=iso(s[0]), go="plan")
+
+    # the last time
+    if w.see(r"when did i last|last time|how long (?:since|ago)|days since|when was my last|^(?:my )?last (?:run|ride|"
+              "swim|walk|workout)"):
+        sport, _ = say_sport(w)
+        r = next((r for r in rows if not sport or r["sport"] == sport), None)
+        what = _IN_SPORT.get(sport, "workout")
+        if not r:
+            return ans(f"No {what} logged yet", asks=[])
+        d = dt.date.fromisoformat(r["date"])
+        k = (today - d).days
+        return ans("Today" if k == 0 else "Yesterday" if k == 1 else f"{k} days ago",
+                   f"Your last {what}, {d:%A} {d.day} {d:%B}", rows=[r["id"]], sport=r["sport"])
+
+    # how a week went
+    if w.see(r"how (?:was|is|did|has|am i doing|are things)\b(?: (?:my|the|this|last|past))* week|week in review|"
+             r"\brecap\b|\bsummary\b"):
+        days = say_days(w, today, ahead=False)
+        a = days[0][0] if days else today
+        return week_recap(api, a - ONE * a.weekday(), today)
+
+    # the readiness of the athlete
+    if w.see(r"should i (?:train|run|ride|swim|rest|work ?out|go)|am i (?:ready|recovered|ok|overtrain\w*|tired)|how "
+              "(?:am i|ready am i|"
+             r"recovered)|why am i (?:so )?(?:tired|slow)|how do i look"):
+        c = api.coach()
+        a = c["advice"]
+        r = c["readiness"]
+        return ans(a["label"], ". ".join(_up(x) for x in a["reasons"][:3]) + ".",
+                   chips=([dict(k="r", t=f"Readiness {r}")] if r is not None else [])
+                   + [dict(k="f", t=f"Form {c['load']['tsb']:+.0f}"),
+                      dict(k="h", t=f"Recovery {c['recovery']['hours']:g} h")],
+                   go="coach", asks=["What's today?", "What is readiness?"], icon="gauge")
+
+    if w.see(r"\beat\b|\bfuel(?:l?ing)?\b|calories (?:today|do i need)"):
+        f = api.dashboard()["fuel"]
+        return ans(f"{f['kcal']} kcal", "Today's target, with the training in it", icon="apple", go="nutrition",
+                   chips=[dict(k=k, t=f"{f[k]} g {k}") for k in ("carbs", "protein", "fat")], asks=["What's today?"])
+
+    races = [r for r in api._races(forecast=False) if r["date"] >= iso(today)]
+    named = next((r for r in races if any(len(x) > 3 and x in low for x in r["name"].lower().split())), None)
+    if w.see(r"\b(?:days|weeks|long|time) (?:to|until|till|left)\b|when(?:'s| is) (?:my |the )?(?:next )?(?:a |b |c "
+              ")?(?:race|goal)|next race") or (
+            named and w.see(r"^when|how (?:long|many)")):
+        r = named or (races[0] if races else None)
+        if not r:
+            return ans("No race ahead", "Add one: “Berlin marathon on 26 Sep, goal 3:30”.", icon="flag")
+        k = (dt.date.fromisoformat(r["date"]) - today).days
+        return ans("Race day!" if k == 0 else f"{k} days",
+                   f"to {r['name']}, {_d(dt.date.fromisoformat(r['date']), today)}",
+                   icon="flag", race=r["id"], asks=["What's this week?", "How was last week?"])
+
+    # what could I run
+    if w.see(r"predict|estimate|how fast (?:could|can|would)|(?:what|which) (?:time|pace)|could i (?:run|race|ride|"
+              "swim)|can i (?:run|race) a"):
+        sport, _ = say_sport(w)
+        a = say_amounts(w, sport)
+        if a["km"]:
+            sport = sport or "Run"
+            r = api.estimate(dict(legs=[dict(sport=sport, dist=leg_dist_ui(sport, a["km"]))]))
+            if r.get("ok") and r["total"]:
+                pace = r["segs"][0]["pace"] if r["segs"] else ""
+                return ans(r["total"], f"for {_far(sport, a['km'])} at today's fitness"
+                           + (f", {pace}" if pace else ""), sport=sport,
+                           chips=[dict(k="lo", t=f"Likely {r['lo']} to {r['hi']}")] + (
+                               [dict(k="rank", t=r["rank"]["name"])] if r.get("rank") and r["rank"].get("name")
+                               else []),
+                           icon="flag", go="ranks", asks=["What is VDOT?", "What's my fastest 5K?"])
+
+    # a personal best at a distance
+    if w.see(r"fastest|quickest|\bpbs?\b|\bprs?\b|personal (?:best|record)|\bbest\b|\brecord\b"):
+        w2 = Words(text)
+        w2.take(r"\b(?:fastest|quickest|best)\b")
+        sport, _ = say_sport(w2)
+        a = say_amounts(w2, sport)
+        km = a["km"] or (1.609344 if w2.see(r"\bmile\b") else None)
+        if km:
+            near_ = [(abs(k - km) / k, s, key, lab) for s, key, lab, k in RECORD_EVENTS if not sport or s == sport]
+            gap, s, key, lab = min(near_)
+            if gap < 0.03:
+                e = api._bests().get(f"{s}:{key}")
+                if not e:
+                    return ans(f"No {lab} yet", "Log or record one and it counts. You can leave out any you don't trust.",
+                               sport=s, icon="medal", go="ranks")
+                d = dt.date.fromisoformat(e["date"]) if e.get("date") else None
+                return ans(e["time"], f"Your best {lab}" + (f", {d.day} {d:%B %Y}" if d else ""), sport=s,
+                           icon="medal", go="ranks",
+                           chips=[dict(k="rank", t=f"{e['tier']} {e['div']}".strip())]
+                           + ([dict(k="next", t=f"{e['to_next']} to the next rank")] if e.get("to_next") else []),
+                           rows=[e["wid"]] if e.get("wid") else [], asks=[f"Predict my {lab}", "What is a rank?"])
+
+    compare = bool(w.take(r"\b(?:compare[d]?|versus|vs)\b"))
+    ahead = bool(w.see(
+        r"^(?:what(?:'s| is| do i have| am i doing)?|next|show(?: me)?(?: the)? (?:plan|schedule)|today|tomorrow|this "
+         "week|"
+        r"[a-z]+day$|when(?:'s| is)(?: my| the)? next)\b")) and not w.see(
+        r"\b(?:did|was|were|last|average|total|longest|have i|since|per)\b")
+    keep = Words(text)  # say_days eats the words the metric needs ("this month"), so read the metric from a second copy
+    days = say_days(w, today, ahead=ahead)
+
+    # what is planned
+    if ahead:
+        plan = [s for x in api._plan()[1] for s in x["sessions"] if s[0] >= today and s[1] not in ("Rest",)]
+        nxt = w.take(r"\bnext\b")
+        if w.see(r"\b(?:rest|off) ?day\b|day off"):
+            busy = {s[0] for s in plan if s[1] != "Mobility"}
+            d = next((today + ONE * k for k in range(0, 60) if today + ONE * k not in busy), None)
+            return ans(_up(_d(d, today)) if d else "None in sight", "Your next day without training",
+                       icon="leaf") if d else None
+        sport, _ = say_sport(w)
+        if nxt and not days:
+            got = [s for s in _say_target(w, api._plan()[1], None, sport, today)] or [s for s in plan
+                if s[1] != "Race"][:1]
+            if got:
+                return ans(_up(_d(got[0][0], today)), " and ".join(sess_name(s) for s in got[:2]), icon="cal",
+                           sess=[sess(s) for s in got[:4]], sport=got[0][1])
+        if days or w.see(r"\b(?:plan|schedule|planned|today)\b"):
+            a, b, _ = days[0] if days else (today, today + 6 * ONE, 0)
+            got = [s for s in plan if a <= s[0] <= b and (not sport or s[1] == sport)]
+            when = _span(a, b, today)
+            if not got:
+                return ans("Nothing planned", _up(when), icon="leaf", asks=["What's this week?"])
+            hrs = sum(s[2] for s in got if s[1] != "Race")
+            return ans(_names(got) if a == b else f"{len(got)} sessions, {_hm(hrs)}", _up(when), icon="cal", go="plan",
+                       sess=[sess(s) for s in got[:14]], asks=["What's next week?", "When is my next long run?"])
+
+    # my own settings by name
+    m = keep.see(r"^(?:what(?:'s| is)|show(?: me)?) my (.+?)\??$")
+    if m:
+        for k, t in TERMS.items():
+            if re.fullmatch(rf"(?:{t[0]})", m[1]):
+                x = explain_term(api, k)
+                return dict(kind="explain", icon="info", title=x["name"], chips=[], explain=x, do=None, score=0.97)
+
+    # totals, averages, the longest and the biggest, over any stretch of time
+    sport, _ = say_sport(w)
+    top = keep.see(r"\b(longest|furthest|farthest|biggest|hardest)\b")
+    metric = next((k for k, rx in _METRIC if keep.see(rf"\b(?:{rx})\b")), None)
+    if metric == "dur" and keep.see(r"\bhow much (?:did|have|do) i (?:run|ran|ride|swim|swum|walk|bike|cycle)|how "
+                                     "much (?:running|swimming)"):
+        metric = "dist"
+    if top and metric not in ("dist", "dur"):
+        metric = "tss" if top[1] in ("hardest", "biggest") else "dist" if top[1] != "longest" or sport in ("Run",
+            "Bike", "Swim") else "dur"
+    if not metric and not top and not compare:
+        return None
+    metric = metric or "dur"
+    first = dt.date.fromisoformat(rows[-1]["date"]) if rows else today
+    if days and "since " in keep.low[max(0, days[0][2] - 6):days[0][2]]:
+        days = [(days[0][0], today, -1)]
+    if days:
+        a, b = days[0][:2]
+        named_ = f"since {a.day} {a:%B}" if days[0][2] < 0 else _span(a, b, today)
+    elif top or keep.see(r"\b(?:ever|all[ -]time|in total|lifetime|altogether)\b"):
+        a, b, named_ = first, today, "all time"
+    elif metric in ("sleep_h", "hrv", "rhr", "weight_kg"):
+        a, b, named_ = today - 6 * ONE, today, "the last 7 days"
+    else:
+        a, b, named_ = dt.date(today.year, 1, 1), today, str(today.year)
+    b = max(a, min(b, today))
+    if (b - a).days > 62:
+        a = max(a, min(first, b))  # empty months before the first entry are not training that was missed
+    if metric in ("sleep_h", "hrv", "rhr", "weight_kg"):
+        well = [r for r in api._wellness() if r[metric]]
+        mean = lambda x, y: (lambda g: sum(g) / len(g) if g
+                             else 0)([r[metric] for r in well if iso(x) <= r["date"] <= iso(y)])
+        v = mean(a, b)
+        name = {"sleep_h": "sleep", "hrv": "HRV", "rhr": "resting heart rate", "weight_kg": "weight"}[metric]
+        if not v:
+            return ans("No check-ins there", _up(named_), icon="heart", go="wellness")
+        show = lambda v: {"sleep_h": _hm(v * 3600), "hrv": f"{v:.0f} ms",
+                          "rhr": f"{v:.0f} bpm"}.get(metric) or fd("weight", v)
+        n = (b - a).days + 1
+        was = mean(a - n * ONE, a - ONE)
+        return ans(show(v), f"Average {name} {_when(named_)}", icon="heart", go="wellness",
+                   bars=_bars(a, b, today, mean) if n > 2 else None,
+                   chips=[dict(k="was", t=f"{show(was)} the {n} days before")] if was else [])
+    inside = lambda x, y: [r for r in rows if iso(x) <= r["date"] <= iso(y) and (not sport or r["sport"] == sport)]
+    if metric == "pace" and not sport:
+        sport = "Run" if "Run" in P["sports"] else P["sports"][0]
+    verb = _DID_SPORT.get(sport, "trained")
+    if top:
+        k = {"dist": "dist_km", "dur": "dur_s", "tss": "tss"}[metric]
+        got = sorted((r for r in inside(a, b) if r[k]), key=lambda r: -r[k])[:5]
+        if not got:
+            return ans("Nothing there yet", _up(named_), icon="search")
+        r = got[0]
+        d = dt.date.fromisoformat(r["date"])
+        head = (_far(r["sport"], r["dist_km"]) if metric == "dist" else
+                f"{r['tss']:.0f} TSS" if metric == "tss" else _hm(r["dur_s"]))
+        return ans(head, f"Your {top[1]} {_IN_SPORT.get(r['sport'], 'session')}, {d.day} {d:%B %Y}", sport=r["sport"],
+                   rows=[x["id"] for x in got], when=named_, asks=_asks(metric, sport, True))
+    got = inside(a, b)
+    v, head = _agg(metric, got, sport)
+    word = {"dist": verb, "dur": verb, "count": _IN_SPORT.get(sport, "session") + ("" if len(got) == 1 else "s"),
+            "tss": "of training load", "kcal": "burned", "avg_hr": "average heart rate", "avg_w": "average power",
+            "pace": "average " + ("speed" if sport == "Bike" else "pace")}[metric]
+    sub = f"{word} {_when(named_)}"
+    chips = []
+    if metric != "count" and got:
+        chips.append(dict(k="n", t=f"{len(got)} {_IN_SPORT.get(sport, 'session')}{'' if len(got) == 1 else 's'}"))
+    # against the same stretch before it, as far into it as we are now
+    if len(days) >= 2 and compare:
+        x, y = days[1][0], min(days[1][1], today)
+        prev = (x, y, _span(days[1][0], days[1][1], today))
+    elif named_ == "all time":
+        prev = None
+    else:
+        n = (b - a).days
+        if a.day == 1 and days and _month_span(a.year, a.month)[1] == days[0][1]:
+            x = _month_span(*((a.year, a.month - 1) if a.month > 1 else (a.year - 1, 12)))
+            prev = (x[0], x[1] if b == days[0][1] else min(x[1], x[0] + n * ONE),
+                    f"{x[0]:%B}" + ("" if b == days[0][1] else " by this day"))
+        elif (a.month, a.day) == (1, 1) and n > 40:
+            whole = (b.month, b.day) == (12, 31)
+            y = b.replace(year=b.year - 1) if (b.month, b.day) != (2, 29) else b - 366 * ONE
+            prev = (a.replace(year=a.year - 1), y, f"{a.year - 1}" + ("" if whole else " by this day"))
+        elif n == 0:
+            prev = None
+        elif a.weekday() == 0 and n < 7:
+            prev = (a - 7 * ONE, b - 7 * ONE, "the week before")
+        else:
+            prev = (a - (n + 1) * ONE, a - ONE, f"the {n + 1} days before")
+    if prev and prev[0] >= first - 6 * ONE:
+        v0, h0 = _agg(metric, inside(prev[0], prev[1]), sport)
+        if v0 and v:
+            pct = (v / v0 - 1) * 100
+            chips.append(dict(k="was", t=f"{h0} {prev[2] if 'before' in prev[2] else 'in ' + prev[2]}"
+                              + (f", {pct:+.0f}%" if abs(pct) >= 1 and metric != "pace" else "")))
+    show = (b - a).days >= 2 and metric in ("dist", "dur", "count", "tss", "kcal")
+    k = {"dist": lambda r: (r["dist_km"] or 0) / (KM_MI if imp() else 1), "dur": lambda r: (r["dur_s"] or 0) / 3600,
+         "count": lambda r: 1,
+         "tss": lambda r: r["tss"] or 0, "kcal": lambda r: r["kcal"] or 0}.get(metric)
+    return ans(head if got else "Nothing logged", sub, sport=sport, chips=chips, rows=[r["id"] for r in got[:5]],
+               n=len(got), go="log",
+               bars=_bars(a, b, today, lambda x, y: sum(k(r) for r in inside(x, y))) if show and got else None,
+               asks=_asks(metric, sport, False))
+
+
+def _asks(metric, sport, top):
+    """The same question over other stretches, to tap."""
+    did = {"Run": "run", "Bike": "ride", "Swim": "swim"}.get(sport)
+    if top:
+        what = f"My longest {_IN_SPORT.get(sport, 'workout')}"
+        return [f"{what} this month", f"{what} this year", what]
+    if metric == "dist":
+        q = f"How far did I {did or 'go'}"
+    elif metric == "count":
+        q = f"How many {_IN_SPORT.get(sport, 'session')}s"
+    elif metric in ("avg_hr", "avg_w", "pace"):
+        q = "Average " + (f"{_IN_SPORT[sport]} " if sport else "") + dict(avg_hr="heart rate",
+            avg_w="power").get(metric, "pace")
+    else:
+        q = dict(tss="Training load", kcal="Calories").get(metric, f"How long did I {did or 'train'}")
+    return [f"{q} {x}" for x in ("this week", "this month", "last month", "this year")]
+
+
+def week_recap(api, mon, today):
+    """A finished (or running) week in a handful of facts, each one from the log."""
+    sun = min(mon + 6 * ONE, today)
+    iso = lambda d: d.isoformat()
+    rows = api._workouts()
+    got = [r for r in rows if iso(mon) <= r["date"] <= iso(sun)]
+    before = [r for r in rows if iso(mon - 28 * ONE) <= r["date"] < iso(mon)]
+    hours = sum(r["dur_s"] or 0 for r in got) / 3600
+    wk = next((x for x in api._plan()[1] if x["start"] == mon), None)
+    due = [s for s in wk["sessions"] if s[1] not in ("Race", "Rest", "Mobility") and s[0] <= sun] if wk else []
+    planned = sum(s[2] for s in due) / 3600
+    facts, name = [], _span(mon, mon + 6 * ONE, today)
+    if planned and mon >= dt.date.fromisoformat(P["plan_start"]) - 6 * ONE:
+        facts.append(dict(icon="cal", t=f"{hours / planned:.0%} of the {_hm(planned * 3600)} planned so far"
+                          if sun < mon + 6 * ONE
+                          else f"{hours / planned:.0%} of the {_hm(planned * 3600)} planned"))
+    if before and hours and sun == mon + 6 * ONE:
+        usual = sum(r["dur_s"] or 0 for r in before) / 4
+        pct = hours * 3600 / usual - 1 if usual else 0
+        facts.append(dict(icon="pulse", t="About a normal week for you" if abs(pct) < 0.1 else
+                          f"{abs(pct):.0%} {'more' if pct > 0 else 'less'} than your last four weeks"))
+    if got:
+        r = max(got, key=lambda r: r["dur_s"] or 0)
+        far = f", {_far(r['sport'], r['dist_km'])}" if r["dist_km"] else ""
+        facts.append(dict(icon="flag", t=f"Longest: {_hm(r['dur_s'])} {_IN_SPORT.get(r['sport'], 'session')}{far}",
+                          wid=r["id"]))
+    pbs = [e for e in api._bests().values() if e.get("date") and iso(mon) <= e["date"] <= iso(sun)]
+    for e in pbs[:2]:
+        facts.append(dict(icon="medal", t=f"New best {e['label']}: {e['time']}", wid=e.get("wid") or 0))
+    nights = [r["sleep_h"] for r in api._wellness() if r["sleep_h"] and iso(mon) <= r["date"] <= iso(sun)]
+    if len(nights) >= 3:
+        facts.append(dict(icon="moon", t=f"{_hm(sum(nights) / len(nights) * 3600)} of sleep a night"))
+    series = {x[0]: x for x in api._series()}
+    a, b = series.get(mon - ONE), series.get(sun)
+    if a and b:
+        facts.append(dict(icon="trend", t=f"Fitness {a[1]:.0f} → {b[1]:.0f}"))
+    nxt = next((x for x in api._plan()[1] if x["start"] == mon + 7 * ONE), None)
+    key = next((s for s in nxt["sessions"] if is_hard(s)), None) if nxt else None
+    by = {}
+    for r in got:
+        by[r["sport"]] = by.get(r["sport"], 0) + (r["dur_s"] or 0)
+    return dict(kind="answer", icon="cal", title=_hm(hours * 3600) if got else "No training logged", chips=[], do=None,
+                score=0.95,
+                sub=f"{len(got)} session{'' if len(got) == 1 else 's'}, {name}", rows=[], go="log", facts=facts,
+                recap=iso(mon),
+                split=[dict(sport=s, s=round(v)) for s, v in sorted(by.items(), key=lambda x: -x[1])],
+                bars=_bars(mon, mon + 6 * ONE, today, lambda x,
+                           y: sum((r["dur_s"] or 0) / 3600 for r in got if iso(x) <= r["date"] <= iso(y))),
+                next=f"Next week's key session: {sess_name(key)}, {key[0]:%A}." if key else "",
+                asks=["How was last week?", "What's next week?"])
+
+
+SAY_READERS = (_say_undo, _say_set, _say_explain, _say_done, _say_race, _say_plan, _say_checkin, _say_issue, _say_log,
+               _say_ask)
+
+
 class Api:
     """Every public method is callable from JS as window.pywebview.api.<name>(...)."""
 
     def __init__(self, db_path=DB_PATH):
+        self._est_seen = {}  # workout id -> the inputs its power estimate was last worked out from
         self._path = db_path
         self._lock = threading.RLock()
         self._anchor_key = None
@@ -7293,6 +9778,10 @@ class Api:
                 self._db.execute("INSERT OR REPLACE INTO kv VALUES('power_rescored', '1')")
                 self._db.commit()
             self._estimate_rides()
+            if not kv_get(self._db, "recorded_rescored"):
+                self._rescore_recorded()
+                self._db.execute("INSERT OR REPLACE INTO kv VALUES('recorded_rescored', '1')")
+                self._db.commit()
 
     # ---- internals
     def _workouts(self):
@@ -7300,15 +9789,23 @@ class Api:
         key = (
             tuple((w["id"], w["date"], w["dur_s"], w["dist_km"], w["sport"], w["avg_w"]) for w in rows),
             P["recent_race_km"],
+            tuple(P["pr_skip"]),
             dt.date.today(),
         )
         if key != self._anchor_key:  # predictions read the run anchor, so it has to follow the log
             self._anchor_key = key
-            found = _efforts(rows, self._races(forecast=False), P)[0]
+            found = {(s, k): _kept(P, f"{s}:{k}", hits)
+                     for (s, k), hits in _efforts(rows, self._races(forecast=False), P)[0].items()}
             _RUN_ANCHORS[:] = best_run_anchors(found)
+            _CURVE[0], _RUN_WEEK[0] = endurance_curve(_RUN_ANCHORS), run_week_km(rows)
+            _ANCHOR_WHEN.clear()
+            for (sport, key), hits in found.items():
+                for h in hits if sport == "Run" else ():
+                    if h[1]:
+                        _ANCHOR_WHEN[(next(e[3] for e in RECORD_EVENTS if e[:2] == (sport, key)), h[0])] = (h[1], h[2])
             _ANCHOR_CTL.clear()
             _ANCHOR_TSB.clear()
-            for k, (c, t) in anchor_ctls(found, rows).items():
+            for k, (c, t) in anchor_ctls(found, rows, P).items():
                 _ANCHOR_CTL[k], _ANCHOR_TSB[k] = c, t
             _FTP_FLOOR[0] = recent_ftp_floor(rows)
         return rows
@@ -7357,12 +9854,7 @@ class Api:
         return rs
 
     def _series(self):
-        daily = {}
-        for w in self._workouts():
-            d = dt.date.fromisoformat(w["date"])
-            daily[d] = daily.get(d, 0) + (w["tss"] or 0)
-        today = dt.date.today()
-        return pmc(daily, min(list(daily) + [today - dt.timedelta(days=120)]), today)
+        return load_series(self._workouts(), P)
 
     def _scheduled(self):
         return [sched_from_row(r) for r in self._db.execute("SELECT * FROM scheduled ORDER BY date, time")]
@@ -7459,8 +9951,19 @@ class Api:
         return [dict(r) for r in self._db.execute("SELECT * FROM plan_weeks ORDER BY start")]
 
     def _plan(self, series=None, p=None, **over):
-        """The plan as it stands. `over` swaps in hypothetical races, scheduled, edits or locks (see what_if)."""
+        """The plan as it stands. `over` swaps in hypothetical races, scheduled, edits or locks (see what_if). A screen
+        asks for it several times over, so the real one is built once and kept until something it reads changes."""
         series = series or self._series()
+        if p is None and not over:
+            # total_changes, not the sync rev: rows a phone receives from a PC are written without stamping a new one
+            key = (self._db.total_changes, dt.date.today(), json.dumps(P, default=str), id(self._wx), series[-1][1])
+            if getattr(self, "_plan_key", None) != key:
+                self._plan_now = self._make_plan(series, P)
+                self._plan_key = key
+            return self._plan_now
+        return self._make_plan(series, p or P, **over)
+
+    def _make_plan(self, series, p, **over):
         kw = dict(
             races=self._races(),
             issues=self._issues(),
@@ -7471,7 +9974,7 @@ class Api:
         )
         kw.update(over)
         gs = sorted({g["sport"] or GOAL_SPORT.get(g["kind"]) for g in self._goals()} - {None})
-        pp = dict(p or P, goal_sports=gs)
+        pp = dict(p, goal_sports=gs)
         gl = self._plan_goals()
         if gl:
             def goal_target(g):
@@ -7498,6 +10001,8 @@ class Api:
         races, info = kw.pop("races"), kw.pop("adapt_info", None)
         if pp.get("auto_adapt", True):
             base = build_plan(pp, races, ctl=series[-1][1], **dict(kw, orphans=None, shelved=None))[1]
+            pp["held"] = held_steps(base, self._workouts(), dt.date.today(),
+                                    dt.date.fromisoformat(pp["plan_start"]))
             ad = adapt_for(base, self._workouts(), dt.date.today(), kw["issues"], kw["weeks_cfg"])
             if ad:
                 pp["adapt"] = ad
@@ -7571,6 +10076,7 @@ class Api:
         return dict(
             id=w["id"],
             date=w["date"],
+            at=(w["start"] or "")[11:16],
             nice=_nice_date(dt.date.fromisoformat(w["date"])),
             sport=s,
             cond=cond,
@@ -7580,6 +10086,8 @@ class Api:
             pace=pace,
             hr=_f(w["avg_hr"]),
             w=_f(w["avg_w"]),
+            np=_f(w["np_w"]) if w["np_w"] and w["avg_w"] and w["np_w"] > w["avg_w"] * 1.02 else "",
+            bands=json.loads(w["bands"]) if w["bands"] else None,
             est_w=_f(w["est_w"]),
             est_note=self._est_note(w),
             rpe=_f(w["rpe"]),
@@ -7613,9 +10121,46 @@ class Api:
         dist = leg_dist_from(sport, f.get("dist") or 0)
         g = lambda k: float(f[k]) if str(f.get(k) or "").strip() else None
         rpe, hr, w = g("rpe"), g("hr"), g("w")
-        tss = estimate_tss(P, sport, dur, dist, rpe, hr, w)
+        tss, np_w, bands = self._measure(date, sport, dur, dist, rpe, hr, w)
         kcal = estimate_kcal(P, sport, dur, dist, w, tss)
-        return (date, sport, dur, dist, rpe, hr, w, tss, kcal, (f.get("notes") or "").strip())
+        return (date, sport, dur, dist, rpe, hr, w, tss, kcal, (f.get("notes") or "").strip()), np_w, bands
+
+    def _planned_match(self, date, sport, dur):
+        """The work in the planned session this workout looks like: same day, same sport, about the length. None when
+        there is none, or when the plan had only easy running or riding that day."""
+        d, best = dt.date.fromisoformat(date), None
+        if not dur or abs((dt.date.today() - d).days) > 21:
+            return None
+        for w in self._plan()[1]:
+            if not w["start"] <= d < w["start"] + 7 * ONE:
+                continue
+            for s in w["sessions"]:
+                k = w["work"].get(s[5])
+                same = SPORT_FAMILY.get(s[1], s[1]) == SPORT_FAMILY.get(sport, sport)
+                if k and s[0] == d and same and k["text"][:16] in s[4] and 0.7 <= dur / max(1, s[2]) <= 1.4:
+                    gap = abs(dur - s[2])
+                    best = (gap, k) if best is None or gap < best[0] else best
+        return best and best[1]
+
+    def _measure(self, date, sport, dur, dist, rpe=None, hr=None, w=None, track=None, np_w=None, work_s=None):
+        """(TSS, normalised power, time in each band as JSON) of a workout about to be stored. A recording says it all.
+        Without one, the planned session it matches says how much of it was hard: an average cannot, and "done as
+        planned" is how most sessions get logged. `work_s` is the interval timer's own count of time in the reps."""
+        tss, np_w = score_workout(P, sport, dur, dist, rpe, hr, w, track, np_w)
+        bands = track_bands(P, sport, track) if track else None
+        if not bands and sport not in ("Strength", "Mobility", "Rest") and not (rpe and rpe <= 3):
+            k = dict(min=work_s / 60, r=1.0) if work_s else self._planned_match(date, sport, dur)
+            if k:
+                lo, hi = BAND_EDGE.get(sport, (0.76, 0.86))
+                work, i = min(dur, k["min"] * 60), 2 if k["r"] >= hi else 1 if k["r"] >= lo else 0
+                bands = [round(dur - work), 0, 0]
+                bands[i] += round(work)
+                if sport in ("Bike", "Brick") and w and not np_w and P["ftp"] and work < dur:
+                    easy = max(0.35, (w / P["ftp"] * dur - k["r"] * work) / (dur - work))
+                    np_w = P["ftp"] * ((work * k["r"] ** 4 + (dur - work) * easy**4) / dur) ** 0.25
+                    np_w = w * min(1.15, max(1.0, np_w / w))  # the usual spread for intervals, never a wild guess
+                    tss = estimate_tss(P, sport, dur, dist, rpe, hr, np_w)
+        return tss, np_w and round(np_w, 1), json.dumps(bands) if bands else None
 
     def _race_form(self, r, series, target, weeks):
         """Fitness and form on race morning: the plan's projection for the race it builds to, today's for any other.
@@ -7649,6 +10194,49 @@ class Api:
             goal=hms(r["goal_s"]) if r["goal_s"] else "",
             result=hms(r["result_s"]) if r["result_s"] else "",
         )
+
+    def _prediction_basis(self, r, pr, ctl):
+        """Where a predicted time comes from, a line per ingredient, so it can be argued with."""
+        out = []
+        say_ = lambda label, value, detail: out.append(dict(label=label, value=value, detail=detail))
+        for s in pr["segs"]:
+            if s["kind"] != "leg" or not s["secs"]:
+                continue
+            if s["sport"] == "Swim":
+                more = f"{s['pace_s'] - P['css']:.0f}"
+                say_("Swim", fd("swim", P["css"]), f"Your CSS, plus {more} s per 100 for the distance.")
+            elif s["sport"] == "Bike":
+                lifted = eff_ftp(P) > P["ftp"] + 1
+                say_("Bike", f"{eff_ftp(P):.0f} W FTP",
+                     f"Held at {s['IF'] * 100:.0f}%, what this distance allows"
+                     + (". Recent rides prove more than the FTP in your settings, so that is used" if lifted else "")
+                     + ".")
+            elif s["sport"] == "Run" and s.get("basis"):
+                (votes, c0), km = s["basis"], s["km"]
+                d1, t1 = votes[0][1]
+                known = [(w, a, _ANCHOR_WHEN[a]) for w, a in votes if a in _ANCHOR_WHEN and w >= 0.08][:3]
+                for w, a, when in known:
+                    say_(f"{leg_label('Run', a[0])} in {hms(a[1])}", f"{w * 100:.0f}%",
+                         f"{_nice_date(dt.date.fromisoformat(when[0]))}. "
+                         + ("The effort that says most about this distance." if a == (d1, t1) else "Also counted."))
+                if not known:
+                    say_("Run", fd("pace", P["run_thr_pace"]), "Your threshold pace: no race or hard run is logged in "
+                         "the last year. Log one and this gets much sharper.")
+                k = _CURVE[0]
+                if len(_RUN_ANCHORS) >= 2 and abs(math.log(km / d1)) > 0.2:
+                    kind = ("you hold pace well" if k < 1.052 else "you are quicker short than long" if k > 1.072
+                            else "typical")
+                    say_("Endurance", f"{(2 ** (k - 1) - 1) * 100:.1f}% per doubling",
+                         f"How much your own pace drops as distance doubles: {kind}.")
+                gap = (1 + durability(km, _RUN_WEEK[0])) / (1 + durability(d1, _RUN_WEEK[0])) - 1
+                if gap > 0.004:
+                    wk = f"{fd('dist', _RUN_WEEK[0])} a week" if _RUN_WEEK[0] else "Mileage not known yet"
+                    say_("Mileage", f"+{gap * 100:.0f}%",
+                         f"{wk}. Past a half marathon, speed needs mileage behind it, and more would shrink this.")
+                if c0 is not None and abs(ctl - c0) >= 3:
+                    way = "fitter" if ctl > c0 else "less fit"
+                    say_("Fitness", f"{c0:.0f} → {ctl:.0f}", f"You will be {way} on the day than when you ran that.")
+        return out
 
     # ---- shell
     @_locked
@@ -7736,14 +10324,15 @@ class Api:
         phase = next((w["phase"] for w in weeks if w["start"] <= today < w["start"] + 7 * ONE), None)
         active = active_on(self._issues(), today)
         score, notes = readiness(self._wellness(), tsb, active)
-        state = load_state(rows, series, P, today)
-        advice = daily_advice(state, score, active, today)
+        state = load_state(rows, series, P, today, before=load_history(rows, P, today))
+        ctx = advice_context(rows, weeks, self._races(forecast=False), today)
+        advice = daily_advice(state, score, active, today, ctx)
         open_today = not_done(todays, rows, today)
         coached = coached_today(P, open_today, advice, state, today)
+        work_of = work_info(weeks)
         nut = daily_nutrition(
             P,
-            [(s[1], s[2], estimate_kcal(P, s[1], s[2], tss=s[3])) for s in todays if s[1] not in ("Race", "Rest")],
-            P["goal"],
+            self._nut_sess(today, [], weeks)[0], P["goal"], self._nut_sess(today + ONE, [], weeks)[0],
         )
         ramp = ctl - series[-8][1] if len(series) > 8 else 0
         # ACWR (state["acwr"]) is the sharper read on the same "loading too fast" risk; once it has already
@@ -7828,6 +10417,7 @@ class Api:
                     **sess_ref(s),
                     k=todays.index(open_today[i]) if i < len(open_today) else 0,
                     timer=session_timer(s[4], s[1]) if s[2] else None,
+                    work=work_of(s),
                     wx=self._wx_line(s),
                     fuel=fuel_session(P, s[1], s[2]),
                 )
@@ -7845,7 +10435,13 @@ class Api:
                 planned_drop(active, weeks, today),
             ),
             done_today=[self._wrow(w) for w in rows if w["date"] == today.isoformat()],
+            # how much of today's plan the logged sessions covered, and what's next once today is done
+            plan_today_s=round(sum(s[2] for s in todays if s[1] not in ("Rest", "Race"))),
+            done_today_s=round(sum(w["dur_s"] or 0 for w in rows if w["date"] == today.isoformat())),
+            tomorrow=[dict(sport=s[1], dur=hms(s[2]), desc=s[4]) for w in weeks for s in w["sessions"]
+                      if s[0] == today + ONE and s[1] not in ("Rest",)][:2],
             phase=phase,
+            checked_in=any(r["date"] == today.isoformat() for r in self._wellness()[:3]),
             week_done=round(done_h / 3600, 1),
             week_plan=round(plan_h / 3600, 1),
             readiness=score,
@@ -7892,14 +10488,15 @@ class Api:
         rows, series = self._workouts(), self._series()
         active = active_on(self._issues(), today)
         score, notes = readiness(self._wellness(), series[-1][3], active)
-        state = load_state(rows, series, P, today)
-        advice = daily_advice(state, score, active, today)
+        state = load_state(rows, series, P, today, before=load_history(rows, P, today))
         _, weeks = self._plan(series)
+        advice = daily_advice(state, score, active, today,
+                              advice_context(rows, weeks, self._races(forecast=False), today))
         todays = [s for w in weeks for s in w["sessions"] if s[0] == today]
         open_today = not_done(todays, rows, today)
         coached = adapt_for_load(P, open_today, advice, state)  # the coach page always shows the rewrite
         races = [r for r in self._races(forecast=False) if r["date"] >= today.isoformat()]
-        drift = threshold_drift(P, records(rows, self._races(forecast=False), P), _FTP_FLOOR[0]) if rows else []
+        drift = threshold_drift(P, records(rows, self._races(forecast=False), P), _FTP_FLOOR[0], rows) if rows else []
         status = training_status(
             rows, series, state, (dt.date.fromisoformat(races[0]["date"]) - today).days if races else None,
             planned_drop(active, weeks, today),
@@ -7915,6 +10512,7 @@ class Api:
             kept=P.get("coach_keep") == today.isoformat(),
             readiness=score,
             readiness_notes=notes,
+            ready=readiness_detail(self._wellness(), series[-1][3], active, P, today),
             signals=fatigue_signals(self._wellness(), series, today),
             status=status,
             mix=intensity_mix(rows, today),
@@ -7951,16 +10549,17 @@ class Api:
         """Write the coach's rewrite of today into the plan, as one undoable change."""
         today = dt.date.today()
         rows, series = self._workouts(), self._series()
-        state = load_state(rows, series, P, today)
+        state = load_state(rows, series, P, today, before=load_history(rows, P, today))
         score, _ = readiness(self._wellness(), series[-1][3], active_on(self._issues(), today))
-        advice = daily_advice(state, score, active_on(self._issues(), today), today)
         _, weeks = self._plan(series)
+        advice = daily_advice(state, score, active_on(self._issues(), today), today,
+                              advice_context(rows, weeks, self._races(forecast=False), today))
         open_today = [s for s in not_done([s for w in weeks for s in w["sessions"] if s[0] == today], rows, today)
                       if isinstance(s[5], str)]
         if advice["level"] in ("normal", "push") or not open_today:
             return dict(ok=False, error="The plan already matches today's advice")
         if advice["level"] == "rest":
-            edits = [dict(ref=s[5], date=None) for s in open_today if s[1] != "Rest"]
+            edits = [dict(ref=s[5], date=None) for s in open_today if s[1] not in ("Rest", "Mobility") and s[5]]
         else:
             edits = [dict(ref=a[5], dur_s=round(a[2]), tss=a[3], desc=a[4])
                      for a in adapt_for_load(P, open_today, advice, state) if a[1] not in ("Rest", "Race")]
@@ -7969,7 +10568,7 @@ class Api:
     @_locked
     def apply_drift(self, key, value):
         """Accept a suggested threshold change. Only ever on the athlete's say-so."""
-        if key not in ("run_thr_pace", "ftp", "css") or not float(value) > 0:
+        if key not in ("run_thr_pace", "ftp", "css", "lthr", "max_hr") or not float(value) > 0:
             return dict(ok=False, error="Unknown setting")
         P[key] = float(value)
         self._save()
@@ -8002,7 +10601,7 @@ class Api:
     @_locked
     def preview_workout(self, f):
         try:
-            date, sport, dur, dist, rpe, hr, w, tss, kcal, _ = self._parse_workout(f)
+            (date, sport, dur, dist, rpe, hr, w, tss, kcal, _), *_ = self._parse_workout(f)
         except (ValueError, TypeError):
             return None
         pace = ""
@@ -8027,40 +10626,49 @@ class Api:
     @_bests_after
     def save_workout(self, f):
         try:
-            rec = self._parse_workout(f)
+            rec, np_w, bands = self._parse_workout(f)
         except (ValueError, TypeError) as e:
             return dict(ok=False, error=str(e) or "Check the form")
         indoor = 1 if f.get("indoor") not in (None, "", False, "false", "0") else 0
-        gear_id = self._resolve_gear_id(rec[1], f.get("gear_id"))
+        gear_id, undo = self._resolve_gear_id(rec[1], f.get("gear_id")), None
         if f.get("id"):
             # GPS splits describe the session that was recorded. Correcting a note or a heart rate leaves them
             # true; changing how far or how long it was does not, and stale splits would go on feeding best
             # efforts for a workout that no longer exists.
-            was = self._db.execute("SELECT dur_s, dist_km, est_w FROM workouts WHERE id=?", (int(f["id"]),)).fetchone()
+            was = self._db.execute("SELECT dur_s, dist_km, track, np_w, est_w FROM workouts WHERE id=?",
+                                   (int(f["id"]),)).fetchone()
             if was and leg_dist_ui(rec[1], was["dist_km"] or 0) == str(f.get("dist") or "").strip():
                 # the box still holds the number we put in it, rounded for display. Re-parsing that would shave
                 # a few metres off every time the notes were touched, so keep what was actually recorded.
                 rec = rec[:3] + (was["dist_km"],) + rec[4:]
             reshaped = was and (abs((was["dur_s"] or 0) - rec[2]) > 1 or abs((was["dist_km"] or 0) - rec[3]) > 0.005)
+            track = json.loads(was["track"]) if was and was["track"] and not reshaped else None
+            if track and was["est_w"] is not None:
+                track = [{k: v for k, v in q.items() if k not in ("w", "est")} for q in track]
+            tss, np_w, bands = self._measure(rec[0], rec[1], rec[2], rec[3], rec[4], rec[5], rec[6], track,
+                                             np_w=None if reshaped or not track else was["np_w"])
+            rec = rec[:7] + (tss,) + rec[8:]
             self._db.execute(
                 "UPDATE workouts SET date=?,sport=?,dur_s=?,dist_km=?,rpe=?,avg_hr=?,avg_w=?,tss=?,kcal=?,"
-                "notes=?,indoor=?,gear_id=?,wx_temp=NULL,wx_dew=NULL,wx_code=NULL,wx_wind=NULL"
+                "notes=?,indoor=?,gear_id=?,np_w=?,bands=?,wx_temp=NULL,wx_dew=NULL,wx_code=NULL,wx_wind=NULL"
                 + (",splits=NULL" if reshaped else "")
                 # the power box still showing the estimate keeps it an estimate; anything else typed there is real
                 + (",est_w=NULL" if was and was["est_w"] is not None and _f(was["est_w"]) != _f(rec[6]) else "")
                 + " WHERE id=?",
-                rec + (indoor, gear_id, int(f["id"])),
+                rec + (indoor, gear_id, np_w, bands, int(f["id"])),
             )
         else:
             self._db.execute(
-                "INSERT INTO workouts(date,sport,dur_s,dist_km,rpe,avg_hr,avg_w,tss,kcal,notes,indoor,gear_id) "
-                "VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
-                rec + (indoor, gear_id),
+                "INSERT INTO workouts(date,sport,dur_s,dist_km,rpe,avg_hr,avg_w,tss,kcal,notes,indoor,gear_id,np_w,"
+                "bands) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                rec + (indoor, gear_id, np_w, bands),
             )
+            uid = self._db.execute("SELECT uid FROM workouts ORDER BY id DESC LIMIT 1").fetchone()[0]
+            undo = self._remember("workouts", [], [uid], label=f"Logged a {_IN_SPORT.get(rec[1], 'session')}")
         if self._wx:
             self._stamp_weather()
         self._db.commit()
-        return dict(ok=True)
+        return dict(ok=True, undo=undo)
 
     @_locked
     @_bests_after
@@ -8078,10 +10686,11 @@ class Api:
         elapsed = float(f["elapsed_s"]) if str(f.get("elapsed_s") or "").strip() else None
         if elapsed is not None and elapsed < dur:
             elapsed = dur
-        tss = estimate_tss(P, sport, dur, dist, None, hr, w)
+        track = downsample_track(f["track"]) if f.get("track") else None
+        tss, np_w, bands = self._measure(date, sport, dur, dist, None, hr, w, track, work_s=float(f.get("work_s") or 0))
         kcal = estimate_kcal(P, sport, dur, dist, w, tss)
         splits = json.dumps(f["splits"]) if f.get("splits") else None
-        track = json.dumps(downsample_track(f["track"])) if f.get("track") else None
+        track = json.dumps(track) if track else None
         indoor = 1 if f.get("indoor") not in (None, "", False, "false", "0") else 0
         gear_id = self._resolve_gear_id(sport, f.get("gear_id"))
         try:  # the native side stamps UTC ("...Z"); everything downstream compares against naive local times
@@ -8090,7 +10699,7 @@ class Api:
             start = None
         self._db.execute(
             "INSERT INTO workouts(date,start,sport,dur_s,dist_km,rpe,avg_hr,avg_w,tss,kcal,notes,indoor,splits"
-            ",gear_id,track,elapsed_s) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            ",gear_id,track,elapsed_s,np_w,bands) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (
                 date,
                 start,
@@ -8108,6 +10717,8 @@ class Api:
                 gear_id,
                 track,
                 elapsed,
+                np_w,
+                bands,
             ),
         )
         if self._wx and not indoor:
@@ -8222,17 +10833,34 @@ class Api:
         """Bike/Brick TSS is stored when a ride is saved, so a changed FTP leaves old rides scored against the old
         one. Recompute the ones scored from power. Returns dict(n, undo), or None if nothing moved."""
         self._estimate_rides()
-        rows = [dict(r) for r in self._db.execute(
-            "SELECT * FROM workouts WHERE sport IN ('Bike','Brick') AND avg_w>0 AND dur_s>0")]
+        return self._rescore("sport IN ('Bike','Brick') AND avg_w>0 AND dur_s>0", label)
+
+    def _rescore_recorded(self):
+        """Once, for workouts stored before the app read their recordings: rides with power get normalised power, hilly
+        runs their flat equivalent, and sessions known only by heart rate the reserve-based load. One undo entry."""
+        return self._rescore(
+            "dur_s>0 AND (track IS NOT NULL AND (sport='Run' OR (sport IN ('Bike','Brick') AND avg_w>0)) "
+            "OR avg_hr>0 AND COALESCE(avg_w,0)=0 AND (sport NOT IN ('Run','Swim') OR COALESCE(dist_km,0)=0))",
+            "Re-scored workouts from their recordings",
+        )
+
+    def _rescore(self, where, label):
         moved = []
-        for r in rows:
-            new = estimate_tss(P, r["sport"], r["dur_s"], r["dist_km"] or 0, r["rpe"], r["avg_hr"], r["avg_w"])
-            if abs(new - (r["tss"] or 0)) >= 0.05:
-                moved.append((r, new))
+        for r in [dict(r) for r in self._db.execute(f"SELECT * FROM workouts WHERE {where}")]:
+            track = json.loads(r["track"]) if r.get("track") else None
+            if r["est_w"] is not None:
+                track = None  # its power is worked out from the track already, and _estimate_rides sorts its bands
+            tss, np_w = score_workout(P, r["sport"], r["dur_s"], r["dist_km"] or 0, r["rpe"], r["avg_hr"], r["avg_w"],
+                                      track, None if r["est_w"] is not None else r["np_w"])
+            bands = track_bands(P, r["sport"], track) if track else None
+            bands = json.dumps(bands) if bands else r["bands"]
+            if abs(tss - (r["tss"] or 0)) >= 0.05 or bands != r["bands"]:
+                moved.append((r, tss, np_w and round(np_w, 1), bands))
         if not moved:
             return None
-        token = self._remember("workouts", [r for r, _ in moved], label=label)
-        self._db.executemany("UPDATE workouts SET tss=? WHERE id=?", [(new, r["id"]) for r, new in moved])
+        token = self._remember("workouts", [r for r, *_ in moved], label=label)
+        self._db.executemany("UPDATE workouts SET tss=?, np_w=?, bands=? WHERE id=?",
+                             [(tss, np_w, bands, r["id"]) for r, tss, np_w, bands in moved])
         self._db.commit()
         return dict(n=len(moved), undo=token)
 
@@ -8241,8 +10869,15 @@ class Api:
         from ride_power, and score it from that power like any other ride. est_w holds the same number and
         marks avg_w as an estimate, so real power arriving later (an edit, a FIT import) replaces it and a
         changed CdA, weight or forecast re-estimates it. Re-run after anything its inputs depend on."""
+        kit = tuple(P[k] for k in ("weight_kg", "bike_kg", "cda", "crr", "ftp", "lthr"))
         for row in self._db.execute("SELECT * FROM workouts WHERE sport='Bike' OR est_w IS NOT NULL").fetchall():
             r = row
+            # this runs after every save, and a long ride's physics are slow: only when something it reads has moved
+            seen = (kit, *(row[k] for k in ("sport", "indoor", "dur_s", "dist_km", "avg_w", "est_w", "avg_hr", "rpe",
+                                            "tss", "wx_temp", "wx_dew", "wx_wind")), len(row["track"] or ""))
+            if self._est_seen.get(row["id"]) == seen:
+                continue
+            self._est_seen[row["id"]] = seen
             if r["avg_w"] and r["est_w"] is None and r["sport"] == "Bike":
                 # a device on an engine from before est_w keeps the estimate but not the column, and its edits sync
                 # back without it, so an estimate turns up looking like a meter's. Recognise our own number.
@@ -8256,6 +10891,7 @@ class Api:
                     k = r["avg_w"] / e["watts"]
                     for q in e["track"]:
                         q["w"] = round(q["w"] * k) if q.get("w") is not None else None
+                    mark_guess(e["track"])  # the average is a meter's, the shape is ours
                     self._db.execute("UPDATE workouts SET track=? WHERE id=?", (json.dumps(e["track"]), r["id"]))
                 continue
             e = ride_power(P, r)
@@ -8263,9 +10899,15 @@ class Api:
                 continue
             est = e["watts"] if e else None
             track = e["track"] if e else [{k: v for k, v in q.items() if k != "w"} for q in workout_track(r) or []]
-            upd = dict(est_w=est, avg_w=est, track=json.dumps(track) if track else r["track"])
+            if track and e:
+                mark_guess(track)
+            elif track:
+                track[0].pop("est", None)
+            upd = dict(est_w=est, avg_w=est, np_w=None, track=json.dumps(track) if track else r["track"])
             upd["tss"] = estimate_tss(P, r["sport"], r["dur_s"], r["dist_km"] or 0, r["rpe"], r["avg_hr"], est)
             upd["kcal"] = estimate_kcal(P, r["sport"], r["dur_s"], r["dist_km"] or 0, est, upd["tss"])
+            bands = track_bands(P, r["sport"], track) if track else None
+            upd["bands"] = json.dumps(bands) if bands else r["bands"]
             if all(row[k] == v for k, v in upd.items()):
                 continue
             self._db.execute(
@@ -8310,7 +10952,7 @@ class Api:
             parts = rows if table == "*" else [dict(tbl=table, rows=rows, profile=profile, created=created)]
             for part in reversed(parts):
                 for uid in part["created"]:  # rows the change added: undoing it removes them
-                    self._db.execute(f"DELETE FROM {part['tbl']} WHERE uid=?", (uid,))
+                    self._db.execute(f"DELETE FROM {part['tbl']} WHERE {SYNC_TABLES.get(part['tbl'], 'uid')}=?", (uid,))
                 for r in part["rows"]:
                     cols = ",".join(f'"{c}"' for c in r)
                     self._db.execute(
@@ -8377,9 +11019,14 @@ class Api:
                     acts += wos
                     health = self._health_daily(samples)
                 elif names:
-                    raise ValueError("not a Strava archive or an Apple Health export")
+                    rows, other = parse_archive(p)
+                    if not rows:
+                        raise ValueError("no workouts found inside")
+                    acts += rows
                 elif low.endswith(".csv"):
-                    rows, n_bad = parse_strava_csv(p)
+                    with open(p, encoding="utf-8-sig", errors="replace") as fh:
+                        strava = "Activity Date" in fh.readline()
+                    rows, n_bad = parse_strava_csv(p) if strava else parse_table(p)[:2]
                     acts += rows
                     if n_bad:
                         bad.append(f"{os.path.basename(p)}: {n_bad} unreadable row(s) skipped")
@@ -8406,19 +11053,21 @@ class Api:
                     f"{a['date']} {a['sport']} {leg_label(a['sport'], a['dist_km']) if a['dist_km'] else hms(a['dur_s'])}"
                 )
                 continue
-            tss = estimate_tss(P, a["sport"], a["dur_s"], a["dist_km"], None, a["avg_hr"], a["avg_w"])
+            rpe = a.get("rpe")
+            tss, np_w, bands = self._measure(a["date"], a["sport"], a["dur_s"], a["dist_km"], rpe, a["avg_hr"],
+                                             a["avg_w"], a.get("track"), np_w=a.get("np_w"))
             kcal = a.get("kcal") or estimate_kcal(P, a["sport"], a["dur_s"], a["dist_km"], a["avg_w"], tss)
             splits = self._take_watch_splits(a.get("start")) if a.get("start") else None
             self._db.execute(
                 "INSERT INTO workouts(date,start,sport,dur_s,dist_km,rpe,avg_hr,avg_w,tss,kcal,notes,indoor,splits"
-                ",track,elapsed_s) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                ",track,elapsed_s,np_w,bands) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (
                     a["date"],
                     a.get("start"),
                     a["sport"],
                     a["dur_s"],
                     a["dist_km"],
-                    None,
+                    rpe,
                     a["avg_hr"],
                     a["avg_w"],
                     tss,
@@ -8428,6 +11077,8 @@ class Api:
                     splits,
                     json.dumps(a["track"]) if a.get("track") else None,
                     a.get("elapsed_s"),
+                    np_w,
+                    bands,
                 ),
             )
             added += 1
@@ -8460,10 +11111,11 @@ class Api:
             fill["track"] = json.dumps(a["track"])
         if not fill:
             return 0
-        if "avg_hr" in fill or "avg_w" in fill:
-            fill["tss"] = estimate_tss(
-                P, w["sport"], w["dur_s"], w["dist_km"], None, fill.get("avg_hr", w.get("avg_hr")),
-                fill.get("avg_w", w.get("avg_w")),
+        if "avg_hr" in fill or "avg_w" in fill or "track" in fill:
+            now = {**w, **fill}
+            fill["tss"], fill["np_w"], fill["bands"] = self._measure(
+                w["date"], w["sport"], w["dur_s"], w["dist_km"], w.get("rpe"), now.get("avg_hr"), now.get("avg_w"),
+                json.loads(now["track"]) if now.get("track") else None, np_w=a.get("np_w"),
             )
         sets = ", ".join(f"{k}=?" for k in fill)
         self._db.execute(f"UPDATE workouts SET {sets} WHERE id=?", (*fill.values(), w["id"]))
@@ -8539,6 +11191,20 @@ class Api:
         path = self._window.create_file_dialog(webview.FileDialog.SAVE, save_filename=name, file_types=types)
         return (path[0] if path else None) if isinstance(path, (list, tuple)) else path
 
+    def save_image(self, name, data):
+        """A picture the screen drew (a PNG as base64), written where the athlete says."""
+        import base64
+
+        raw = base64.b64decode(data)
+        if not raw.startswith(b"\x89PNG"):
+            return dict(ok=False, error="That is not a picture")
+        path = self._save_dialog(os.path.basename(name), ("PNG image (*.png)",))
+        if not path:
+            return dict(cancelled=True)
+        with open(path, "wb") as fh:
+            fh.write(raw)
+        return dict(ok=True, path=path)
+
     def export_csv(self):
         path = self._save_dialog("workouts.csv", ("CSV (*.csv)",))
         if not path:
@@ -8597,7 +11263,7 @@ class Api:
         edits = {e["uid"]: e for e in self._edits()}
         locks = {l["date"]: l for l in self._locks()}
         wcfg = {c["start"]: c for c in self._weeks_cfg()}
-        out = []
+        out, work_of = [], work_info(weeks)
         for i, w in enumerate(weeks):
             end = w["start"] + 6 * ONE
             dh = sum(v for d, v in done_by_day.items() if w["start"].isoformat() <= d <= end.isoformat())
@@ -8613,6 +11279,7 @@ class Api:
                         desc=s[4],
                         parts=set_rows(s[4], s[1]) if s[2] else None,
                         timer=session_timer(s[4], s[1]) if s[2] else None,
+                        work=work_of(s),
                         **sess_ref(s),
                         edited=str(s[5]).startswith("e:"),
                         # survives a move (p: becomes e:), so the page can slide the card instead of redrawing it
@@ -9122,7 +11789,7 @@ class Api:
         sess = [x for w in self._plan(series)[1] for x in w["sessions"]]
         mine = lambda x: isinstance(x[5], str) and x[5][:2] in ("p:", "e:")
         train = lambda x: x[1] not in ("Race", "Rest", "Mobility", "Strength") and x[2]
-        hard = lambda x: train(x) and x[3] / (x[2] / 3600) > 60
+        hard = lambda x: train(x) and is_hard(x)
         shut = {l["date"] for l in self._locks()} | {x[0].isoformat() for x in sess if x[1] == "Race"}
         day = lambda k: today + dt.timedelta(days=k)
         busy = lambda d: any(y[0] == d and train(y) for y in sess)
@@ -9142,7 +11809,9 @@ class Api:
             out.append(dict(kind=kind, title=title, why=why, options=options))
 
         began = dt.date.fromisoformat(P["plan_start"])
-        for back in (1, 2, 3):  # the most recent key session that went unlogged, since the plan began
+        # sessions missed while hurt or ill were meant to be missed; offering to make them up undoes the plan's caution
+        hurt = bool(active_on(self._issues(), today))
+        for back in () if hurt else (1, 2, 3):  # the most recent key session that went unlogged, since the plan began
             d = day(-back)
             if d < began:
                 break
@@ -9243,7 +11912,7 @@ class Api:
         the header of every page. Each item says where to go to deal with it."""
         today = dt.date.today()
         rows, items = self._workouts(), []
-        rec = recovery_clock(rows, P)
+        rec = recovery_clock(rows, P, ctl=self._series()[-1][1])
         if rec["hours"] >= 1:
             big = rec["items"][0] if rec["items"] else None
             more = f" The biggest part is your {big['sport']} from {big['date']}." if big else ""
@@ -9266,12 +11935,150 @@ class Api:
         if key != getattr(self, "_drift_key", None):  # records() is not cheap and this runs on every page
             self._drift_key = key
             self._drift = (
-                threshold_drift(P, records(rows, self._races(forecast=False), P), _FTP_FLOOR[0]) if rows else []
+                threshold_drift(P, records(rows, self._races(forecast=False), P), _FTP_FLOOR[0], rows) if rows else []
             )
         for x in self._drift:
             items.append(dict(kind="drift", text=f"{x['what']} may be low", go="coach", level="info",
                               tip=f"{x['why']} Suggested: {x['suggested']} (now {x['now']})."))
         return dict(ok=True, items=items)
+
+    # ---- plain words
+    @_locked
+    def say(self, text):
+        """Read-only: what a plain sentence means, best reading first. Each reading is a card: `do` is the call that
+        carries it out ([button, method, *args]), `open` the form to finish it in; an answer has neither."""
+        text = str(text or "").strip()
+        out, today = [], dt.date.today()
+        for read in SAY_READERS if text else ():
+            try:
+                c = read(self, text, today)
+            except (ValueError, KeyError, IndexError, OverflowError, ZeroDivisionError, TypeError):
+                c = None  # an odd sentence is not an error: the other readers still get their turn
+            if c:
+                out += [c] + ([c.pop("also")] if c.get("also") else [])
+        out.sort(key=lambda c: -c["score"])
+        # a second reading is only worth showing when it is a real contender
+        out = [c for c in out if c["score"] >= max(0.5, out[0]["score"] - 0.36)][:3] if out else []
+        if out and out[0]["kind"] == "explain":
+            out = out[:1]
+        by = {w["id"]: w for w in self._workouts()} if any(c.get("rows") for c in out) else {}
+        for c in out:
+            if c.get("rows"):
+                c["rows"] = [self._wrow(by[i]) for i in c["rows"] if i in by]
+        return dict(ok=True, cards=out, found=self._found(text))
+
+    def _found(self, text, limit=5):
+        """Races, workouts, saved sessions and gear whose own words contain the search."""
+        q = [x for x in re.split(r"\W+", text.lower()) if len(x) > 2]
+        if not q:
+            return []
+        hit = lambda *s: all(x in " ".join(str(y or "") for y in s).lower() for x in q)
+        out = [dict(kind="race", id=r["id"], title=r["name"], sub=_nice_date(dt.date.fromisoformat(r["date"])))
+               for r in self._races(forecast=False) if hit(r["name"], r["preset"])]
+        out += [dict(kind="template", id=t["uid"], title=t["name"], sub="Saved session")
+                for t in self.templates()["items"] if hit(t["name"])]
+        out += [dict(kind="gear", id=g["id"], title=g["name"], sub="Gear") for g in self._gear() if hit(g["name"])]
+        for w in self._workouts():
+            if len(out) >= limit:
+                break
+            if w["notes"] and hit(w["notes"]):
+                note = w["notes"]
+                at = max(0, note.lower().find(q[0]) - 20)
+                out.append(dict(kind="workout", id=w["id"], sport=w["sport"],
+                                title=("…" if at else "") + note[at:at + 60],
+                                sub=f"{w['sport']} · {_nice_date(dt.date.fromisoformat(w['date']))}"))
+        return out[:limit]
+
+    @_locked
+    def say_hints(self):
+        """Read-only: what the box offers before anything is typed: the things this athlete most likely came to do."""
+        today, rows, now = dt.date.today(), self._workouts(), []
+        todo = not_done([s for x in self._plan()[1] for s in x["sessions"]
+                         if s[0] == today and s[1] not in ("Race", "Rest", "Mobility")], rows, today)
+        for s in todo[:2]:
+            now.append(dict(icon="check", sport=s[1], label=f"I did today's {sess_name(s)}", sub=_hm(s[2]),
+                            say=f"done today's {_IN_SPORT.get(s[1], 'session')}"))
+        if not any(r["date"] == today.isoformat() for r in self._wellness()[:3]):
+            now.append(dict(icon="heart", label="Morning check-in", sub="Ten seconds", open=["checkin", {}]))
+        if today.weekday() in (0, 6) and rows:
+            now.append(dict(icon="cal", label="How did the week go?", sub="",
+                            say="how was this week" if today.weekday() == 6 else "how was last week"))
+        done = {r["sport"] for r in rows if r["date"] == today.isoformat()}
+        same = next((r for k in (7, 14, 21) for r in rows if r["date"] == (today - k * ONE).isoformat()
+                     and r["sport"] not in done and r["dur_s"] and r["sport"] not in {s[1] for s in todo}), None)
+        if same:
+            e = dict(date=today.isoformat(), sport=same["sport"], h=int(same["dur_s"] // 3600) or "",
+                     m=int(same["dur_s"] % 3600 // 60), s="", indoor=bool(same["indoor"]),
+                     dist=leg_dist_ui(same["sport"], round(same["dist_km"], 2)) if same["dist_km"] else "")
+            d = dt.date.fromisoformat(same["date"])
+            now.append(dict(icon="refresh", sport=same["sport"], open=["workout", e], sub=_hm(same["dur_s"]),
+                            label=f"Same {_IN_SPORT.get(same['sport'], 'session')} as {d:%A} {d.day} {d:%b}"))
+        km = lambda k: f"{k / KM_MI:.0f} miles" if imp() else f"{k}k"
+        first = next((s for s in ("Run", "Bike", "Swim") if s in P["sports"]), "Run")
+        eg = [{"Run": f"Ran {km(8)} in 42 min, felt easy", "Bike": f"Rode {km(40)} in 1h25 at 190 W",
+               "Swim": "Swam 2000 m in 38 min"}[first],
+              "Move tomorrow to Friday" if today.weekday() < 3 else "Skip tomorrow",
+              "Slept 7.5, legs a bit sore", {"Run": "How far did I run last month?",
+                                             "Bike": "How far did I ride last month?",
+                                             "Swim": "How far did I swim last month?"}[first],
+              "Only 40 minutes today", f"No training {(today + 9 * ONE).day} to {(today + 12 * ONE).day} "
+                                       f"{today + 12 * ONE:%b}"
+              if (today + 9 * ONE).month == (today + 12 * ONE).month else "No training this weekend",
+              "What is form?", "Longest ride this year" if "Bike" in P["sports"] else "Longest run this year"]
+        return dict(ok=True, now=now[:4], eg=eg)
+
+    @_locked
+    def settings_index(self):
+        """Read-only: every setting by name with the page it is edited on. They sit on the page they affect: the right
+        place to change them, and the wrong place to look for them."""
+        at = dict.fromkeys(TUNING_KEYS, "plan")
+        for page, keys in (("zones", THRESHOLD_KEYS), ("nutrition", NUTRITION_KEYS),
+                           ("life", (*SLEEP_KEYS, *NOTIFY_KEYS)), *(("profile", keys) for _, keys in PROFILE_SECTIONS)):
+            at.update(dict.fromkeys(keys, page))
+        return dict(ok=True, items=[dict(key=k, label=m[0], help=m[2], page=at[k]) for k, m in PROFILE_META.items()
+                                    if k in at])
+
+    @_locked
+    def explain(self, key):
+        """Read-only: one of the app's numbers in plain words, with the athlete's own value."""
+        x = explain_term(self, key)
+        return dict(ok=True, **x) if x else dict(ok=False, error="Nothing written about that yet")
+
+    @_locked
+    def save_checkin(self, f):
+        """A check-in that only carries what was said: the rest of that morning's row stays as it is. Undoable."""
+        date = str(f.get("date") or dt.date.today().isoformat())
+        old = self._db.execute("SELECT * FROM wellness WHERE date=?", (date,)).fetchone()
+        was = P["weight_kg"]
+        cols = ("weight_kg", "sleep_h", "rhr", "hrv", "soreness", "stress", "fatigue", "mood", "notes")
+        # the form shows the whole morning, so what it leaves empty was emptied; a sentence only says what it changes
+        full = {} if f.get("whole") or not old else {
+            c: to_ui("weight", old[c]) if c == "weight_kg" else old[c] for c in cols if old[c] is not None}
+        said = {k: v for k, v in f.items() if k in cols and str(v if v is not None else "").strip()}
+        if not said:
+            return dict(ok=False, error="Nothing to save yet")
+        r = self.save_wellness({**full, **said, "date": date})
+        if not r["ok"]:
+            return r
+        keep = dict(weight_kg=was) if P["weight_kg"] != was else None
+        label = "Checked in" if not old else "Changed a check-in"
+        # a new row has no earlier version to put back, so undo removes it by its key, the date
+        r["undo"] = self._stash("wellness", [dict(old)] if old else [], keep, [] if old else [date], label)
+        return r
+
+    @_locked
+    def set_value(self, key, value):
+        """One profile setting, with an undo (which also takes back the re-scoring a new FTP sets off)."""
+        if key not in PROFILE_META:
+            return dict(ok=False, error="There is no such setting")
+        was = P[key]
+        r = self.save_profile({key: value, "units": value} if key == "units" else {key: value})
+        if not r["ok"]:
+            return r
+        label = f"Set {PROFILE_META[key][0]} to {value}"
+        r["undo"] = self._group([r.get("undo"), self._remember("plan_weeks", [], profile={key: was}, label=label)],
+                                label)
+        return r
 
     @_locked
     def export_ics_text(self, weeks=12):
@@ -9491,9 +12298,15 @@ class Api:
             if c.get("mode", "Normal") != "Normal" or c.get("budget_h"):
                 mode = c.get("mode") or "Normal"
                 new_wcfg.append(dict(uid="", start=c["start"], mode=mode, budget_h=c.get("budget_h")))
+        def aim(t, rs):  # the plan's own target, else the next A race: a goal must not blind the preview to a race
+            if t:
+                return t
+            up = [r for r in rs if r["date"] >= today.isoformat()]
+            return next((r for r in up if r["priority"] == "A"), None)
+
         new_races = races
         if change.get("race_date"):
-            tid = (pick_target(p, races, today) or {}).get("id")
+            tid = (pick_target(p, races, today) or aim(None, races) or {}).get("id")
             new_races = [dict(r, date=change["race_date"]) if r["id"] == tid else r for r in races]
         extra = {}
         if change.get("issues"):
@@ -9530,7 +12343,7 @@ class Api:
                 finish_s=predict(pp, t, ctl, proj[-1][3])["total"],
             )
 
-        a, b = race_day(t0, w0, P), race_day(t1, w1, p)
+        a, b = race_day(aim(t0, races), w0, P), race_day(aim(t1, new_races), w1, p)
         delta = None
         if a and b:
             delta = dict(
@@ -9725,7 +12538,11 @@ class Api:
                     d += dt.timedelta(weeks=1)
                     n += 1
         self._db.commit()
-        return dict(ok=True, id=rid)
+        # a goal-built plan never picks up a race by itself, so an upcoming A race has to be offered as the target
+        uid = self._db.execute("SELECT uid FROM races WHERE id=?", (rid,)).fetchone()
+        retarget = (f["priority"] == "A" and date >= dt.date.today().isoformat() and bool(P.get("plan_goal"))
+                    and (not uid or P.get("plan_race") != uid[0]))
+        return dict(ok=True, id=rid, retarget=retarget)
 
     @_locked
     def delete_race(self, rid):
@@ -9836,8 +12653,9 @@ class Api:
             debrief = w and race_debrief(w, rows, P, series, self._wellness(), self._vo2(), dates)
         runs = []
         if [l["sport"] for l in r["legs"]] == ["Run"]:  # a standalone run race; a triathlon's run has its own split
+            at_ = lambda d: run_estimate(P, d, ctl_race, tsb_race)[0]
             runs = [
-                dict(name=n, time=hms(riegel(*run_anchor(P, d), d)), pace=fd("pace", riegel(*run_anchor(P, d), d) / d))
+                dict(name=n, time=hms(at_(d)), pace=fd("pace", at_(d) / d))
                 for n, d in [("5K", 5), ("10K", 10), ("Half marathon", 21.0975), ("Marathon", 42.195), ("50K", 50)]
             ]
         needle = []
@@ -9940,6 +12758,7 @@ class Api:
             lo=hms(pr["lo"]) if pr["lo"] else "",
             hi=hms(pr["hi"]) if pr["hi"] else "",
             modelled=pr["modelled"],
+            basis=self._prediction_basis(r, pr, ctl_race) if pr["modelled"] and not pr.get("byu") else [],
             today_total=hms(now["total"]) if now["total"] else "—",
             ctl_now=round(ctl_now),
             ctl_race=round(ctl_race),
@@ -10092,16 +12911,39 @@ class Api:
         logged = [w for w in workouts if w["date"] == day.isoformat()]
         if hours is not None:
             sport, dur = (P["sports"] or ["Run"])[0], max(0.0, float(hours)) * 3600
-            return ([(sport, dur, estimate_kcal(P, sport, dur), 0.72)] if dur else []), "What if", planned
+            return ([(sport, dur, estimate_kcal(P, sport, dur, tss=plan_load(sport, dur)), 0.68)] if dur else []), \
+                "What if", planned
         if logged:
-            sess = [(w["sport"], w["dur_s"], w["kcal"] or 0, rpe_if(w["rpe"]) if w["rpe"] else 0.72) for w in logged]
+            sess = [(w["sport"], w["dur_s"], w["kcal"] or 0, effort_of(w["sport"], w["dur_s"], w["tss"]))
+                    for w in logged]
             return sess, "Logged workouts", planned
         sess = [
-            (s[1], s[2], estimate_kcal(P, s[1], s[2], tss=s[3]), math.sqrt(s[3] / (s[2] / 36)) if s[2] else 0.7)
+            (s[1], s[2], estimate_kcal(P, s[1], s[2], tss=s[3]), effort_of(s[1], s[2], s[3]))
             for s in planned
             if s[1] not in ("Race", "Rest")
         ]
         return sess, "Planned sessions" if sess else "Rest day", planned
+
+    def _nut_why(self, n, sess, next_day):
+        """What today's numbers are made of, in the order they matter."""
+        out, kg = [], P["weight_kg"]
+        if sess:
+            big = max(sess, key=lambda s: s[2])
+            hard = "hard" if big[3] >= 0.86 else "steady" if big[3] >= 0.76 else "easy"
+            burnt = sum(s[2] * carb_share(s[3]) / 4 for s in sess)
+            out.append(f"Training burns about {burnt:.0f} g of carbohydrate today, most of it in your {hard} "
+                       f"{hms(big[1])} {big[0].lower()}.")
+        else:
+            out.append(f"No training, so carbohydrate drops to {n['carbs'] / kg:.1f} g/kg. Protein stays: rest days "
+                       "are when you repair.")
+        if n["ahead"] >= 15:
+            nxt = max(next_day, key=lambda s: s[2])
+            out.append(f"{n['ahead']:.0f} g of it is for tomorrow's {hms(nxt[1])} {nxt[0].lower()}: a long day is "
+                       "fuelled the night before.")
+        if n["guard"]:
+            out.append(f"Held at {n['ea']:.0f} kcal per kg of lean mass after training. Eating less than about 30 "
+                       "costs you hormones, bone and immunity, so the target won't go lower even while losing weight.")
+        return out
 
     @_locked
     def nutrition(self, day=None, hours=None):
@@ -10116,13 +12958,14 @@ class Api:
         _, weeks = self._plan()
         rows = self._workouts()
         sess, src, planned = self._nut_sess(day, rows, weeks, hours)
-        n = daily_nutrition(P, [(s, d, k) for s, d, k, _ in sess], P["goal"])
+        next_day = self._nut_sess(day + ONE, rows, weeks)[0]
+        n = daily_nutrition(P, sess, P["goal"], next_day)
         monday = day - dt.timedelta(days=day.weekday())
         strip = []
         for i in range(7):
             dd = monday + dt.timedelta(days=i)
             ss = self._nut_sess(dd, rows, weeks, hours if dd == day else None)[0]
-            nn = daily_nutrition(P, [(s, d, k) for s, d, k, _ in ss], P["goal"])
+            nn = daily_nutrition(P, ss, P["goal"], self._nut_sess(dd + ONE, rows, weeks)[0])
             strip.append(
                 dict(date=dd.isoformat(), dow=f"{dd:%a}", kcal=round(nn["kcal"]), carbs=round(nn["carbs"]),
                      hours=round(nn["hours"], 1), sel=dd == day)
@@ -10177,6 +13020,8 @@ class Api:
             train=round(n["train_kcal"]),
             tdee=round(n["tdee"]),
             macros=macros,
+            why=self._nut_why(n, sess, next_day),
+            guard=n["guard"],
             protein_meal=f"{0.3 * kg:.0f}–{0.4 * kg:.0f} g",
             fluids=fd("vol", 0.035 * kg),
             sessions=[dict(sport=s, dur=hms(d), lines=fuel_session(P, s, d, IF, hot)) for s, d, _, IF in sess],
@@ -10184,21 +13029,6 @@ class Api:
             race=dict(id=race[5], name=race[4].split(" (")[0]) if race else None,
             sweat_rate=fd("vol", P["sweat_rate"]),
             caffeine=caffeine,
-            principles=[
-                ("Fuel the work", "Carbs rise and fall with training load. Hard or long days are not the day to diet."),
-                (
-                    "Lose weight slowly",
-                    "Deficits on easy days only, protein 2.0–2.4 g/kg, max ~0.5–0.7% body weight/week.",
-                ),
-                ("Train the gut", "Practise race carbs (60–90 g/h, 2:1 glucose:fructose) in long sessions."),
-                ("Watch the gaps", "Iron, vitamin D and calcium are common gaps. Get bloodwork if fatigue lingers."),
-                (
-                    "Don't under-fuel",
-                    "Low energy availability wrecks hormones, bones and adaptation. Stalled performance, "
-                    "frequent illness or lost periods mean eat more and see a sports dietitian.",
-                ),
-                ("Sleep on protein", "After big days, 30–40 g casein / Greek yogurt / cottage cheese before bed."),
-            ],
         )
 
     @_locked
@@ -10265,6 +13095,7 @@ class Api:
             ],
             score=score,
             notes=notes,
+            ready=readiness_detail(rows, series[-1][3], active_on(self._issues(), today), P, today),
             trend=trend,
             weight_unit=unit("weight"),
             charts=dict(
@@ -10574,6 +13405,80 @@ class Api:
         )
 
     @_locked
+    def setup_from_log(self):
+        """Read-only: the setup answers an imported history already holds, each with where it comes from."""
+        today = dt.date.today()
+        rows = [r for r in self._workouts() if r["dur_s"]]
+        if not rows:
+            return dict(ok=False, error="There are no workouts to read yet")
+        last = min(today, dt.date.fromisoformat(rows[0]["date"]))
+        ago = lambda n: (last - n * ONE).isoformat()
+        near = [r for r in rows if r["date"] > ago(180)]
+        vals, why = {}, {}
+        time = {}
+        for r in near:
+            time[r["sport"]] = time.get(r["sport"], 0) + r["dur_s"]
+        whole = sum(time.values())
+        sports = [s for s in ALL_SPORTS if s != "Other" and time.get(s, 0) >= 0.04 * whole
+                  and sum(r["sport"] == s for r in near) >= 3]
+        if sports:
+            vals["sports"] = sports
+            top = max(sports, key=time.get)
+            doing = dict(Run="running", Bike="riding", Swim="swimming").get(top, top.lower())
+            why["sports"] = f"{time[top] / whole:.0%} of your last six months was {doing}"
+        # an ordinary week: the middle one of the last eight that had any training in them
+        by_week, by_day = {}, {}
+        for r in near:
+            d = dt.date.fromisoformat(r["date"])
+            by_week.setdefault(d - ONE * d.weekday(), []).append(r)
+            by_day[d] = by_day.get(d, 0) + r["dur_s"]
+        weeks = sorted(by_week)[-9:-1] or sorted(by_week)
+        mid = lambda xs: sorted(xs)[len(xs) // 2]
+        hours = mid([sum(r["dur_s"] for r in by_week[w]) / 3600 for w in weeks])
+        days = mid([len({r["date"] for r in by_week[w]}) for w in weeks])
+        vals["hours"], vals["days"] = f"{max(1, round(hours * 2) / 2):g}", str(max(3, min(7, days)))
+        why["hours"] = f"A typical week of yours: {_hm(hours * 3600)} over {days} day{'s' if days != 1 else ''}"
+        longs = [0] * 7
+        for w in weeks:
+            d = max((w + ONE * k for k in range(7)), key=lambda d: by_day.get(d, 0))
+            longs[d.weekday()] += 1
+        vals["long_day"] = str(longs.index(max(longs)))
+        why["long_day"] = f"Your longest day was {DOW[longs.index(max(longs))]} in {max(longs)} of {len(weeks)} weeks"
+        vals["level"] = next((k for k in ("competitive", "experienced", "recreational")
+                              if hours >= LEVELS[k]["hours"][0]), "new")
+        # the run that says the most about fitness: the one that would make the fastest threshold pace
+        year = [r for r in rows if r["date"] > ago(365)]
+        when = lambda r: f"{dt.date.fromisoformat(r['date']):%b %Y}"
+        runs = [(threshold_from_race(r["dist_km"], r["dur_s"]), r) for r in year if r["sport"] == "Run"
+                and (r["dist_km"] or 0) >= 3 and SAY_SPEED["Run"][0] < r["dist_km"] / (r["dur_s"] / 3600) < 23]
+        if runs:
+            thr, r = min(runs, key=lambda x: x[0])
+            vals.update(run_mode="pace", run_pace=to_ui("pace", thr))
+            why["run_pace"] = f"From your {fd('dist', round(r['dist_km'], 1))} in {hms(r['dur_s'])}, {when(r)}"
+        # what a ride of that length says at the least: nobody holds FTP for two hours, or only FTP for twenty minutes
+        share = lambda s: 1.05 if s < 2400 else 1.0 if s < 4500 else 0.94 if s < 7200 else 0.87
+        rides = [(max(r["np_w"] or 0, r["avg_w"]) / share(r["dur_s"]), r) for r in year
+                 if r["sport"] == "Bike" and r["avg_w"] and r["est_w"] is None and 1200 <= r["dur_s"] <= 10800]
+        if rides:
+            ftp, r = max(rides, key=lambda x: x[0])
+            vals["ftp"] = f"{ftp:.0f}"
+            why["ftp"] = f"From your strongest {_hm(r['dur_s'])}, {when(r)}. It may well be higher"
+        swims = [(r["dur_s"] / (r["dist_km"] * 10) - (0 if r["dist_km"] >= 1.4 else -2), r) for r in year
+                 if r["sport"] == "Swim" and 0.35 <= (r["dist_km"] or 0) <= 4 and r["dur_s"] / (r["dist_km"] * 10) > 52]
+        if swims:
+            css, r = min(swims, key=lambda x: x[0])
+            vals["css"] = to_ui("swim", css)
+            why["css"] = f"From your {swim_dist_ui(r['dist_km'])} in {hms(r['dur_s'])}, {when(r)}"
+        hot = sorted((r for r in year if r["track"] and r["avg_hr"]), key=lambda r: -r["avg_hr"])[:30]
+        tops = [x for x in (track_top_hr(r["track"]) for r in hot) if x]
+        if len(tops) >= 3 and 140 <= max(tops) <= 220:
+            vals["max_hr"] = f"{max(tops):.0f}"
+            why["max_hr"] = "The highest your watch has held"
+        first = dt.date.fromisoformat(rows[-1]["date"])
+        return dict(ok=True, values=vals, why=why, n=len(rows), since=f"{first:%B %Y}", hours=round(
+            sum(r["dur_s"] for r in rows) / 3600))
+
+    @_locked
     def complete_setup(self, f):
         """Apply the wizard in one go. Blank fitness fields are estimated from experience level, age and weight."""
         try:
@@ -10611,7 +13516,7 @@ class Api:
                 lthr=round(max_hr * 0.89),
                 rest_hr=num_or("rest_hr", 60),
                 weekly_hours=hours,
-                peak_hours=max(hours + 2, L["hours"][1]),
+                peak_hours=round(min(max(hours + 2, L["hours"][1]), hours * 1.6), 1),  # more than that is another plan
                 days_per_week=int(f.get("days") or 6),
                 long_day=int(f.get("long_day") or 6),
                 css=from_ui("swim", f["css"]) if not est["css"] else L["css"],
@@ -10635,8 +13540,11 @@ class Api:
         except (ValueError, TypeError) as e:
             msg, step = (e.args + (None, None))[:2] if e.args else ("Check the form", None)
             return dict(ok=False, error=str(msg), step=step if isinstance(step, int) else 2)
+        first = not P.get("setup_done")
         P.update(upd)
         self._save()
+        if first:  # history imported before these thresholds were known was scored against placeholders
+            self._rescore("dur_s>0", "Scored your workouts with your own thresholds")
         race = None
         if f.get("race_preset") in PRESETS and f.get("race_date"):
             legs = [dict(sport=sp, dist=leg_dist_ui(sp, km), elev="0") for sp, km in PRESETS[f["race_preset"]][1]]
@@ -11617,6 +14525,10 @@ class Api:
                     old_div=old["div"] if old else "",
                     old_colour=old["colour"] if old else "",
                     promoted=moved,
+                    score=e["score"],
+                    old_score=old["score"] if old else None,
+                    # where on the 0-100 scale the rank just reached begins
+                    at=next((s["at"] for s in e["steps"] if (s["tier"], s["div"]) == (e["tier"], e["div"])), None),
                     first=not old,
                     wid=e.get("wid", 0),
                 )
@@ -11745,7 +14657,7 @@ class Api:
     @_locked
     def preview_drift(self, key, value):
         """Read-only: what accepting a suggested threshold (apply_drift) would do to zones and the target race."""
-        if key not in ("run_thr_pace", "ftp", "css") or not float(value) > 0:
+        if key not in ("run_thr_pace", "ftp", "css", "lthr", "max_hr") or not float(value) > 0:
             return dict(ok=False, error="")
         return self._preview({key: float(value)})
 
