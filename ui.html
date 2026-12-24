@@ -5531,6 +5531,10 @@
         background: var(--hover);
         border-color: color-mix(in srgb, var(--c) 45%, var(--border2));
       }
+      .rk-d.on {
+        border-color: var(--c);
+        box-shadow: inset 0 0 0 1px var(--c);
+      }
       .rk-d .tb {
         flex: none;
       }
@@ -5634,7 +5638,7 @@
         display: flex;
         flex-wrap: wrap;
         gap: 7px;
-        margin-top: 18px;
+        margin-bottom: 14px;
       }
       .rank-filter button {
         display: inline-flex;
@@ -6172,6 +6176,9 @@
         display: flex;
         align-items: center;
         gap: 12px;
+      }
+      html.mobile #mrkChips {
+        margin: 0 0 12px;
       }
       html.mobile .excl-note.aside {
         margin: 12px 4px 14px;
@@ -9596,6 +9603,11 @@
         font-variant-numeric: tabular-nums;
         white-space: nowrap;
       }
+      .pk-pin b {
+        margin-left: 4px;
+        font-weight: 600;
+        color: var(--muted);
+      }
       .pk-pin .sporti svg.i {
         width: 15px;
         height: 15px;
@@ -11977,7 +11989,7 @@
       const peakBox = '<div class="peak" id="peak"></div>';
       function rankPeak(el, d) {
         const o = d.overall,
-          pins = d.by_sport.filter((x) => x.counts).sort((a, b) => a.score - b.score);
+          pins = [...d.pins].sort((a, b) => a.score - b.score);
         if (!el || !o) return;
         const W = el.clientWidth || 700,
           small = W < 560,
@@ -11999,7 +12011,7 @@
         let lastX = -99,
           lift = 0;
         el.style.height = H + "px";
-        el.innerHTML = `<svg class="pk" width="${W}" height="${H}" role="img" aria-label="Overall score ${o.score} of 100, ${esc(o.tier)}. ${pins.map((x) => `${esc(x.sport)} ${x.score}`).join(", ")}">
+        el.innerHTML = `<svg class="pk" width="${W}" height="${H}" role="img" aria-label="${esc(d.of)} score ${o.score} of 100, ${esc(o.tier)}. ${pins.map((x) => `${esc(x.name || x.sport)} ${x.score}`).join(", ")}">
       ${tiers.map((t) => seg(t.a, Math.min(t.b, o.score), t.colour, 0.8) + seg(Math.max(t.a, o.score), t.b, t.colour, 0.2)).join("")}
       ${tiers.slice(1).map((t) => `<line x1="${X(t.a)}" x2="${X(t.a)}" y1="${Y(t.a)}" y2="${base}" style="stroke:var(--panel);stroke-width:2"/>`).join("")}
       <path d="M${run(from, o.score)}" style="fill:none;stroke:var(--brand);stroke-width:3;stroke-linecap:round"/>
@@ -12023,12 +12035,12 @@
           return `<line x1="${s.x}" x2="${s.x}" y1="${s.y}" y2="${Y(s.score)}" style="stroke:${col(s.sport)};stroke-width:1.5"/><circle cx="${s.x}" cy="${Y(s.score)}" r="3.5" style="fill:${col(s.sport)};stroke:var(--panel);stroke-width:1.5"/>`;
         })
         .join("")}</svg>
-      ${pins.map((s, i) => `<span class="pk-pin" ${lk("sport", s.sport)} data-pin="${esc(s.sport)}" style="left:${clamp(s.x, 36, W - 36)}px;top:${s.y}px;--c:${col(s.sport)};--n:${i}" title="${esc(s.sport)}: ${esc(s.tier)}${s.div ? " " + s.div : ""}">${sportIcon(s.sport)}${s.score}</span>`).join("")}`;
+      ${pins.map((s, i) => `<span class="pk-pin" ${lk("sport", s.sport)} data-pin="${i}" style="left:${clamp(s.x, s.name ? 58 : 36, W - (s.name ? 58 : 36))}px;top:${s.y}px;--c:${col(s.sport)};--n:${i}" title="${pinTitle(s)}">${pinSays(s)}</span>`).join("")}`;
         $$(".pk-pin", el).forEach(
           (b) =>
             (b.onclick = (e) => {
               e.stopPropagation();
-              $(`#content .rk-d[data-rk="${b.dataset.pin}"], #mrkChips [data-chip="${b.dataset.pin}"]`)?.click();
+              pinGoes(pins[+b.dataset.pin]);
             }),
         );
       }
@@ -14890,7 +14902,8 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
           for (const n of [p.tie, p.dot, p.chip]) n.style.opacity = see;
         });
       }
-      function rankHero(d) {
+      function rankHero(all) {
+        const d = all.pins ? all : rankView(all);
         rankPeak($("#peak"), d);
         const o = d.overall,
           host = $("#content :is(.rk-hero, .mrk-hero)"),
@@ -14944,12 +14957,14 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
           H.was = H.is = o;
           scene.forge(o, o, crestBack(o));
         } else if (name(H.is) !== name(o) || H.is.score !== o.score) {
-          H.hot = name(H.is) !== name(o); // a new rank is forged in front of you, a few points only move you up
+          // a new rank is forged in front of you, a few points only move you up, and another discipline is no feat
+          H.hot = name(H.is) !== name(o) && H.of === d.of;
           H.was = H.is;
           H.is = o;
           scene.forge(H.was, o, crestBack(o));
           H.m0 = performance.now() + 250;
         }
+        H.of = d.of;
         const list = d.tiers,
           no = list.findIndex((t) => t.tier === o.tier),
           first = list[no].at,
@@ -14963,7 +14978,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
           W = host.clientWidth,
           wide = W > 760,
           h = pk.bottom - box.top + 14,
-          pins = d.by_sport.filter((x) => x.counts).sort((a, b) => b.score - a.score),
+          pins = [...d.pins].sort((a, b) => b.score - a.score),
           low = clamp(Math.min(o.score, ...pins.map((p) => p.score)) - 14, 4, 45), // where the clouds lie
           floor = h - (wide ? 48 : 58);
         H.drawn = 1e9;
@@ -14995,7 +15010,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         // each discipline is named in a column beside the mountain, at its own height
         const spots = pins.map((p) => scene.trail(p.score)),
           on = spots.map((p) => scene.spot(p)),
-          left = Math.max(wide ? 330 : 46, Math.min(...on.map((p) => p[0])) - (wide ? 110 : 84));
+          left = Math.max(wide ? 330 : pins.some((p) => p.name) ? 84 : 46, Math.min(...on.map((p) => p[0])) - (wide ? 110 : 84));
         let free = left < clear[0] ? clear[1] - 14 : -99; // and never over the words
         const ys = on.map((p) => (free = Math.max(p[1], free + 31))),
           over = Math.max(0, ys[ys.length - 1] - (h - 40)),
@@ -15003,13 +15018,13 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         q(".ties").innerHTML = pins.map((p) => `<path style="stroke:${col(p.sport)}"/><circle r="4" style="fill:${col(p.sport)}"/>`).join("");
         pinBox.className = "pins";
         pinBox.style.cssText = `left:${box.left - pk.left}px;top:${box.top - pk.top}px`;
-        pinBox.innerHTML = pins.map((p, i) => `<button type="button" class="pk-pin" ${lk("sport", p.sport)} data-pin="${esc(p.sport)}" style="left:${(left + 32).toFixed(1)}px;top:${(ys[i] - over).toFixed(1)}px;--c:${col(p.sport)}" title="${esc(p.sport)}: ${esc(p.tier)}${p.div ? " " + p.div : ""}">${sportIcon(p.sport)}${p.score}</button>`).join("");
+        pinBox.innerHTML = pins.map((p, i) => `<button type="button" class="pk-pin" ${lk("sport", p.sport)} data-pin="${i}" style="left:${(left + 32).toFixed(1)}px;top:${(ys[i] - over).toFixed(1)}px;--c:${col(p.sport)}" title="${pinTitle(p)}">${pinSays(p)}</button>`).join("");
         peak.append(pinBox);
         const ties = $$(".ties > *", svg);
         H.pins = $$(".pk-pin", pinBox).map((chip, i) => {
           chip.onclick = (e) => {
             e.stopPropagation();
-            $(`#content .rk-d[data-rk="${chip.dataset.pin}"], #mrkChips [data-chip="${chip.dataset.pin}"]`)?.click();
+            pinGoes(pins[i]);
           };
           return { chip, spot: spots[i], x: left + 31, y: ys[i] - over, tie: ties[i * 2], dot: ties[i * 2 + 1] };
         });
@@ -15738,6 +15753,23 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         });
       }
       const rankOf = (d, s) => d.by_sport.find((x) => x.sport === s);
+      // What the top of Ranks is about: the overall rank with a pin for each discipline, or the one discipline the page is
+      // filtered to, with its own best results as the pins. `of` is the word before "rank".
+      const rankView = (d) => {
+        const s = RANK_SPORT === "All" ? null : rankOf(d, RANK_SPORT);
+        if (!s) return { ...d, of: "Overall", pins: d.by_sport.filter((x) => x.counts) };
+        const own = [...d.events, ...(s.sport === "Bike" ? d.power : []), ...d.thresholds]
+          .filter((e) => e.sport === s.sport && e.have !== false && !e.floor)
+          .sort((a, b) => b.score - a.score);
+        return { ...d, of: s.sport, overall: s, results: own.length, pins: own.slice(0, 3).map((e) => ({ ...e, name: e.key === "thr" ? { Bike: "FTP", Run: "Threshold", Swim: "CSS" }[e.sport] : shortEvent(e) })) };
+      };
+      const pinSays = (p) => `${p.name ? `<b>${esc(p.name)}</b>` : sportIcon(p.sport)}${p.score}`,
+        pinGoes = (p) => (p.name ? prDetail(`${p.sport}:${p.key}`) : $(`#content .rk-d[data-rk="${p.sport}"], #mrkChips [data-chip="${p.sport}"]`)?.click()),
+        pinTitle = (p) => `${esc(p.name || p.sport)}: ${esc(p.tier)}${p.div ? " " + p.div : ""}`;
+      const rankChips = (d, id, cls, list) =>
+        list.length > 1
+          ? `<div class="${cls}" id="${id}">${["All", ...["Swim", "Bike", "Run"].filter((s) => list.includes(s)), ...list.filter((s) => !["Swim", "Bike", "Run"].includes(s))].map((s) => `<button class="${s === RANK_SPORT ? "on" : ""}" data-chip="${esc(s)}" ${lk("sport", s)}>${s === "All" ? "" : sportIcon(s)}${esc(s)}</button>`).join("")}</div>`
+          : "";
       // which discipline the Ranks page is filtered to; shared by the desktop and phone renderers
       let RANK_SPORT = "All";
       PAGES.ranks = async (c) => {
@@ -15745,32 +15777,33 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         GOES.clear();
         const ev = (s) => d.events.filter((e) => e.sport === s);
         const groups = [...new Set(d.events.map((e) => e.sport))];
-        const o = d.overall,
-          rr = d.race_rank;
+        const rr = d.race_rank;
         // the page runs past three screens with everything open, so one discipline can be singled out - the
         // cross-discipline sections (engine, race ranks, bricks, milestones) only mean anything with all of them
         if (RANK_SPORT !== "All" && !groups.includes(RANK_SPORT)) RANK_SPORT = "All";
-        const all = RANK_SPORT === "All";
+        const all = RANK_SPORT === "All",
+          v = rankView(d),
+          o = v.overall;
         const show = (s) => all || RANK_SPORT === s;
         const engine = d.thresholds.filter((t) => show(t.sport)).map((t, i) => thrRow(t, i));
         if (d.mental && show("Run")) engine.push(mentalRow(d.mental, engine.length));
         const beats = (t) => `better than ${t.better}%`;
         const gapTo = (t) => (t.next ? `${(t.next_at - t.score).toFixed(1)} to ${t.next}` : "top of the ladder");
-        const disc = (t, label, dot, key, sub) => `<button class="rk-d" data-rk="${esc(key)}" ${lk("sport", key)} style="--c:${t.colour}">
+        const disc = (t, label, dot, key, sub) => `<button class="rk-d ${key === RANK_SPORT ? "on" : ""}" aria-pressed="${key === RANK_SPORT}" data-rk="${esc(key)}" ${lk("sport", key)} style="--c:${t.colour}">
       ${tierBadge(t, 48)}
       <span class="rk-dt"><span class="rk-dl">${dot ? `<i class="dot" style="--c:${dot}"></i>` : ""}${esc(label)}</span>
         <b>${esc(t.tier)}${t.div ? " " + t.div : ""}</b>
         <span class="rk-dm">${sub ? esc(sub) : `${t.score} &middot; ${beats(t)} &middot; ${esc(gapTo(t))}`}</span>
         <i class="rk-mini"><i style="width:${Math.max(3, t.pct || 0)}%"></i></i></span></button>`;
         CHARTS.push(() => rankHero(d));
-        c.innerHTML = `<div class="page">
+        c.innerHTML = `<div class="page">${rankChips(d, "rankFilter", "rank-filter", groups)}
   <div class="card rk-hero" style="--c:${o ? o.colour : "var(--muted)"}">
     ${
       o
         ? `<div class="rk-top">
       ${crestStage(o, 124)}
       <div class="rk-id" onclick="rankLadder()" title="See the whole ladder">
-        <div class="rk-eyebrow">Overall rank &middot; ${((n) => `${n} discipline${n === 1 ? "" : "s"}`)(d.by_sport.filter((x) => x.counts).length)}</div>
+        <div class="rk-eyebrow">${esc(v.of)} rank &middot; ${((n, w) => `${n} ${w}${n === 1 ? "" : "s"}`)(...(v.results == null ? [v.pins.length, "discipline"] : [v.results, "result"]))}</div>
         <div class="rk-name">${esc(o.tier)}${o.div ? `<em>${o.div}</em>` : ""}</div>
         <div class="rk-score"><b>${o.score}</b><span>/ 100 &middot; ${beats(o)} of athletes</span>${o.next ? `<span class="rk-next">${esc(gapTo(o))}</span>` : ""}</div></div>
       <div class="rk-acts">
@@ -15790,18 +15823,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
 
   ${all ? roomDoor(d) : ""}
 
-  ${d.reach.length && all ? `<div class="rk-reach"><h3>Within reach</h3><div class="reaches">${reachCards(d.reach)}</div></div>` : ""}
-
-  ${
-    groups.length > 1
-      ? `<div class="rank-filter" id="rankFilter">${["All", ...groups]
-          .map(
-            (s) =>
-              `<button class="${s === RANK_SPORT ? "on" : ""}" data-chip="${esc(s)}" ${lk("sport", s)}>${s === "All" ? "" : sportIcon(s)}${esc(s)}</button>`,
-          )
-          .join("")}</div>`
-      : ""
-  }
+  ${((l) => (l.length ? `<div class="rk-reach"><h3>Within reach</h3><div class="reaches">${reachCards(l)}</div></div>` : ""))(d.reach.filter((x) => show(x.sport)))}
 
   ${groups.filter(show).map((s) => rankSection(`rp-${s}`, s, rankOf(d, s), ev(s), prGrid(ev(s)), s)).join("")}
   ${show("Bike") ? rankSection("rp-power", "Bike power", null, d.power, prGrid(d.power), "") : ""}
@@ -23527,24 +23549,23 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
       MPAGES.ranks = async (c) => {
         const d = (RANKS = await call("records"));
         GOES.clear();
-        const o = d.overall,
-          rr = d.race_rank;
         const groups = [...new Set(d.events.map((e) => e.sport))];
         if (RANK_SPORT !== "All" && !d.by_sport.some((s) => s.sport === RANK_SPORT)) RANK_SPORT = "All";
-        const show = (s) => RANK_SPORT === "All" || RANK_SPORT === s;
-        const chips = ["All", ...d.by_sport.map((s) => s.sport)];
+        const show = (s) => RANK_SPORT === "All" || RANK_SPORT === s,
+          v = rankView(d),
+          o = v.overall;
         CHARTS.push(() => rankHero(d));
         c.innerHTML = `<div class="page">
-  <div class="mday"><b>Your ranks</b><span>Graded for a ${d.sex === "F" ? "woman" : "man"} of ${d.age}</span></div>${exclNote(d)}
+  <div class="mday"><b>Your ranks</b><span>Graded for a ${d.sex === "F" ? "woman" : "man"} of ${d.age}</span></div>${rankChips(d, "mrkChips", "mchips", d.by_sport.map((s) => s.sport))}${exclNote(d)}
 
   ${
     o
       ? `<div class="mhero mrk-hero" style="--c:${o.colour}">
     <div class="hb">${crestStage(o, 84)}</div>
-    <button type="button" class="hw" onclick="rankLadder()"><span class="small">Overall rank</span><h2>${esc(o.tier)}${o.div ? `<em>${o.div}</em>` : ""}</h2>
+    <button type="button" class="hw" onclick="rankLadder()"><span class="small">${esc(v.of)} rank</span><h2>${esc(o.tier)}${o.div ? `<em>${o.div}</em>` : ""}</h2>
       <p>${o.cls ? esc(o.cls) + " · " : ""}${o.score} / 100 · better than ${o.better}%</p></button>
     <div class="hl">${peakBox}</div>
-    <button type="button" class="hf small muted" onclick="rankLadder()">${I("medal")}See the whole ladder ${I("right")}</button></div>${asideNote(d)}`
+    <button type="button" class="hf small muted" onclick="rankLadder()">${I("medal")}See the whole ladder ${I("right")}</button></div>${RANK_SPORT === "All" ? asideNote(d) : ""}`
       : `<div class="mhero" style="--c:var(--muted)"><div class="top">${I("medal")}<span class="small muted">No ranks yet</span></div>
       <h2>Log a session to get graded</h2><p>Log a workout or a race result and your bests get a rank.</p>
       <div class="acts"><button class="btn primary" onclick="openWorkout()">${I("plus")}Log workout</button></div></div>`
@@ -23552,11 +23573,9 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
 
   ${roomDoor(d)}
 
-  ${d.reach.length ? `<div class="msec"><h3>Within reach</h3><div class="reaches">${reachCards(d.reach)}</div></div>` : ""}
+  ${((l) => (l.length ? `<div class="msec"><h3>Within reach</h3><div class="reaches">${reachCards(l)}</div></div>` : ""))(d.reach.filter((x) => show(x.sport)))}
 
   <div class="msec"><div class="mlist"><button class="mnext" onclick="openEstimator()">${I("clock")}<span class="g"><b>Estimate a time</b><span>Any distance or event, at your current fitness</span></span>${I("right")}</button></div></div>
-
-  ${d.by_sport.length > 1 ? `<div class="mchips" id="mrkChips">${chips.map((s) => `<button class="${s === RANK_SPORT ? "on" : ""}" data-chip="${esc(s)}">${esc(s)}</button>`).join("")}</div>` : ""}
 
   <div class="msec">${groups.filter(show).map((s) => rankSection(`rp-${s}`, s, rankOf(d, s), d.events.filter((e) => e.sport === s), `<div class="mlist">${d.events.filter((e) => e.sport === s).map(mcrRow).join("")}</div>`, s)).join("")}
   ${show("Bike") ? rankSection("rp-power", "Bike power", null, d.power, `<div class="mlist">${d.power.map(mcrRow).join("")}</div>`, "") : ""}
