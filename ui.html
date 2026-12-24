@@ -10430,6 +10430,43 @@
         width: 100%;
         margin-bottom: 7px;
       }
+      .icons {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 92px));
+        gap: 10px;
+      }
+      .icons button {
+        display: grid;
+        justify-items: center;
+        gap: 7px;
+        padding: 4px 0;
+        border: 0;
+        background: none;
+        color: var(--muted);
+        font: inherit;
+        font-size: var(--fs-sm);
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .icons img {
+        width: 62px;
+        max-width: 100%;
+        aspect-ratio: 1;
+        /* the shape iOS cuts them to, whatever the style */
+        border-radius: 22.5%;
+        outline: 2px solid transparent;
+        outline-offset: 3px;
+        transition: outline-color 0.2s, transform 0.12s;
+      }
+      .icons button:active img {
+        transform: scale(0.94);
+      }
+      .icons button.on {
+        color: var(--text);
+      }
+      .icons button.on img {
+        outline-color: var(--brand);
+      }
       @media (prefers-reduced-motion: reduce) {
         .enter .climb *,
         .enter .pk-pin,
@@ -13516,6 +13553,7 @@
           act("Run setup again", "refresh", "onboarding", () => openSetup()),
           { label: "Your medals", icon: "medal", words: "trophies trophy mountain crest engraving 3d rank", run: () => medalRoom(), tag: "Ranks" },
           { label: "Appearance", icon: "sun", words: "skin terrain glass flat theme look", run: at("#skinCard"), tag: "Setting" },
+          ...(window.EcIcon ? [{ label: "App icon", icon: "phone", words: "home screen picture logo change", run: at("#iconPick"), tag: "Setting" }] : []),
           { label: "Sounds", icon: "sound", words: "beep voice spoken cues silent mute audio volume", run: at("#soundCard"), tag: "Setting" },
           { label: "Backup, export and restore", icon: "down", words: "data leave json", run: at("#expAll"), tag: "Setting" },
           { label: "Sync through Google Drive", icon: "refresh", words: "cloud icloud backup away", run: at("#driveCard"), tag: "Setting" },
@@ -23287,6 +23325,29 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         $("#soundCard").innerHTML = `<div class="card-h"><div><h3>${I("sound")} Sounds</h3><div class="sub">For this device only.</div></div></div><div class="card-b">${soundSwitches(["cues", "voice", "app"])}</div>`;
         wireSounds();
       }
+      // The icon on the Home Screen. Not tied to the style: iOS puts up a message at every change, so it changes only when asked
+      let ICON = null;
+      async function drawIcons() {
+        if (window.EcIcon) ICON = ICON || (await EcIcon.state().catch(() => null));
+        const box = $("#iconPick");
+        if (!box || !ICON?.can) return;
+        const shade = ICON.shades && DARK.matches ? "dark" : "light";
+        box.innerHTML = `<div class="small muted" style="margin:14px 0 8px">App icon</div>
+      <div class="icons">${EcIcon.names.map((v) => `<button type="button" data-v="${v}" class="${ICON.name === v ? "on" : ""}" aria-pressed="${ICON.name === v}"><img src="${EcIcon.art(v, shade)}" alt="">${(SKINS.find((x) => x[0] === v) || [v, v])[1]}</button>`).join("")}</div>
+      <div class="small muted" style="margin-top:8px">iOS shows a message when it changes.${ICON.shades ? " The dark and tinted versions follow your Home Screen." : ""}</div>`;
+        $$("[data-v]", box).forEach(
+          (b) =>
+            (b.onclick = async () => {
+              if (b.dataset.v === ICON.name) return;
+              try {
+                ICON = await EcIcon.set(b.dataset.v);
+              } catch (e) {
+                toast("The icon stayed as it was", String((e && e.message) || e), "bad");
+              }
+              drawIcons();
+            }),
+        );
+      }
       function drawSkin() {
         const cur = skin(),
           seg = (id, opts, on) =>
@@ -23297,6 +23358,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
     <div class="card-b">${head("Theme", 0)}${seg("themeSeg", [["system", "System"], ["light", "Light"], ["dark", "Dark"]], BOOT.theme || "system")}
       ${head("Style")}<div class="skins" id="skinSeg">${SKINS.map(([v, n, , art]) => `<button type="button" data-v="${v}" class="${cur === v ? "on" : ""}" aria-pressed="${cur === v}"><svg viewBox="0 0 120 64" aria-hidden="true">${art}</svg>${n}</button>`).join("")}</div>
       <div class="small muted" style="margin-top:8px">${(SKINS.find((x) => x[0] === cur) || SKINS[0])[2]}</div>
+      <div id="iconPick"></div>
       ${
         streets()
           ? `${head("Under routes")}${seg("tileSeg", [["0", "Route only"], ["1", "Street map"]], BOOT.map_tiles ? "1" : "0")}
@@ -23324,6 +23386,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
           BOOT.map_tiles = v === "1";
           return call("save_profile", { map_tiles: BOOT.map_tiles });
         });
+        drawIcons();
       }
 
       window.addEventListener("ec-new-version", () =>
