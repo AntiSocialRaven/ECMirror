@@ -8041,6 +8041,18 @@ def open_health_export(path):
     return (lambda: z.open(xml)), (lambda p: z.read(base + p.strip("/")).decode("utf-8") if base + p.strip("/") in names else None)
 
 
+def noted_weather(w):
+    """The temperature and humidity a Watch noted with a workout, as the columns they are kept in: °C and dew point."""
+    x = w or {}
+    if not isinstance(x.get("temp"), (int, float)) or not -60 < x["temp"] < 60:
+        return {}
+    rh = x.get("humidity")
+    if not isinstance(rh, (int, float)) or not 1 <= rh <= 100:
+        return dict(wx_temp=round(x["temp"], 1))
+    a = math.log(rh / 100) + 17.62 * x["temp"] / (243.12 + x["temp"])  # Magnus
+    return dict(wx_temp=round(x["temp"], 1), wx_dew=round(243.12 * a / (17.62 - a), 1))
+
+
 def health_to_data(workouts, samples):
     """Apple Health workouts + samples -> (activities for _import_activities, {date: wellness fields}).
     Daily values land on the local date the sample ends (so last night's sleep counts for this morning).
@@ -8075,6 +8087,7 @@ def health_to_data(workouts, samples):
                 avg_w=round(sum(watts) / len(watts)) if watts else None,
                 kcal=round(w["totalEnergyBurned"]) if w.get("totalEnergyBurned") else None,
                 indoor=indoor,
+                **({} if indoor else noted_weather(w.get("weather"))),
                 track=downsample_track(stream_onto(route, stream, t0)) if route else None,
                 stream=stream,
                 t0=t0,
@@ -11138,7 +11151,7 @@ class Api:
             # GPS splits describe the session that was recorded. Correcting a note or a heart rate leaves them
             # true; changing how far or how long it was does not, and stale splits would go on feeding best
             # efforts for a workout that no longer exists.
-            was = self._db.execute("SELECT dur_s, dist_km, track, np_w, est_w FROM workouts WHERE id=?",
+            was = self._db.execute("SELECT date, indoor, dur_s, dist_km, track, np_w, est_w FROM workouts WHERE id=?",
                                    (int(f["id"]),)).fetchone()
             if was and leg_dist_ui(rec[1], was["dist_km"] or 0) == str(f.get("dist") or "").strip():
                 # the box still holds the number we put in it, rounded for display. Re-parsing that would shave
@@ -11151,9 +11164,13 @@ class Api:
             tss, np_w, bands = self._measure(rec[0], rec[1], rec[2], rec[3], rec[4], rec[5], rec[6], track,
                                              np_w=None if reshaped or not track else was["np_w"])
             rec = rec[:7] + (tss,) + rec[8:]
+            # another day, or no longer outside, is other weather; anything else keeps what it has: a Watch noted it, or
+            # the forecast of that day, and neither can be asked for again
+            other = not was or was["date"] != rec[0] or bool(was["indoor"]) != bool(indoor)
             self._db.execute(
                 "UPDATE workouts SET date=?,sport=?,dur_s=?,dist_km=?,rpe=?,avg_hr=?,avg_w=?,tss=?,kcal=?,"
-                "notes=?,indoor=?,gear_id=?,np_w=?,bands=?,wx_temp=NULL,wx_dew=NULL,wx_code=NULL,wx_wind=NULL"
+                "notes=?,indoor=?,gear_id=?,np_w=?,bands=?"
+                + (",wx_temp=NULL,wx_dew=NULL,wx_code=NULL,wx_wind=NULL" if other else "")
                 + (",splits=NULL" if reshaped else "")
                 # the power box still showing the estimate keeps it an estimate; anything else typed there is real
                 + (",est_w=NULL" if was and was["est_w"] is not None and _f(was["est_w"]) != _f(rec[6]) else "")
@@ -11566,7 +11583,7 @@ class Api:
             splits = self._take_watch_splits(a.get("start")) if a.get("start") else None
             self._db.execute(
                 "INSERT INTO workouts(date,start,sport,dur_s,dist_km,rpe,avg_hr,avg_w,tss,kcal,notes,indoor,splits"
-                ",track,elapsed_s,np_w,bands,uid) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                ",track,elapsed_s,np_w,bands,wx_temp,wx_dew,uid) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (
                     a["date"],
                     a.get("start"),
@@ -11585,6 +11602,8 @@ class Api:
                     a.get("elapsed_s"),
                     np_w,
                     bands,
+                    a.get("wx_temp"),
+                    a.get("wx_dew"),
                     a["uid"] if a.get("uid") and not self._db.execute(
                         "SELECT 1 FROM workouts WHERE uid=?", (a["uid"],)).fetchone() else None,
                 ),
@@ -11602,6 +11621,8 @@ class Api:
             fill = dict(est_w=None, track=json.dumps(keep) if keep else None)
             w = dict(w, avg_w=None, track=fill["track"])
         fill.update({k: a[k] for k in ("avg_hr", "avg_w", "elapsed_s") if w.get(k) is None and a.get(k)})
+        if w.get("wx_temp") is None and not w.get("indoor"):
+            fill.update({k: a[k] for k in ("wx_temp", "wx_dew") if a.get(k) is not None})
         auto = (w.get("notes") or "").startswith(("Apple Health", "Imported"))
         if auto and a.get("notes") and not a["notes"].startswith(("Apple Health", "Imported")):
             fill["notes"] = a["notes"]  # a Strava name ("Gobble Wobble") beats a generated one
@@ -15090,13 +15111,17 @@ class Api:
 
     @_locked
     def set_weather(self, wx):
-        """Keep the latest forecast, and record the conditions on recent outdoor workouts that don't have them yet."""
+        """Keep the latest forecast, and record the conditions on recent outdoor workouts that don't have them yet.
+        `keep` False: it comes from Apple, whose terms forbid storing it (Program License Agreement, attachment 8, 1.6).
+        It lives in memory and goes with the app; workouts get their weather from Apple Health instead."""
         if not (wx or {}).get("hourly", {}).get("time"):
             return dict(ok=False, stamped=0)
-        self._wx = {"hourly": wx["hourly"]}
+        self._wx = {"hourly": wx["hourly"], "keep": wx.get("keep", True)}
         return dict(ok=True, stamped=self._stamp_weather())
 
     def _stamp_weather(self):
+        if not self._wx["keep"]:
+            return 0
         first = self._wx["hourly"]["time"][0][:10]
         n = 0
         for w in self._db.execute(

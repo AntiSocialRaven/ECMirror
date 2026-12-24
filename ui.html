@@ -4922,6 +4922,36 @@
         flex-wrap: wrap;
         row-gap: 6px;
       }
+      .about h4 {
+        margin: 16px 0 4px;
+        font-size: var(--fs-md);
+      }
+      .about p {
+        margin: 0;
+        line-height: 1.55;
+      }
+      .about ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        display: grid;
+        gap: 10px;
+      }
+      .about li span {
+        display: block;
+        font-size: var(--fs-sm);
+        color: var(--muted);
+      }
+      .wx-by {
+        font-size: var(--fs-xs);
+        color: var(--muted);
+        text-decoration: underline;
+        text-underline-offset: 2px;
+        white-space: nowrap;
+      }
+      .wxline .wx-by {
+        margin-left: 8px;
+      }
       .wxline {
         display: flex;
         align-items: center;
@@ -16431,7 +16461,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
     <h2>${esc(sTitle(lead))}</h2>
     ${shapeSteps(lead).length > 1 ? shape(lead) : ""}
     <p>${esc(lead.desc)}</p>
-    ${lead.wx ? `<div class="small muted wxline" style="margin-top:8px">${I("sun")}${esc(lead.wx)}</div>` : ""}
+    ${lead.wx ? `<div class="small muted wxline" style="margin-top:8px">${I("sun")}${esc(lead.wx)}${wxBy()}</div>` : ""}
     ${fuelList(lead.fuel)}
     <div class="acts">${sessActs(lead)}</div></div>`
       : `<div class="mhero" style="--c:${d.done_today.length ? "var(--ok)" : "var(--muted)"}">
@@ -16900,7 +16930,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
                   (s) => `<div class="today-item" style="--c:${col(s.sport)}">
           <div class="row">${badge(s.sport)}${s.sport !== "Rest" ? `<span class="small muted">${s.dur} · ${s.tss} TSS</span>` : ""}</div>
           <h4 class="today-title">${esc(sTitle(s))}</h4>
-          ${s.wx ? `<div class="small muted wxline">${I("sun")}${esc(s.wx)}</div>` : ""}<p>${esc(s.desc)}</p>${fuelList(s.fuel)}
+          ${s.wx ? `<div class="small muted wxline">${I("sun")}${esc(s.wx)}${wxBy()}</div>` : ""}<p>${esc(s.desc)}</p>${fuelList(s.fuel)}
           <div class="row wrap today-acts">${sessActs(s, true)}</div></div>`,
                 )
                 .join("")
@@ -17004,13 +17034,54 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         return { date, sport, h: p[0], m: p[1], s: p[2] };
       }
       // ------------------------------------------------------------------ scheduled sessions: weather + briefing
-      let WX = null;
+      let WX = null; // {key, at, data}: held in memory only, never stored
+      // Hourly forecast for the saved town; null when unavailable. On an iPhone it is Apple's. Elsewhere it is Open-Meteo's
+      // free service, which is for non-commercial use: the App Store version never asks it.
       async function forecast() {
-        // Open-Meteo hourly forecast for the saved town (free, no key); cached 30 min, null when unavailable
         const loc = BOOT && BOOT.loc;
         if (!loc) return null;
         const key = loc.lat + "," + loc.lon;
-        if (WX && WX.key === key && Date.now() - WX.at < 30 * 60000) return WX.data;
+        if (WX && WX.key === key && Date.now() - WX.at < (WX.data.keep ? 30 : 60) * 60000) return WX.data;
+        const data = (await appleForecast(loc)) || (window.EC_STORE ? null : await openForecast(loc));
+        if (data) WX = { key, at: Date.now(), data };
+        return data;
+      }
+      // Apple's words for the sky, as the weather codes the engine speaks (WMO)
+      const APPLE_SKY = {
+        clear: 0, hot: 0, frigid: 0, mostlyClear: 1, breezy: 1, windy: 2, partlyCloudy: 2, mostlyCloudy: 3, cloudy: 3, blowingDust: 3,
+        foggy: 45, haze: 45, smoky: 45, drizzle: 53, freezingDrizzle: 56, rain: 63, heavyRain: 65, freezingRain: 66, sleet: 67, wintryMix: 67,
+        flurries: 71, snow: 73, blowingSnow: 75, heavySnow: 75, blizzard: 75, sunShowers: 80, sunFlurries: 85,
+        isolatedThunderstorms: 95, scatteredThunderstorms: 95, thunderstorms: 95, strongStorms: 95, tropicalStorm: 95, hurricane: 95, hail: 96,
+      };
+      async function appleForecast(loc) {
+        if (!window.EcWeather) return null;
+        const from = new Date().setHours(0, 0, 0, 0) / 1000,
+          two = (n) => String(n).padStart(2, "0"),
+          stamp = (t) => {
+            const d = new Date(t * 1000);
+            return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:00`;
+          };
+        const rows = await window.EcWeather.hourly(loc.lat, loc.lon, from, from + 10 * 86400).catch(() => null); // ten days is the most it gives
+        if (!rows || !rows.length) return null;
+        const col = (k) => rows.map((r) => r[k] ?? null);
+        return {
+          keep: false, // see set_weather
+          hourly: {
+            time: rows.map((r) => stamp(r.t)), temperature_2m: col("temp"), apparent_temperature: col("feels"), dew_point_2m: col("dew"),
+            relative_humidity_2m: col("rh"), precipitation_probability: col("chance"), precipitation: col("mm"),
+            weather_code: rows.map((r) => APPLE_SKY[r.sky] ?? 3), wind_speed_10m: col("wind"),
+            wind_gusts_10m: rows.map((r) => r.gust ?? r.wind ?? null), uv_index: col("uv"), is_day: rows.map((r) => (r.day ? 1 : 0)),
+          },
+        };
+      }
+      // whose forecast it is, next to it: both ask for that, and Apple for its mark and the link as well
+      const wxBy = () =>
+        !WX
+          ? ""
+          : WX.data.keep
+            ? `<a class="wx-by" href="https://open-meteo.com/" target="_blank" rel="noopener" onclick="event.stopPropagation()">Weather by Open-Meteo</a>`
+            : `<a class="wx-by" href="https://developer.apple.com/weatherkit/data-source-attribution/" target="_blank" rel="noopener" onclick="event.stopPropagation()" aria-label="Apple Weather, data sources">&#63743; Weather</a>`;
+      async function openForecast(loc) {
         try {
           const q =
             "hourly=temperature_2m,apparent_temperature,dew_point_2m,relative_humidity_2m,precipitation_probability,precipitation," +
@@ -17019,9 +17090,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
             `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}&${q}`,
             { signal: AbortSignal.timeout(8000) },
           );
-          if (!r.ok) return null;
-          WX = { key, at: Date.now(), data: { hourly: (await r.json()).hourly } };
-          return WX.data;
+          return r.ok ? { keep: true, hourly: (await r.json()).hourly } : null;
         } catch {
           return null;
         }
@@ -17037,7 +17106,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
       }
       function pickLocation(after) {
         modal(
-          `<div class="modal-h"><div><h3>Weather location</h3><div class="sub">Where you usually train. Only the town is sent to Open-Meteo for the forecast.</div></div><button class="icon-btn" data-close aria-label="Close">${I("x")}</button></div>
+          `<div class="modal-h"><div><h3>Weather location</h3><div class="sub">Where you usually train. Only the town is sent to ${window.EcWeather ? "Apple" : "Open-Meteo"} for the forecast.</div></div><button class="icon-btn" data-close aria-label="Close">${I("x")}</button></div>
     <div class="modal-b"><form class="row" id="locF"><input class="input grow" style="min-width:0" name="q" placeholder="Town or city" value="${esc(BOOT.loc ? BOOT.loc.place : "")}"><button class="btn primary">${I("search")}Find</button></form>
       <div class="sheet-list" id="locR" style="margin-top:10px"></div></div>`,
           { width: 460 },
@@ -17049,8 +17118,9 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
           $("#locR").innerHTML = '<div class="small muted">Searching…</div>';
           let res = [];
           try {
-            res =
-              (
+            if (window.EcWeather) res = await window.EcWeather.find(q).catch(() => []);
+            if (!res.length && !window.EC_STORE)
+              res = (
                 await (
                   await fetch(
                     `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=en&format=json`,
@@ -17149,7 +17219,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
       <div class="brief-wx">${
         w
           ? `${I(w.dark ? "moon" : "sun")}<div><b>${esc(w.sky)} · ${esc(w.temp)}</b> <span class="muted">(feels ${esc(w.feels)}${w.temp_max !== w.temp ? `, up to ${esc(w.temp_max)}` : ""})</span>
-          <div class="small muted">Rain ${esc(w.rain)} · wind ${esc(w.wind)}${w.rh ? ` · humidity ${esc(w.rh)}` : ""}${w.dew ? ` · dew point ${esc(w.dew)}` : ""} · UV ${esc(w.uv)}${w.dark ? " · dark" : ""}${b.place ? ` · ${esc(b.place)}` : ""}</div></div>`
+          <div class="small muted">Rain ${esc(w.rain)} · wind ${esc(w.wind)}${w.rh ? ` · humidity ${esc(w.rh)}` : ""}${w.dew ? ` · dew point ${esc(w.dew)}` : ""} · UV ${esc(w.uv)}${w.dark ? " · dark" : ""}${b.place ? ` · ${esc(b.place)}` : ""}</div>${wxBy()}</div>`
           : BOOT.loc
             ? `${I("info")}<div class="small muted">No forecast yet: it covers the next ~10 days, and needs an internet connection.</div>`
             : `${I("sun")}<div class="grow small muted">Add your town to get the forecast, what to wear and heat-adjusted paces.</div><button class="btn sm" id="bLoc">Set town</button>`
@@ -20129,7 +20199,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
     d.weather
       ? `<div class="card mt"><div class="card-h"><div><h3>${I("sun")} Race-day forecast</h3><div class="sub">For a ${esc(d.start)} start. The prediction, pacing and fluids already use it.</div></div></div>
     <div class="card-b"><div class="brief-wx" style="margin-top:0">${I("sun")}<div><b>${esc(d.weather.sky)} · ${esc(d.weather.temp)}</b> <span class="muted">(feels ${esc(d.weather.feels)}, up to ${esc(d.weather.temp_max)})</span>
-      <div class="small muted">Rain ${esc(d.weather.rain)} · wind ${esc(d.weather.wind)} · dew point ${esc(d.weather.dew)} · UV ${esc(d.weather.uv)}</div></div></div>
+      <div class="small muted">Rain ${esc(d.weather.rain)} · wind ${esc(d.weather.wind)} · dew point ${esc(d.weather.dew)} · UV ${esc(d.weather.uv)}</div>${wxBy()}</div></div>
       ${d.weather.advice.map((a) => `<div class="banner" style="border-left-color:var(--warn);margin-top:10px">${I("info")}<div class="grow">${esc(a)}</div></div>`).join("")}
       <div class="brief-sec"><h4>${I("user")}What to wear</h4><ul>${d.weather.wear.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div></div></div>`
       : ""
@@ -21390,6 +21460,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
     <div class="card" id="gearCard"></div>
     </div><div class="card" id="syncCard"></div>
     <div class="card mt" id="driveCard"></div>
+    <div class="card mt" id="aboutCard"></div>
     <div class="card mt mobile-only" id="errLogCard"></div>
     </form></div>`;
         const f = $("#pf");
@@ -21404,6 +21475,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
           ? (drawPhoneSync(), drawAppSource(), drawHealth(), drawErrorLog())
           : (drawHub(), drawUpdates(), drawWatchFolder());
         drawDrive();
+        drawAbout();
         $("#expAll").onclick = async () => {
           const r = await call("export_all");
           if (!r.cancelled) toast("Data exported", r.path);
@@ -22888,7 +22960,49 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
       window.addEventListener("ec-new-version", () =>
         toast("A new version is ready", "It is used the next time you open Massif.", "info", window.ecRestart && { label: "Use it now", run: window.ecRestart }),
       );
+      // What happens to anybody's data, in the app and on the web page the App Store links to (mobile/store/pages.mjs makes
+      // that one from this list): change what the app does with data, and this has to change with it.
+      const PRIVACY = [
+        ["In short", "Massif has no accounts, no server, no ads and no tracking. Your training stays on your own devices. We never see it."],
+        ["What is stored, and where", "Everything you log or import (workouts, routes, heart rate, sleep, weight, check-ins, injuries, races, settings) is stored in one file on this device. If you back up your phone or computer, that backup contains it like the data of any other app."],
+        ["Apple Health", "If you allow it, Massif reads workouts, heart rate, resting heart rate, heart rate variability, sleep, weight, VO2 max, breathing rate, blood oxygen, wrist temperature, routes and power, and saves workouts you record with it. This is used only to show and plan your training. It is never used for advertising, never sold and never sent to us. It leaves this device only if you turn on one of the two ways to sync, and then only for your own devices."],
+        ["Location, Bluetooth and local network", "Location is used while you record a workout, also with the phone locked, to measure distance and draw the route. Bluetooth is for heart rate straps and power meters. The local network is for syncing with Massif on your own computer. All three are only used if you allow them."],
+        ["What leaves the device", "The weather: the position of the town you picked goes to Apple on an iPhone, or to Open-Meteo on a computer, to get a forecast. The street map, if you turn it on: OpenStreetMap receives the area shown. On a computer, and in test versions of the iPhone app, new versions are fetched from GitHub. None of them get your name or your training."],
+        ["Google Drive sync, only if you turn it on", "Your devices exchange changes through a hidden folder in your own Google Drive. The files are encrypted before they are uploaded, with a code only your devices have. You can delete them from the app at any time."],
+        ["Keeping and deleting", "Your data stays until you delete it. You can export all of it from Profile & settings. Deleting the app deletes what is on that device. Since nothing is sent to us, there is nothing for us to delete."],
+        ["Children", "Massif is not aimed at children under 13."],
+        ["Changes", "If this policy changes, the new text appears here and in the app with a new date."],
+      ];
+      const PRIVACY_DATE = "23 December 2026";
+      const CREDITS = [
+        ["Python", "Python Software Foundation License", "https://docs.python.org/3/license.html"],
+        ["Pyodide", "Mozilla Public License 2.0", "https://github.com/pyodide/pyodide"],
+        ["Capacitor and its plugins", "MIT License, © Drifty Co. and Ionic", "https://github.com/ionic-team/capacitor"],
+        ["Capacitor Health by Capgo", "Mozilla Public License 2.0", "https://github.com/Cap-go/capacitor-health"],
+        ["Tabler Icons", "MIT License, © Paweł Kuna", "https://tabler.io/icons"],
+        ["Age factors: WMA and USATF 2020 road tables by Alan Jones, copy by Runalyze", "CC BY 4.0", "https://github.com/Runalyze/age-grade"],
+        ["Forecasts on a computer: Open-Meteo", "CC BY 4.0", "https://open-meteo.com/"],
+        ["Street maps: © OpenStreetMap contributors", "Open Database License", "https://www.openstreetmap.org/copyright"],
+      ];
+      const MIT = "Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the “Software”), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.";
+      function drawAbout() {
+        $("#aboutCard").innerHTML = `<div class="card-h"><div><h3>${I("info")} About Massif</h3><div class="sub">Training guidance, not medical advice. Ask a doctor before you act on anything that concerns your health.</div></div></div>
+    <div class="card-b"><div class="row wrap" style="gap:8px"><button type="button" class="btn" id="abPriv">${I("shield")}Privacy</button><button type="button" class="btn" id="abCred">${I("star")}Credits and licences</button></div></div>`;
+        const sheet = (title, sub, body) =>
+          modal(`<div class="modal-h"><div><h3>${title}</h3><div class="sub">${sub}</div></div><button class="icon-btn" data-close aria-label="Close">${I("x")}</button></div><div class="modal-b about">${body}</div>`, { width: 620 });
+        $("#abPriv").onclick = () => sheet("Privacy", `As of ${PRIVACY_DATE}`, PRIVACY.map(([h, t]) => `<h4>${esc(h)}</h4><p>${esc(t)}</p>`).join(""));
+        $("#abCred").onclick = () =>
+          sheet(
+            "Credits and licences",
+            "What Massif is built with",
+            `<ul>${CREDITS.map(([n, l, u]) => `<li><a href="${u}" target="_blank" rel="noopener">${esc(n)}</a><span>${esc(l)}</span></li>`).join("")}</ul>
+      <h4>Weather</h4><p>Your use of this real time weather guidance application is at your sole risk. Weather data may not be accurate.</p>
+      <h4>MIT License</h4><p class="small muted">${esc(MIT)}</p>`,
+          );
+      }
+
       async function drawAppSource() {
+        if (window.EC_STORE) return void $("#appSrcCard")?.remove(); // the App Store version runs what came with it, nothing else
         const st = await call("assets_state");
         const live = st.live,
           m = st.settings.mode;
@@ -24286,7 +24400,8 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
       ${window.EcWatch ? `<div class="card" id="watchCard" style="margin-top:10px"></div>` : ""}
       ${window.EcSensors ? `<div class="card" id="sensorCard" style="margin-top:10px"></div>` : ""}
       ${window.EcWidgets ? `<div class="card" id="widgetCard" style="margin-top:10px" hidden></div>` : ""}
-      <div class="card" id="gearCard" style="margin-top:10px"></div></div>
+      <div class="card" id="gearCard" style="margin-top:10px"></div>
+      <div class="card" id="aboutCard" style="margin-top:10px"></div></div>
     </form></div>`;
         $$(".mpfold").forEach((f) => {
           const id = "pf." + f.dataset.pf;
@@ -24301,6 +24416,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         drawSkin();
         drawPhoneSync();
         drawDrive();
+        drawAbout();
         drawAppSource();
         drawHealth();
         drawWatch();
