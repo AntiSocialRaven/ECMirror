@@ -2306,6 +2306,18 @@ def note_thresholds(p, today=None):
                 del seen[:-8]
 
 
+def follow_lthr(upd, asked=None):
+    """A threshold heart rate that somebody sets is meant to move their zones. While those were a share of max HR it
+    moved nothing, and nobody was told. `asked` is the model named in the same form: one picked there stands. Adds the
+    model to `upd` and returns what to say about it."""
+    model = P.get("hr_model", "lthr")
+    if model == "lthr" or upd.get("lthr") in (None, P["lthr"]) or asked not in (None, model):
+        return ""
+    upd["hr_model"] = "lthr"
+    was = "a percentage of your max HR" if model == "max" else "based on heart-rate reserve"
+    return f"Your heart rate zones follow it now. They were {was}."
+
+
 def zone_marks(rows, races, p, today):
     """What the athlete has really done, to lay over each set of zones: `best` is the longest or fastest they have held
     each height, `recent` the last four weeks' sessions, both as [seconds, value, label, date], in the units and per the
@@ -6194,6 +6206,7 @@ def test_update(kind, v):
         upd = {"run_thr_pace": threshold_from_race(d, t), "recent_race_km": d, "recent_race_s": t}
     if any(not x > 0 for x in upd.values()):
         raise ValueError("Result must be positive")
+    follow_lthr(upd)
     return upd
 
 
@@ -11058,7 +11071,9 @@ class Api:
         """Accept a suggested threshold change. Only ever on the athlete's say-so."""
         if key not in ("run_thr_pace", "ftp", "css", "lthr", "max_hr") or not float(value) > 0:
             return dict(ok=False, error="Unknown setting")
-        P[key] = float(value)
+        upd = {key: float(value)}
+        follow_lthr(upd)
+        P.update(upd)
         self._save()
         self._estimate_rides()  # weight, CdA and Crr move the estimate
         done = self._rescore_power() if key == "ftp" else None
@@ -12660,13 +12675,13 @@ class Api:
         """One profile setting, with an undo (which also takes back the re-scoring a new FTP sets off)."""
         if key not in PROFILE_META:
             return dict(ok=False, error="There is no such setting")
-        was = P[key]
+        was, model = P[key], P["hr_model"]
         r = self.save_profile({key: value, "units": value} if key == "units" else {key: value})
         if not r["ok"]:
             return r
         label = f"Set {PROFILE_META[key][0]} to {value}"
-        r["undo"] = self._group([r.get("undo"), self._remember("plan_weeks", [], profile={key: was}, label=label)],
-                                label)
+        old = {key: was} if P["hr_model"] == model else {key: was, "hr_model": model}
+        r["undo"] = self._group([r.get("undo"), self._remember("plan_weeks", [], profile=old, label=label)], label)
         return r
 
     @_locked
@@ -15675,7 +15690,8 @@ class Api:
             "css": lambda x: f"CSS {fd('swim', x)}",
             "run_thr_pace": lambda x: f"Threshold {fd('pace', x)}",
         }
-        return dict(ok=True, msg=", ".join(show[k](x) for k, x in upd.items() if k in show),
+        msg = ", ".join(show[k](x) for k, x in upd.items() if k in show)
+        return dict(ok=True, msg=msg + (". Your heart rate zones follow it now." if "hr_model" in upd else ""),
                     rescored=done["n"] if done else 0, undo=done["undo"] if done else None)
 
     @_locked
@@ -15692,7 +15708,9 @@ class Api:
         """Read-only: what accepting a suggested threshold (apply_drift) would do to zones and the target race."""
         if key not in ("run_thr_pace", "ftp", "css", "lthr", "max_hr") or not float(value) > 0:
             return dict(ok=False, error="")
-        return self._preview({key: float(value)})
+        upd = {key: float(value)}
+        follow_lthr(upd)
+        return self._preview(upd)
 
     def _preview(self, upd):
         p2, race = dict(P, **upd), None
@@ -15774,12 +15792,14 @@ class Api:
         for k in ("ftp", "lthr", "run_thr_pace", "css", "weight_kg", "height_cm", "cda", "max_hr"):
             if k in upd and not upd[k] > 0:
                 return dict(ok=False, error=f"{PROFILE_META[k][0]} must be greater than 0", field=k)
+        note = follow_lthr(upd, vals.get("hr_model"))
         P.update(upd)
         P["units"] = vals.get("units", P["units"])
         self._save()
         self._estimate_rides()  # weight, CdA and Crr move the estimate
         done = self._rescore_power() if "ftp" in upd else None
-        return dict(ok=True, rescored=done["n"] if done else 0, undo=done["undo"] if done else None)
+        return dict(ok=True, rescored=done["n"] if done else 0, undo=done["undo"] if done else None, note=note,
+                    model=P["hr_model"])
 
     # ---- data safety
     @_locked

@@ -20911,8 +20911,26 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
       // change stuck. Only the fields the engine owns ([data-f]) save; cards nested in a form keep their own wiring.
       function autoSave(f, after) {
         onSwitch(f);
-        let timer = 0;
+        let timer = 0,
+          last = null, // the field that changed last
+          owed = null; // what the page has yet to be redrawn for
+        // The page redraws with the new numbers, but not under somebody's hands: a menu opened meanwhile was thrown away with
+        // the pick in it, and so were the first digits of the next number. It waits until they leave that field.
+        const redraw = async () => {
+          const now = document.activeElement,
+            busy = now !== last && f.contains(now) && now.matches("select, textarea, input:not([type=checkbox]):not([type=radio])");
+          if (!owed || timer || busy) return;
+          const r = owed,
+            name = now && now.name,
+            top = $("#content").scrollTop;
+          owed = null;
+          if (after) await after(r);
+          const el = name && $(`[name="${name}"]`);
+          if (el) el.focus({ preventScroll: true });
+          $("#content").scrollTop = top;
+        };
         const save = async () => {
+          timer = 0;
           $$(".field.err", f).forEach((x) => x.classList.remove("err"));
           const r = await call("save_profile", formValues(f));
           if (!r.ok) {
@@ -20925,19 +20943,18 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
             return formError(r.error);
           }
           savedTick();
-          // the page redraws with the new numbers; tabbing on through the form should not notice
-          const name = document.activeElement && document.activeElement.name,
-            top = $("#content").scrollTop;
-          if (after) await after(r);
-          const el = name && $(`[name="${name}"]`);
-          if (el) el.focus({ preventScroll: true });
-          $("#content").scrollTop = top;
+          if (r.note) toast("Saved", r.note, "info");
+          if (f.elements.hr_model && r.model) f.elements.hr_model.value = r.model; // or the next change would send the old one back
+          owed = owed?.rescored ? { ...r, rescored: owed.rescored, undo: owed.undo } : r;
+          await redraw();
         };
         f.addEventListener("change", (e) => {
           if (!e.target.closest("[data-f]")) return;
+          last = e.target;
           clearTimeout(timer);
           timer = setTimeout(save, 250);
         });
+        f.addEventListener("focusout", () => setTimeout(redraw, 0)); // once it is clear where the focus went
         f.onsubmit = (e) => {
           e.preventDefault();
           clearTimeout(timer);
