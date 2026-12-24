@@ -14635,7 +14635,7 @@ class Api:
     def _drive_put(self, st, kind, ch):
         """Leave a file. The state is only moved on once Google has it."""
         name = f"massif-{kind}-{st['tag']}-{st['seq'] + 1:08d}"
-        text = drive_seal(st["code"], name, dict(device=this_device(P), changes=ch))
+        text = yield from drive_seal(st["code"], name, dict(device=this_device(P), changes=ch))
         edge = "massif" + secrets.token_hex(12)
         meta = json.dumps(dict(name=name, parents=["appDataFolder"]))
         body = (f"--{edge}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{meta}\r\n"
@@ -14662,8 +14662,10 @@ class Api:
                 if code == 404:
                     continue  # tidied away since the list was made: the next visit finds what replaced it
                 try:
-                    box = drive_open(st["code"], f["name"], text)
-                except DriveError:
+                    box = yield from drive_open(st["code"], f["name"], text)
+                except DriveError as e:
+                    if e.kind != "key":
+                        raise
                     locked_out += 1
                     break
                 self._drive_save(st)
@@ -14677,11 +14679,13 @@ class Api:
             code, text = yield from self._drive_ask("GET", f"{DRIVE_API}/{f['id']}?alt=media")
             try:
                 if code != 404:
-                    r = self.import_health(drive_open(st["code"], f["name"], text)["workouts"], [])
+                    r = self.import_health((yield from drive_open(st["code"], f["name"], text))["workouts"], [])
                     got += r["added"]
                     st["raw"] = [*st["raw"], f["name"]][-200:]
                     self._drive_save(st)
-            except DriveError:
+            except DriveError as e:
+                if e.kind != "key":
+                    raise
                 locked_out += 1
         mark, first = current_rev(self._db), st["pushed"] is None
         ch = collect_changes(self._db, 0 if first else st["pushed"], [] if first else [tuple(e) for e in st["echo"]])
@@ -14763,8 +14767,10 @@ class Api:
                 return dict(ok=False, need="code", error="")
             _, text = yield from self._drive_ask("GET", f"{DRIVE_API}/{files[-1]['id']}?alt=media")
             try:
-                drive_open(code, files[-1]["name"], text)
-            except DriveError:
+                yield from drive_open(code, files[-1]["name"], text)
+            except DriveError as e:
+                if e.kind != "key":
+                    raise
                 return dict(ok=False, need="code", error="" if was else "That code doesn't open what is in your Drive")
             if was:
                 st = dict(was, client=st["client"], refresh=st["refresh"])
@@ -16233,53 +16239,102 @@ class DriveError(Exception):
         self.kind = kind
 
 
-def _drive_keys(code):
-    raw = re.sub(r"[^A-Z2-7]", "", (code or "").upper()).encode()
-    return hashlib.sha256(b"massif seal" + raw).digest(), hashlib.sha256(b"massif sign" + raw).digest()
-
-
-def _drive_xor(key, nonce, data):
-    pad = hashlib.shake_256(key + nonce).digest(len(data))  # a keystream as long as the message, never used twice
-    return (int.from_bytes(data, "little") ^ int.from_bytes(pad, "little")).to_bytes(len(data), "little")
+# The files are sealed with AES-256-GCM, and never by this code: sealing is one more request in the conversation
+# ({vault: seal or open}), which the phone's page hands to iOS (WebCrypto) and a computer to its OpenSSL. Apple asks for
+# papers for any cipher an app brings along itself, so none may be written here. The answer is (200, base64), 403 when
+# the key is another or the file was altered, 501 when the device can't.
+def drive_key(code):
+    letters = re.sub(r"[^A-Z2-7]", "", (code or "").upper()).encode()
+    return base64.b64encode(hashlib.sha256(b"massif seal" + letters).digest()).decode()
 
 
 def drive_seal(code, name, obj):
     """`obj` as text only a holder of `code` can read or alter. The name is signed too, so files can't be swapped."""
-    import hmac
-
-    enc, mac = _drive_keys(code)
-    nonce = secrets.token_bytes(16)
-    body = nonce + _drive_xor(enc, nonce, zlib.compress(json.dumps(obj).encode(), 6))
-    return base64.b64encode(hmac.new(mac, name.encode() + body, hashlib.sha256).digest() + body).decode()
+    flat = zlib.compressobj(6, zlib.DEFLATED, -15)  # without a header, as Apple's library writes it (HealthWakePlugin)
+    data = base64.b64encode(flat.compress(json.dumps(obj).encode()) + flat.flush()).decode()
+    status, out = yield dict(vault="seal", key=drive_key(code), name=name, data=data)
+    if status != 200:
+        raise DriveError("setup", "This device can't encrypt files for Google Drive")
+    return "3." + out
 
 
 def drive_open(code, name, text):
-    """Reads drive_seal's files, and version 2, which the phone's Swift writes: the same with another keystream (HMAC
-    over a counter, since Apple's library has no SHAKE), a signature that says so, and deflate without a header."""
-    import hmac
-
-    (enc, mac), two = _drive_keys(code), text.startswith("2.")
-    try:
-        raw = base64.b64decode(text[2:] if two else text, validate=True)
-    except ValueError:
-        raise DriveError("key", "Not a file of this app") from None
-    sign, nonce, body = raw[:32], raw[32:48], raw[48:]
-    signed = name.encode() + (b"|2|" if two else b"") + nonce + body
-    if not hmac.compare_digest(sign, hmac.new(mac, signed, hashlib.sha256).digest()):
+    status, out = 403, ""
+    if text.startswith("3."):
+        status, out = yield dict(vault="open", key=drive_key(code), name=name, data=text[2:])
+    if status == 403:
         raise DriveError("key", "Sealed with another Drive code")
-    if not two:
-        return json.loads(zlib.decompress(_drive_xor(enc, nonce, body)))
-    pad = b"".join(hmac.new(enc, nonce + i.to_bytes(4, "big"), hashlib.sha256).digest()
-                   for i in range((len(body) + 31) // 32))[:len(body)]
-    plain = (int.from_bytes(body, "little") ^ int.from_bytes(pad, "little")).to_bytes(len(body), "little")
-    return json.loads(zlib.decompress(plain, -15))
+    if status != 200:
+        raise DriveError("setup", "This device can't open the encrypted files in Google Drive")
+    return json.loads(zlib.decompress(base64.b64decode(out), -15))
+
+
+def _openssl():
+    """The OpenSSL that Python's own ssl module runs on, or None."""
+    import ctypes
+    import ssl  # noqa: F401 - on Windows this is what loads it, and what makes the packaged app bring it along
+
+    names = ("libcrypto-3.dll", "libcrypto-3-x64.dll", "libcrypto-3-arm64.dll", "libcrypto-1_1.dll")
+    for name in names if os.name == "nt" else ("libcrypto.so.3", "libcrypto.so.1.1"):
+        try:
+            lib = ctypes.CDLL(name)
+            break
+        except OSError:
+            continue
+    else:
+        return None
+    at, text, num = ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int
+    lib.EVP_CIPHER_CTX_new.restype = lib.EVP_aes_256_gcm.restype = at
+    lib.EVP_CIPHER_CTX_free.argtypes = [at]
+    lib.EVP_CIPHER_CTX_ctrl.argtypes = [at, num, num, at]
+    for way in ("Encrypt", "Decrypt"):
+        getattr(lib, f"EVP_{way}Init_ex").argtypes = [at, at, at, text, text]
+        getattr(lib, f"EVP_{way}Update").argtypes = [at, at, at, text, num]
+        getattr(lib, f"EVP_{way}Final_ex").argtypes = [at, at, at]
+    return lib
+
+
+def drive_vault(ask):
+    """A computer's answer to {vault}. Sealed data is nonce (12 bytes), text, signature (16): Apple's order as well."""
+    import ctypes
+
+    lib, seal = _openssl(), ask["vault"] == "seal"
+    if not lib:
+        return 501, ""
+    try:
+        key, data = base64.b64decode(ask["key"]), base64.b64decode(ask["data"], validate=True)
+    except ValueError:
+        return 403, ""
+    if not seal and len(data) < 28:
+        return 403, ""
+    nonce, body = (secrets.token_bytes(12), data) if seal else (data[:12], data[12:-16])
+    sign = ctypes.create_string_buffer(data[-16:] if not seal else b"", 16)
+    name, out, n = ask["name"].encode(), ctypes.create_string_buffer(len(body) + 16), ctypes.c_int()
+    init, update, final = (getattr(lib, f"EVP_{'Encrypt' if seal else 'Decrypt'}{x}")
+                           for x in ("Init_ex", "Update", "Final_ex"))
+    ctx = lib.EVP_CIPHER_CTX_new()
+    try:
+        ok = (init(ctx, lib.EVP_aes_256_gcm(), None, key, nonce) == 1
+              and update(ctx, None, ctypes.byref(n), name, len(name)) == 1
+              and update(ctx, out, ctypes.byref(n), body, len(body)) == 1
+              and (seal or lib.EVP_CIPHER_CTX_ctrl(ctx, 0x11, 16, sign) == 1)  # what the signature has to be
+              and final(ctx, ctypes.create_string_buffer(16), ctypes.byref(n)) == 1
+              and (not seal or lib.EVP_CIPHER_CTX_ctrl(ctx, 0x10, 16, sign) == 1))  # what it came to
+    finally:
+        lib.EVP_CIPHER_CTX_free(ctx)
+    if not ok:
+        return 501 if seal else 403, ""
+    text = out.raw[:len(body)]
+    return 200, base64.b64encode(nonce + text + sign.raw if seal else text).decode()
 
 
 def drive_http(ask, timeout=60):
-    """One request on a computer; the phone does the same with fetch. (0, "") when nothing answered."""
+    """One request on a computer; the phone's page does the same (talkOnce). (0, "") when nothing answered."""
     import urllib.error
     import urllib.request
 
+    if "vault" in ask:
+        return drive_vault(ask)
     data = ask["body"].encode() if ask.get("body") is not None else None
     req = urllib.request.Request(ask["url"], data=data, headers=ask["headers"], method=ask["method"])
     try:

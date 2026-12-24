@@ -22574,10 +22574,36 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
       const CLOUD_WRITES = /^(add|apply|block|coach_|complete|copy|delete|discard|exclude|import|move|pin|reorder|reset_s|resolve|restart|restore|save|schedule|set_(?!theme|weather)|skip|swap|toggle|undo|unshelve)/;
       let TALK = Promise.resolve(); // the engine holds one conversation at a time
       const cloudTalk = (what = "sync", text = "") => (TALK = TALK.catch(() => {}).then(() => talkOnce(what, text)));
+      // Sealing a file is a request like the others, answered by the system instead of the network: AES-256-GCM from iOS.
+      // Nothing here or in the engine may do it itself (see drive_key in endurance.py).
+      async function sealed({ vault, key, name, data }) {
+        if (!crypto.subtle) return [501, ""];
+        const bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)),
+          text = (...parts) => {
+            let s = "";
+            for (const u of parts) for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000));
+            return btoa(s);
+          },
+          seal = vault === "seal";
+        try {
+          const raw = bytes(data),
+            k = await crypto.subtle.importKey("raw", bytes(key), "AES-GCM", false, [seal ? "encrypt" : "decrypt"]),
+            iv = seal ? crypto.getRandomValues(new Uint8Array(12)) : raw.subarray(0, 12),
+            how = { name: "AES-GCM", iv, additionalData: new TextEncoder().encode(name) };
+          if (seal) return [200, text(iv, new Uint8Array(await crypto.subtle.encrypt(how, k, raw)))];
+          return [200, text(new Uint8Array(await crypto.subtle.decrypt(how, k, raw.subarray(12))))];
+        } catch {
+          return [seal ? 501 : 403, ""];
+        }
+      }
       async function talkOnce(what, said) {
         if (!MOBILE) return call("drive_sync", what, said);
         let r = await call("drive_step", null, said, what);
         while (r.ask) {
+          if (r.ask.vault) {
+            r = await call("drive_step", ...(await sealed(r.ask)));
+            continue;
+          }
           let status = 0,
             text = "";
           try {
