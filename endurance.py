@@ -16205,9 +16205,9 @@ DRIVE_TOKEN = "https://oauth2.googleapis.com/token"
 DRIVE_REVOKE = "https://oauth2.googleapis.com/revoke"
 DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.appdata"
 # Google lets nobody in without a key of the app's own. A phone's is only a name (an "iOS" client: no secret, so it can
-# stand here), empty until there is one. A computer's comes with a secret: the Windows build puts it in this file beside
-# the engine (release.yml), it is in neither repository, and the athlete's own file works as well.
-DRIVE_PHONE = ""
+# stand here); without one a phone can't log in by itself. A computer's comes with a secret: the Windows build puts it in
+# this file beside the engine (release.yml), it is in neither repository, and the athlete's own file works as well.
+DRIVE_PHONE = "658379797637-fsp8ffo3stt3jlppgt2slmc2ruc7dr2d.apps.googleusercontent.com"
 DRIVE_KEY_FILE = "drive-client.json"
 DRIVE_FILE = re.compile(r"massif-([bdh])-([0-9a-f]+)-(\d+)$")
 DRIVE_KEEP = 20  # "d" files a device leaves behind before it sums them up in one new "b"
