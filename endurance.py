@@ -10273,6 +10273,7 @@ class Api:
         self._wx = None  # latest forecast (Open-Meteo hourly, last ~3 months + next 10 days), handed over by the UI
         self._hub = None
         self._drive_gen, self._drive_access, self._drive_wait = None, "", False
+        self._drive_asked, self._drive_wanted = None, set()  # the login under way; hubs that would like to join
         self._drive_busy, self._drive_http = threading.Lock(), drive_http
         self._window = None
         self._backup = backup_db(db_path) if db_path != ":memory:" else None
@@ -14258,7 +14259,7 @@ class Api:
         pr = self._peer(peer)
         if not pr:
             return dict(peer=None, host="", code="", mark=current_rev(self._db), body=None)
-        skip = [tuple(e) for e in pr["echo"]]
+        skip, login = [tuple(e) for e in pr["echo"]], self._drive_pass_on()
         return dict(
             peer=pr["id"],
             host=pr["host"],
@@ -14267,13 +14268,18 @@ class Api:
             body=dict(
                 since=pr["remote_rev"],
                 device=this_device(P),
-                want_drive=not self._drive().get("code"),
+                want_drive=self._drive_wants(),
+                has_drive=bool(login),
                 changes=collect_changes(self._db, pr["pushed_rev"], skip),
+                # the login itself only goes to a hub that asked for it, which it does when it hears there is one
+                **(dict(drive=login) if login and pr["id"] in self._drive_wanted else {}),
             ),
         )
 
     @_locked
     def sync_response(self, resp, mark, peer=None):
+        """Takes in what the hub answered. `again`: the hub wants something this device has yet to send, so go once
+        more."""
         pr = self._peer(peer)
         if not pr:
             return dict(ok=False, error="That PC isn't paired any more.")
@@ -14282,12 +14288,10 @@ class Api:
         # this peer's own so they are never sent back to it
         mine = dict(pr)
         n, before, after = self._merge(resp["changes"])
-        box = resp.get("drive")
-        if box and not self._drive().get("code"):
-            self._drive_save(self._drive_fresh(
-                box["client"], box["refresh"], box["code"], seen=box["seen"],
-                who={**box["who"], box["tag"]: box["name"]}, pushed=int(mark),
-                echo=[[before, after]] if after > before else []))
+        if resp.get("drive") and self._drive_wants():
+            self._drive_take(resp["drive"], int(mark), before, after)
+        again = bool(resp.get("want_drive") and self._drive_pass_on() and pid not in self._drive_wanted)
+        (self._drive_wanted.add if again else self._drive_wanted.discard)(pid)
         pr = self._peer(pid)  # load_profile rebuilt the list; an unsaved placeholder is not in it
         if pr is None:
             pr = mine
@@ -14300,7 +14304,8 @@ class Api:
             echo=[[before, after]] if after > before else [],
         )
         save_profile(self._db, touch=False)
-        return dict(ok=True, received=n, sent=resp.get("received", 0), hub=pr["name"] or resp.get("name", ""))
+        return dict(ok=True, received=n, sent=resp.get("received", 0), hub=pr["name"] or resp.get("name", ""),
+                    again=again)
 
     def _merge(self, ch):
         """Another device's changes into this database. Returns how many, and the revs they were stamped with."""
@@ -14374,7 +14379,7 @@ class Api:
             error="; ".join(bad),
         )
 
-    def _sync_one(self, pid, budget=30):
+    def _sync_one(self, pid, budget=30, more=True):
         req = self.sync_request(pid)
         if not req["code"]:
             return dict(ok=False, error="This device isn't paired with another one yet.")
@@ -14395,7 +14400,11 @@ class Api:
                 return dict(ok=False, error=f"Found it at {host} but the sync didn't finish. Try again.")
         if status != 200:
             return dict(ok=False, error=data.get("error") or f"The other device replied {status}")
-        return dict(**self.sync_response(data, req["mark"], pid), moved=moved)
+        r = self.sync_response(data, req["mark"], pid)
+        if r.get("again") and more:
+            r2 = self._sync_one(pid, budget, more=False)
+            r = dict(r, received=r["received"] + r2.get("received", 0), sent=r["sent"] + r2.get("sent", 0))
+        return dict(r, moved=moved)
 
     def find_hubs(self):
         """Devices advertising a hub on this network right now. The pairing screen lists these by name so
@@ -14465,10 +14474,19 @@ class Api:
             save_profile(self._db, touch=False)
             back = collect_changes(self._db, int(body.get("since") or 0), [(before, after)] if after > before else [])
             out = dict(changes=back, received=n, name=P["name"], device=this_device(P))
-            if body.get("want_drive") and self._drive_pass_on():
+            joined = bool(body.get("drive") and self._drive_wants())
+            if joined:
+                # what lies in the mailbox came along with this sync, and the other device has all of ours up to
+                # `since`: go on from there
+                self._drive_take(body["drive"], int(body.get("since") or 0) or None, before, after)
+            elif body.get("want_drive") and self._drive_pass_on():
                 out["drive"] = self._drive_pass_on()
+            elif body.get("has_drive") and self._drive_wants():
+                out["want_drive"] = True
         if n and self._window:
             self._window.evaluate_js(f"window.onSynced && onSynced({n})")
+        if joined and self._window:
+            self._window.evaluate_js("window.onDriveJoined && onDriveJoined()")
         return out
 
     @_locked
@@ -14537,23 +14555,34 @@ class Api:
         return dict(dict(client=client, refresh=refresh, code=code, tag=secrets.token_hex(5), seq=0, deltas=0,
                          pushed=None, echo=[], seen={}, who={}, last="", error=""), **more)
 
+    def _drive_key(self):
+        """The key a computer logs in with: the athlete's own, or the one built into the app. A phone's has no secret
+        and Google takes it from a phone only."""
+        own = self._drive().get("client")
+        if own and own[1]:
+            return own
+        try:
+            with open(resource(DRIVE_KEY_FILE), encoding="utf-8") as f:
+                return drive_client(f.read())
+        except (OSError, ValueError):
+            return None
+
     @_locked
     def drive_state(self):
         st = self._drive()
         on = bool(st.get("refresh") and st.get("code"))
-        return dict(on=on, waiting=bool(st.get("refresh")) and not on, has_client=bool(st.get("client")),
+        return dict(on=on, waiting=bool(st.get("refresh")) and not on, has_client=bool(self._drive_key()),
+                    can_login=bool(DRIVE_PHONE), left=bool(st.get("left")), dead=bool(st.get("dead")),
                     last=st.get("last", ""), error=st.get("error", ""), who=sorted(set(st.get("who", {}).values())),
-                    code="-".join(re.findall(".{1,4}", st["code"])) if on else "", paired=bool(self._peer_view()))
+                    code="-".join(re.findall(".{1,4}", st["code"])) if on else "",
+                    paired=bool(self._peer_view() or self._hub))
 
     def _drive_ask(self, method, url, body=None, kind=None):
         """One request, answered: refreshes the login first when it has run out, and says in words what went wrong."""
         for attempt in (0, 1):
             if not self._drive_access or attempt:
                 st = self._drive()
-                form = dict(client_id=st["client"][0], client_secret=st["client"][1], refresh_token=st["refresh"],
-                            grant_type="refresh_token")
-                code, text = yield dict(method="POST", url=DRIVE_TOKEN, body=urllib.parse.urlencode(form),
-                                        headers={"Content-Type": "application/x-www-form-urlencoded"})
+                code, text = yield drive_form(st["client"], refresh_token=st["refresh"], grant_type="refresh_token")
                 if not code:
                     raise DriveError("offline", "No connection to Google Drive")
                 if code != 200:
@@ -14664,7 +14693,7 @@ class Api:
         for f in [f for f in raw if f["tag"] == st["tag"] and read and f["seq"] < read - 6 * 3600]:
             yield from self._drive_ask("DELETE", f"{DRIVE_API}/{f['id']}")
         trouble = "Some files here were left with another Drive code and can't be read" if locked_out else ""
-        self._drive_note(st, mark, last=dt.datetime.now().isoformat(timespec="seconds"), error=trouble)
+        self._drive_note(st, mark, last=dt.datetime.now().isoformat(timespec="seconds"), error=trouble, dead=False)
         return dict(ok=True, received=got, sent=sent)
 
     def _drive_note(self, st, mark, **more):
@@ -14677,18 +14706,77 @@ class Api:
             yield from self._drive_ask("DELETE", f"{DRIVE_API}/{f['id']}")
         yield dict(method="POST", url=DRIVE_REVOKE, body=urllib.parse.urlencode(dict(token=self._drive()["refresh"])),
                    headers={"Content-Type": "application/x-www-form-urlencoded"})
-        self._drive_save({})
+        self._drive_leave()
         return dict(ok=True)
+
+    def _drive_page(self, client, back):
+        """The address of Google's login page. What it was asked with is remembered: only the answer to this very
+        question counts, and nobody who overhears it can use it."""
+        state, verifier = secrets.token_urlsafe(16), secrets.token_urlsafe(48)
+        self._drive_asked = dict(client=client, back=back, state=state, verifier=verifier)
+        proof = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
+        return f"{DRIVE_LOGIN}?" + urllib.parse.urlencode(dict(
+            client_id=client[0], redirect_uri=back, response_type="code", scope=DRIVE_SCOPE, state=state,
+            access_type="offline", prompt="consent", code_challenge_method="S256", code_challenge=proof))
+
+    def _drive_enter(self, url):
+        """Google sent the athlete back to `url`: turn that into a login that lasts, then open the mailbox."""
+        asked, self._drive_asked = self._drive_asked or {}, None
+        got = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(url or "").query))
+        if not got.get("code") or got.get("state") != asked.get("state"):
+            return dict(ok=False, error="Google was not connected", cancelled=True)
+        code, text = yield drive_form(asked["client"], code=got["code"], code_verifier=asked["verifier"],
+                                      redirect_uri=asked["back"], grant_type="authorization_code")
+        new = json.loads(text) if code == 200 else {}
+        if DRIVE_SCOPE not in new.get("scope", DRIVE_SCOPE).split():
+            return dict(ok=False, error="Google was connected without its box for app data ticked. Try again and tick "
+                        "it.")
+        if not new.get("refresh_token"):
+            return dict(ok=False, error=f"Google didn't hand over a login ({code or 'no connection'})")
+        was, self._drive_access = self._drive(), new["access_token"]
+        self._drive_save(self._drive_fresh(asked["client"], new["refresh_token"], ""))
+        return (yield from self._drive_unlock(was=was if was.get("code") else None))
+
+    def _drive_unlock(self, code="", start_over=False, was=None):
+        """The last step of connecting: a code of its own for an empty folder, or the one the other devices use.
+        `was` is what this device held before its login ran out: if its code still fits, it goes on where it was."""
+        files = yield from self._drive_files()
+        if start_over:
+            for f in files:
+                yield from self._drive_ask("DELETE", f"{DRIVE_API}/{f['id']}")
+            files = []
+        st, code = self._drive(), was["code"] if was else re.sub(r"[^A-Z2-7]", "", (code or "").upper())
+        if files:
+            if not code:
+                return dict(ok=False, need="code", error="")
+            _, text = yield from self._drive_ask("GET", f"{DRIVE_API}/{files[-1]['id']}?alt=media")
+            try:
+                drive_open(code, files[-1]["name"], text)
+            except DriveError:
+                return dict(ok=False, need="code", error="" if was else "That code doesn't open what is in your Drive")
+            if was:
+                st = dict(was, client=st["client"], refresh=st["refresh"])
+        elif not was:
+            code = base64.b32encode(secrets.token_bytes(15)).decode()
+        self._drive_save(dict(st, code=code))
+        return (yield from self._drive_talk())
 
     @_locked
     def drive_step(self, status=None, text="", what="sync"):
         """Drives one visit from outside: called with nothing it begins and answers {ask: a request}; called with that
-        request's status and text it goes on, until it answers {done: the result}."""
+        request's status and text it goes on, until it answers {done: the result}. `what`: sync, wipe, or a step of
+        connecting, with what it needs in `text`: login (the address Google sent back to), code, over (no code, and
+        what is there may go)."""
         try:
             if status is None:
-                if not self._drive().get("refresh") or not (self._drive().get("code") or what == "wipe"):
+                st = self._drive()
+                if what != "login" and not (st.get("refresh") and (st.get("code") or what != "sync")):
                     return dict(done=dict(ok=False, off=True, error="Google Drive isn't connected on this device"))
-                self._drive_gen = self._drive_wipe() if what == "wipe" else self._drive_talk()
+                self._drive_gen = (
+                    self._drive_enter(text) if what == "login"
+                    else self._drive_unlock(text, what == "over") if what in ("code", "over")
+                    else self._drive_wipe() if what == "wipe" else self._drive_talk()
+                )
                 return dict(ask=next(self._drive_gen))
             if not self._drive_gen:
                 return dict(done=dict(ok=False, error="Nothing to go on with"))
@@ -14699,36 +14787,45 @@ class Api:
         except DriveError as e:
             self._drive_gen, self._drive_access = None, ""
             if e.kind != "offline":
-                self._drive_save(dict(self._drive(), error=str(e)))
+                self._drive_save(dict(self._drive(), error=str(e), dead=e.kind == "login"))
             return dict(done=dict(ok=False, kind=e.kind, error=str(e)))
 
-    def drive_sync(self, what="sync"):
+    def drive_sync(self, what="sync", text=""):
         """A whole visit, on a computer. Not @_locked: it waits on the network, and each step takes the lock itself."""
-        if not self._drive_busy.acquire(blocking=False):
+        if not self._drive_busy.acquire(blocking=what != "sync"):
             return dict(ok=True, busy=True, received=0, sent=0)
         try:
-            r = self.drive_step(None, "", what)
+            r = self.drive_step(None, text, what)
             while "ask" in r:
                 r = self.drive_step(*self._drive_http(r["ask"]))
             return r["done"]
         finally:
             self._drive_busy.release()
 
+    @_locked
+    def drive_login(self):
+        """Where a phone sends the athlete to log in, and the kind of address (`scheme`) that leads back into the app.
+        The page opens it (window.EcLogin) and brings the answer to drive_step as "login"."""
+        if not DRIVE_PHONE:
+            return dict(ok=False, error="This version can't log in to Google itself")
+        scheme = ".".join(reversed(DRIVE_PHONE.split(".")))
+        return dict(ok=True, scheme=scheme, url=self._drive_page([DRIVE_PHONE, ""], f"{scheme}:/oauth2redirect"))
+
     def drive_connect(self, client=None, open_url=None):
-        """Log in to Google in the athlete's own browser, then start or join the mailbox. `client` is the text of the
-        file Google's console hands out. Not @_locked: it waits for a person."""
+        """The same on a computer: in the athlete's own browser, which comes back to a little server here. `client` is
+        the text of the file Google's console hands out. Not @_locked: it waits for a person."""
         import webbrowser
         from http.server import BaseHTTPRequestHandler, HTTPServer
 
         if IS_PHONE:
             return dict(ok=False, error="Connect on your computer. The phone joins by itself over Wi-Fi.")
         try:
-            who = drive_client(client) if client else self._drive().get("client")
+            who = drive_client(client) if client else self._drive_key()
         except ValueError as e:
             return dict(ok=False, error=str(e))
         if not who:
             return dict(ok=False, need="client", error="Google needs a key file for this app first")
-        got, state, verifier = {}, secrets.token_urlsafe(16), secrets.token_urlsafe(48)
+        got, asked = [], {}
 
         class Back(BaseHTTPRequestHandler):
             def log_message(self, *a):
@@ -14736,8 +14833,8 @@ class Api:
 
             def do_GET(self):
                 q = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(self.path).query))
-                if q.get("state") == state:  # anything else is not the answer to our question
-                    got.update(q)
+                if q.get("state") == asked["state"]:  # anything else is not the answer to our question
+                    got.append(self.path)
                 say_ = "You can close this tab and go back to" if q.get("code") else "Nothing was connected. Back to"
                 body = (f"<!doctype html><meta charset=utf-8><title>{APP}</title>"
                         f"<p style='font:18px system-ui;margin:3em'>{say_} {APP}.").encode()
@@ -14749,72 +14846,24 @@ class Api:
 
         srv = HTTPServer(("127.0.0.1", 0), Back)
         srv.timeout = 0.5
-        back = f"http://127.0.0.1:{srv.server_address[1]}"
-        ask = dict(client_id=who[0], redirect_uri=back, response_type="code", scope=DRIVE_SCOPE, state=state,
-                   access_type="offline", prompt="consent", code_challenge_method="S256", code_challenge=base64
-                   .urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("="))
+        with self._lock:
+            page = self._drive_page(who, f"http://127.0.0.1:{srv.server_address[1]}")
+            asked.update(self._drive_asked)
         self._drive_wait = True
         try:
-            (open_url or webbrowser.open)(f"{DRIVE_LOGIN}?{urllib.parse.urlencode(ask)}")
+            (open_url or webbrowser.open)(page)
             end = time.time() + 300
             while not got and self._drive_wait and time.time() < end:
                 srv.handle_request()
         finally:
             srv.server_close()
-        if not got.get("code"):
-            return dict(ok=False, error="Google was not connected" if got or self._drive_wait else "", cancelled=True)
-        form = dict(client_id=who[0], client_secret=who[1], code=got["code"], code_verifier=verifier, redirect_uri=back,
-                    grant_type="authorization_code")
-        code, text = self._drive_http(dict(method="POST", url=DRIVE_TOKEN, body=urllib.parse.urlencode(form),
-                                           headers={"Content-Type": "application/x-www-form-urlencoded"}))
-        new = json.loads(text) if code == 200 else {}
-        if DRIVE_SCOPE not in new.get("scope", DRIVE_SCOPE).split():
-            return dict(ok=False, error="Google was connected without its box for app data ticked. Try again and tick "
-                        "it.")
-        if not new.get("refresh_token"):
-            return dict(ok=False, error=f"Google didn't hand over a login ({code or 'no connection'})")
-        with self._lock:
-            self._drive_access = new["access_token"]
-            self._drive_save(self._drive_fresh(who, new["refresh_token"], ""))
-        return self.drive_code("")
+        if not got:
+            return dict(ok=False, error="Google was not connected" if self._drive_wait else "", cancelled=True)
+        return self.drive_sync("login", got[0])
 
     def drive_cancel(self):
         self._drive_wait = False
         return dict(ok=True)
-
-    def drive_code(self, code, start_over=False):
-        """The last step of connecting: a code of its own for an empty folder, or the one the other devices use."""
-        listed, talk = [], self._drive_files()
-        try:
-            ask = next(talk)
-            while True:
-                ask = talk.send(self._drive_http(ask))
-        except StopIteration as e:
-            listed = e.value
-        except DriveError as e:
-            return dict(ok=False, kind=e.kind, error=str(e))
-        st = self._drive()
-        if listed and start_over:
-            for f in listed:
-                self._drive_http(dict(method="DELETE", url=f"{DRIVE_API}/{f['id']}", body=None,
-                                      headers={"Authorization": f"Bearer {self._drive_access}"}))
-            listed = []
-        if listed:
-            code = re.sub(r"[^A-Z2-7]", "", (code or "").upper())
-            if not code:
-                return dict(ok=False, need="code", error="")
-            f = listed[-1]
-            _, text = self._drive_http(dict(method="GET", url=f"{DRIVE_API}/{f['id']}?alt=media", body=None,
-                                            headers={"Authorization": f"Bearer {self._drive_access}"}))
-            try:
-                drive_open(code, f["name"], text)
-            except DriveError:
-                return dict(ok=False, need="code", error="That code doesn't open what is in your Drive")
-        else:
-            code = base64.b32encode(secrets.token_bytes(15)).decode()
-        with self._lock:
-            self._drive_save(dict(st, code=code))
-        return self.drive_sync()
 
     @_locked
     def drive_native(self):
@@ -14826,16 +14875,40 @@ class Api:
     @_locked
     def drive_off(self):
         """Leave the mailbox on this device. What is there stays for the others."""
-        client = self._drive().get("client")
-        self._drive_save(dict(client=client) if client else {})
-        self._drive_gen, self._drive_access = None, ""
+        self._drive_leave()
         return dict(ok=True)
+
+    @_locked
+    def drive_join(self):
+        """The athlete wants this device in after all: the next paired device that is connected may let it in."""
+        st = self._drive()
+        if st.pop("left", None):
+            self._drive_save(st)
+        return dict(ok=True)
+
+    def _drive_leave(self):
+        """`left` keeps the next Wi-Fi sync from quietly bringing back what the athlete has just switched off."""
+        client = self._drive().get("client")
+        self._drive_save(dict(client=client, left=True) if client else dict(left=True))
+        self._drive_gen, self._drive_access = None, ""
+
+    def _drive_wants(self):
+        """Would a login from a paired device help here? Also when the one it has came to an end."""
+        st = self._drive()
+        return not st.get("left") and (not st.get("code") or bool(st.get("dead")))
+
+    def _drive_take(self, box, pushed, before, after):
+        """Join with what another device passed on. `pushed`: up to where the others have what is here."""
+        self._drive_access = ""
+        self._drive_save(self._drive_fresh(
+            box["client"], box["refresh"], box["code"], seen=box["seen"], who={**box["who"], box["tag"]: box["name"]},
+            pushed=pushed, echo=[[before, after]] if after > before else []))
 
     def _drive_pass_on(self):
         """What a paired device needs to join: the login, the code, and how far this one has read. It has just been
         given all of that over Wi-Fi, so it starts from here instead of reading the folder from the beginning."""
         st = self._drive()
-        if not (st.get("refresh") and st.get("code")) or st.get("pushed") is None:
+        if not (st.get("refresh") and st.get("code")) or st.get("pushed") is None or st.get("dead"):
             return None
         return dict({k: st[k] for k in ("client", "refresh", "code", "who")},
                     seen={**st["seen"], st["tag"]: st["seq"]}, name=this_device(P)["name"], tag=st["tag"])
@@ -16118,8 +16191,8 @@ def asset_manifest():
 # ---------------------------------------------------------------- sync through the athlete's own Google Drive
 # Wi-Fi sync needs both devices awake on one network. This is the other way: each device leaves what it changed as small
 # files in a folder of the athlete's own Drive that only this app can open (the appDataFolder) and picks up what the
-# others left. There is still no server of ours. The files are sealed with a key Google never sees; key and login go
-# from the computer to the phone over the Wi-Fi pairing, so the phone has nothing to log in to.
+# others left. There is still no server of ours. The files are sealed with a key Google never sees. The athlete logs in
+# on one device, phone or computer; paired devices are given login and key over Wi-Fi and have nothing to log in to.
 # A device writes only files of its own (`tag`, numbered), so two can never overwrite each other. A "b" file is all a
 # device has, a "d" file what changed after the one before it. The later edit wins here, whoever made it: a file can be
 # days old, and "the phone is the authority", the rule over Wi-Fi, would bring old rows back.
@@ -16131,6 +16204,11 @@ DRIVE_LOGIN = "https://accounts.google.com/o/oauth2/v2/auth"
 DRIVE_TOKEN = "https://oauth2.googleapis.com/token"
 DRIVE_REVOKE = "https://oauth2.googleapis.com/revoke"
 DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.appdata"
+# Google lets nobody in without a key of the app's own. A phone's is only a name (an "iOS" client: no secret, so it can
+# stand here), empty until there is one. A computer's comes with a secret: the Windows build puts it in this file beside
+# the engine (release.yml), it is in neither repository, and the athlete's own file works as well.
+DRIVE_PHONE = ""
+DRIVE_KEY_FILE = "drive-client.json"
 DRIVE_FILE = re.compile(r"massif-([bdh])-([0-9a-f]+)-(\d+)$")
 DRIVE_KEEP = 20  # "d" files a device leaves behind before it sums them up in one new "b"
 
@@ -16199,6 +16277,13 @@ def drive_http(ask, timeout=60):
         return e.code, e.read().decode("utf-8", "replace")
     except (urllib.error.URLError, OSError, ValueError):
         return 0, ""
+
+
+def drive_form(client, **form):
+    """A request to Google's login. A phone's key has no secret, and an empty one would be a wrong one."""
+    key = dict(client_id=client[0], **(dict(client_secret=client[1]) if client[1] else {}))
+    return dict(method="POST", url=DRIVE_TOKEN, body=urllib.parse.urlencode({**key, **form}),
+                headers={"Content-Type": "application/x-www-form-urlencoded"})
 
 
 def drive_client(text):

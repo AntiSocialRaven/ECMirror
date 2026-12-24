@@ -22571,9 +22571,11 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         CLOUD_T = 0,
         CLOUD_SAID = "";
       const CLOUD_WRITES = /^(add|apply|block|coach_|complete|copy|delete|discard|exclude|import|move|pin|reorder|reset_s|resolve|restart|restore|save|schedule|set_(?!theme|weather)|skip|swap|toggle|undo|unshelve)/;
-      async function cloudTalk(what = "sync") {
-        if (!MOBILE) return call("drive_sync", what);
-        let r = await call("drive_step", null, "", what);
+      let TALK = Promise.resolve(); // the engine holds one conversation at a time
+      const cloudTalk = (what = "sync", text = "") => (TALK = TALK.catch(() => {}).then(() => talkOnce(what, text)));
+      async function talkOnce(what, said) {
+        if (!MOBILE) return call("drive_sync", what, said);
+        let r = await call("drive_step", null, said, what);
         while (r.ask) {
           let status = 0,
             text = "";
@@ -22628,26 +22630,36 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
             const m = Math.round((Date.now() - new Date(iso)) / 60000);
             return m < 1 ? "just now" : m < 60 ? `${m} min ago` : new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
           },
-          sealed = "Each device leaves its changes in a hidden folder of your own Google Drive and picks up the others'. They are sealed first, so Google can't read them.";
+          sealed = "Each device leaves its changes in a hidden folder of your own Google Drive and picks up the others'. They are sealed first, so Google can't read them.",
+          here = MOBILE ? st.can_login && window.EcLogin : st.has_client, // can this device log in by itself?
+          byPhone = !MOBILE && st.can_login, // the way that needs nothing from anyone
+          login = `<button type="button" class="btn primary" id="drvGo">${I("refresh")}${st.waiting ? "Finish connecting" : "Connect Google Drive"}</button>`,
+          rejoin = (who) => (st.left ? `<button type="button" class="btn" id="drvJoin">${I("wifi")}Let ${who} join again</button>` : "");
         el.innerHTML = `<div class="card-h"><div><h3>${I("refresh")} Google Drive</h3>
       <div class="sub">Sync when your devices are never on at the same time, or not on the same Wi-Fi.</div></div></div>
     <div class="card-b">${
       st.on
         ? `<div class="row wrap"><div class="grow"><b>${st.error ? "Needs attention" : "On"}</b>
           <div class="small muted">${st.last ? `Last synced ${esc(ago(st.last))}` : "Not synced yet"}${st.who.length ? `, with ${esc(st.who.join(", "))}` : ""}</div></div>
-          <button type="button" class="btn primary" id="drvNow">${I("refresh")}Sync now</button></div>
+          ${st.dead ? "" : `<button type="button" class="btn primary" id="drvNow">${I("refresh")}Sync now</button>`}</div>
         ${st.error ? `<div class="flags" style="margin-top:12px"><b>${I("info")} Drive sync stopped</b><span>${esc(st.error)}</span></div>` : ""}
-        <p class="small muted" style="margin:12px 0 0">${sealed} ${MOBILE ? "" : "A phone paired with this PC over Wi-Fi joins by itself at their next sync."}</p>
+        ${st.dead && here ? `<button type="button" class="btn primary" id="drvAgain" style="margin-top:10px">${I("refresh")}Connect again</button>` : st.dead ? `<p class="small" style="margin:10px 0 0">Connect again on ${MOBILE ? "your PC" : "your iPhone"}, under Profile &amp; settings. This ${MOBILE ? "phone" : "PC"} gets the new login at the next Wi-Fi sync.</p>` : ""}
+        <p class="small muted" style="margin:12px 0 0">${sealed} A ${MOBILE ? "PC paired with this phone" : "phone paired with this PC"} over Wi-Fi joins by itself at their next sync.</p>
         <details class="manual" style="margin-top:10px"><summary class="small muted">Add a computer, or leave</summary>
           <p class="small muted" style="margin:8px 0 4px">Another computer needs this code when you connect it:</p><div class="pair-code" style="font-size:var(--fs-lg)">${esc(st.code)}</div>
           <p class="small muted" style="margin:8px 0 0">Without the code nobody can read the files, you included. Keep it if this is your only device.</p>
-          <div class="row wrap" style="margin-top:10px">${st.error && !MOBILE ? `<button type="button" class="btn sm" id="drvAgain">Connect again</button>` : ""}<button type="button" class="btn sm" id="drvOff">Leave on this device</button>
+          <div class="row wrap" style="margin-top:10px"><button type="button" class="btn sm" id="drvOff">Leave on this device</button>
           <button type="button" class="btn sm danger" id="drvWipe">${I("trash")}Remove everything from Drive</button></div></details>`
-        : MOBILE
-          ? `<p class="muted" style="margin:0">Connect Google Drive in Massif on your PC, under Profile &amp; settings. This phone joins by itself the next time the two sync over Wi-Fi, and needs no login.</p>
+        : here || st.waiting
+          ? `<p class="muted" style="margin:0 0 12px">${sealed}</p>${login}
+          <p class="small muted" style="margin:10px 0 0">You log in on Google's own page. Massif only gets its own folder and can't see any of your files. ${MOBILE ? "A PC paired with this phone" : "A phone paired with this PC"} then joins by itself.</p>`
+          : MOBILE
+            ? `<p class="muted" style="margin:0 0 ${st.left ? 12 : 0}px">Connect Google Drive in Massif on your PC, under Profile &amp; settings. This phone joins by itself the next time the two sync over Wi-Fi, and needs no login.</p>${rejoin("this phone")}
           ${st.paired ? "" : `<p class="small muted" style="margin:8px 0 0">It isn't paired with a PC yet: do that first, above.</p>`}`
-          : `<p class="muted" style="margin:0 0 12px">${sealed}</p>
-          <button type="button" class="btn primary" id="drvGo">${I("refresh")}${st.waiting ? "Finish connecting" : "Connect Google Drive"}</button>`
+            : byPhone
+              ? `<p class="muted" style="margin:0 0 12px">Connect it on your iPhone: Profile &amp; settings, Google Drive. This PC joins by itself the next time the two sync over Wi-Fi.${st.paired ? "" : ` They aren't paired yet: switch on "Host the sync here", above.`}</p>
+          <div class="row wrap">${rejoin("this PC")}<button type="button" class="btn" id="drvGo">No iPhone? Log in here</button></div>`
+              : `<p class="muted" style="margin:0 0 12px">${sealed}</p>${login}`
     }</div>`;
         const on = (id, fn) => $(id) && ($(id).onclick = fn);
         on("#drvNow", async () => {
@@ -22655,8 +22667,13 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
           if (r.ok && !r.received) toast("Up to date", r.sent ? `${r.sent} change${r.sent === 1 ? "" : "s"} sent` : "Nothing new on either side");
           else if (!r.ok && r.kind === "offline") toast("No connection to Google Drive", "Your changes are kept and go out next time.", "info");
         });
-        on("#drvGo", () => (st.waiting ? driveCode() : driveConnect(st)));
+        on("#drvGo", async () => (st.waiting ? driveResult(await cloudTalk("code")) : driveConnect(st)));
         on("#drvAgain", () => driveConnect(st));
+        on("#drvJoin", async () => {
+          await call("drive_join");
+          drawDrive();
+          toast("Ready to join", `At the next Wi-Fi sync with ${MOBILE ? "your PC" : "your phone"}.`, "info");
+        });
         on("#drvOff", async () => {
           if (!(await confirmBox("Leave Google Drive sync?", "This device stops syncing through Google Drive. Everything on it stays, and so does what your other devices use.", "Leave", false))) return;
           await call("drive_off");
@@ -22674,7 +22691,34 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         BOOT = await call("boot");
         drawDrive();
       }
+      // the computer's engine calls this when a paired phone has let it in
+      window.onDriveJoined = async () => {
+        await driveChanged();
+        toast("Google Drive sync is on", "Your phone passed the login on. This PC now syncs when the two aren't on the same Wi-Fi, too.");
+        cloudSoon(500);
+      };
+      const driveBusy = (title, text, stop) =>
+        modal(
+          `<div class="modal-h"><h3>${title}</h3></div><div class="modal-b"><div class="row"><div class="spin sm"></div><div>${text}</div></div></div>
+    ${stop ? `<div class="modal-f"><span class="grow"></span><button class="btn" id="drvStop">Cancel</button></div>` : ""}`,
+          { width: 460, locked: true },
+        );
+      // on a phone Google's page opens over the app and closes with an address: the answer, for the engine to read
+      async function drivePhone() {
+        const ask = await call("drive_login");
+        if (!ask.ok) return toast("Google Drive isn't connected", ask.error, "bad");
+        const back = await window.EcLogin.open(ask.url, ask.scheme).catch((e) => (toast("Google's page didn't open", String((e && e.message) || e), "bad"), ""));
+        if (!back) return; // closed it: that is an answer too
+        driveBusy("Connecting", "Leaving your training in your Drive, sealed. The first time takes a moment.");
+        await new Promise((ok) => setTimeout(ok, 60)); // Python holds this thread: let the words appear first
+        const r = await cloudTalk("login", back).catch((e) => ({ ok: false, error: String((e && e.message) || e) }));
+        closeModal();
+        await driveResult(r);
+        // the PC is let in over Wi-Fi: now, if it happens to be on. If it isn't, their next sync does it
+        if (r.ok && BOOT.peers?.length) call("sync_now").then((x) => x.ok && refreshAll()).catch(() => {});
+      }
       function driveConnect(st) {
+        if (MOBILE) return drivePhone();
         if (st.has_client) return driveLogin();
         // Google lets an app in only with a key of its own, made once by whoever runs it
         const m = modal(
@@ -22693,11 +22737,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         };
       }
       async function driveLogin(key) {
-        const m = modal(
-          `<div class="modal-h"><h3>Finish in your browser</h3></div><div class="modal-b"><div class="row"><div class="spin sm"></div><div>Google is asking whether Massif may keep its own data in your Drive. It can't see any of your other files.</div></div></div>
-    <div class="modal-f"><span class="grow"></span><button class="btn" id="drvStop">Cancel</button></div>`,
-          { width: 460, locked: true },
-        );
+        const m = driveBusy("Finish in your browser", "Google is asking whether Massif may keep its own data in your Drive. It can't see any of your other files.", true);
         $("#drvStop", m).onclick = () => call("drive_cancel");
         const r = await call("drive_connect", key || null);
         closeModal();
@@ -22713,7 +22753,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
       function driveCode(error = "") {
         const m = modal(
           `<div class="modal-h"><h3>Enter the Drive code</h3><button class="icon-btn" data-close aria-label="Close">${I("x")}</button></div>
-    <form class="modal-b" id="drvF" autocomplete="off"><p style="margin:0 0 12px">Another device already syncs through this Google Drive. Its code is in Massif there, under Profile &amp; settings, Google Drive, "Add a computer".</p>
+    <form class="modal-b" id="drvF" autocomplete="off"><p style="margin:0 0 12px">Another device already syncs through this Google Drive. Its code is in Massif there, under Profile &amp; settings, Google Drive, "Add a computer".${BOOT.peers?.length ? " Or close this and sync the two over Wi-Fi: then this one gets the code by itself." : ""}</p>
       <label class="field full"><span>Drive code</span><input name="code" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH-…"></label>
       ${error ? `<div class="flags" style="margin-top:12px"><b>${I("info")} That didn't fit</b><span>${esc(error)}</span></div>` : ""}</form>
     <div class="modal-f"><button class="btn" id="drvFresh">I don't have it</button><span class="grow"></span><button class="btn primary" id="drvOk">${I("check")}Connect</button></div>`,
@@ -22722,7 +22762,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         const f = $("#drvF", m),
           send = async (code, fresh) => {
             $("#drvOk", m) && ($("#drvOk", m).disabled = true);
-            const r = await call("drive_code", code, fresh);
+            const r = await cloudTalk(fresh ? "over" : "code", code);
             closeModal();
             driveResult(r);
           };
@@ -22968,7 +23008,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         ["Apple Health", "If you allow it, Massif reads workouts, heart rate, resting heart rate, heart rate variability, sleep, weight, VO2 max, breathing rate, blood oxygen, wrist temperature, routes and power, and saves workouts you record with it. This is used only to show and plan your training. It is never used for advertising, never sold and never sent to us. It leaves this device only if you turn on one of the two ways to sync, and then only for your own devices."],
         ["Location, Bluetooth and local network", "Location is used while you record a workout, also with the phone locked, to measure distance and draw the route. Bluetooth is for heart rate straps and power meters. The local network is for syncing with Massif on your own computer. All three are only used if you allow them."],
         ["What leaves the device", "The weather: the position of the town you picked goes to Apple on an iPhone, or to Open-Meteo on a computer, to get a forecast. The street map, if you turn it on: OpenStreetMap receives the area shown. On a computer, and in test versions of the iPhone app, new versions are fetched from GitHub. None of them get your name or your training."],
-        ["Google Drive sync, only if you turn it on", "Your devices exchange changes through a hidden folder in your own Google Drive. The files are encrypted before they are uploaded, with a code only your devices have. You can delete them from the app at any time."],
+        ["Google Drive sync, only if you turn it on", "Your devices exchange changes through a hidden folder in your own Google Drive. You log in on Google's own page: Massif never sees your password, and gets access to its own folder only, not to your other files. The files are encrypted before they are uploaded, with a code only your devices have. The login and the code are kept on your devices, and a device you paired gets both over your own Wi-Fi. What Massif gets from Google is used for this sync and nothing else, in line with the Google API Services User Data Policy, including its Limited Use requirements. You can delete the files and end the access from the app at any time."],
         ["Keeping and deleting", "Your data stays until you delete it. You can export all of it from Profile & settings. Deleting the app deletes what is on that device. Since nothing is sent to us, there is nothing for us to delete."],
         ["Children", "Massif is not aimed at children under 13."],
         ["Changes", "If this policy changes, the new text appears here and in the app with a new date."],
@@ -22987,7 +23027,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
       const MIT = "Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the “Software”), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.";
       function drawAbout() {
         $("#aboutCard").innerHTML = `<div class="card-h"><div><h3>${I("info")} About Massif</h3><div class="sub">Training guidance, not medical advice. Ask a doctor before you act on anything that concerns your health.</div></div></div>
-    <div class="card-b"><div class="row wrap" style="gap:8px"><button type="button" class="btn" id="abPriv">${I("shield")}Privacy</button><button type="button" class="btn" id="abCred">${I("star")}Credits and licences</button></div></div>`;
+    <div class="card-b"><div class="row wrap" style="gap:8px"><button type="button" class="btn" id="abPriv">${I("shield")}Privacy</button><button type="button" class="btn" id="abCred">${I("heart")}Credits and licences</button></div></div>`;
         const sheet = (title, sub, body) =>
           modal(`<div class="modal-h"><div><h3>${title}</h3><div class="sub">${sub}</div></div><button class="icon-btn" data-close aria-label="Close">${I("x")}</button></div><div class="modal-b about">${body}</div>`, { width: 620 });
         $("#abPriv").onclick = () => sheet("Privacy", `As of ${PRIVACY_DATE}`, PRIVACY.map(([h, t]) => `<h4>${esc(h)}</h4><p>${esc(t)}</p>`).join(""));
