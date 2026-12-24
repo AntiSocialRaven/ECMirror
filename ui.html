@@ -6168,6 +6168,15 @@
       html.mobile .excl-note {
         margin: 2px 0 12px;
       }
+      .excl-note.aside {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      html.mobile .excl-note.aside {
+        margin: 12px 4px 14px;
+        justify-content: space-between;
+      }
       .left-out {
         display: flex;
         align-items: center;
@@ -11968,7 +11977,7 @@
       const peakBox = '<div class="peak" id="peak"></div>';
       function rankPeak(el, d) {
         const o = d.overall,
-          pins = [...d.by_sport].sort((a, b) => a.score - b.score);
+          pins = d.by_sport.filter((x) => x.counts).sort((a, b) => a.score - b.score);
         if (!el || !o) return;
         const W = el.clientWidth || 700,
           small = W < 560,
@@ -14954,7 +14963,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
           W = host.clientWidth,
           wide = W > 760,
           h = pk.bottom - box.top + 14,
-          pins = [...d.by_sport].sort((a, b) => b.score - a.score),
+          pins = d.by_sport.filter((x) => x.counts).sort((a, b) => b.score - a.score),
           low = clamp(Math.min(o.score, ...pins.map((p) => p.score)) - 14, 4, 45), // where the clouds lie
           floor = h - (wide ? 48 : 58);
         H.drawn = 1e9;
@@ -15661,6 +15670,11 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
       let RANKS = null;
       // results the athlete left out of their bests: how many, what they were, and each its own way back
       const exclNote = (d) => (d.excluded ? `<div class="excl-note"><button class="btn sm" onclick="leftOutSheet()">${I("undo")}${d.excluded} result${d.excluded === 1 ? "" : "s"} left out</button></div>` : "");
+      // graded, but no part of the overall rank: a sport that is not (or no longer) among the athlete's disciplines
+      const asideNote = (d) => {
+        const l = d.by_sport.filter((x) => !x.counts).map((x) => x.sport);
+        return l.length ? `<div class="excl-note aside small muted"><span>${l.join(" and ")} ${l.length > 1 ? "don't" : "doesn't"} count here: not among your disciplines.</span><button class="btn sm" onclick="go('profile').then(() => { const f = $('[data-multi=sports]'); if (f) { const box = f.closest('details'); if (box) box.open = true; f.scrollIntoView({ block: 'center' }); } })">Change</button></div>` : "";
+      };
       const leftOutRow = (x) =>
         `<div class="left-out"><span><b>${esc(x.time)}</b> ${esc(x.label)}<small>${esc([x.date ? shortDate(x.date) : "", x.source].filter(Boolean).join(", "))}</small></span><button type="button" class="btn sm" data-back="${esc(x.id)}">${I("undo")}Bring back</button></div>`;
       const wireLeftOut = (root, then) =>
@@ -15756,7 +15770,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         ? `<div class="rk-top">
       ${crestStage(o, 124)}
       <div class="rk-id" onclick="rankLadder()" title="See the whole ladder">
-        <div class="rk-eyebrow">Overall rank &middot; ${d.by_sport.length} discipline${d.by_sport.length === 1 ? "" : "s"}</div>
+        <div class="rk-eyebrow">Overall rank &middot; ${((n) => `${n} discipline${n === 1 ? "" : "s"}`)(d.by_sport.filter((x) => x.counts).length)}</div>
         <div class="rk-name">${esc(o.tier)}${o.div ? `<em>${o.div}</em>` : ""}</div>
         <div class="rk-score"><b>${o.score}</b><span>/ 100 &middot; ${beats(o)} of athletes</span>${o.next ? `<span class="rk-next">${esc(gapTo(o))}</span>` : ""}</div></div>
       <div class="rk-acts">
@@ -15764,11 +15778,11 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         <button class="btn sm" onclick="openEstimator()">${I("clock")}Estimate a time</button></div></div>
     ${peakBox}
     <div class="rk-discs">${[
-      ...d.by_sport.map((x) => disc(x, x.sport, col(x.sport), x.sport)),
+      ...[...d.by_sport].sort((a, b) => b.counts - a.counts).map((x) => disc(x, x.sport, col(x.sport), x.sport, x.counts ? "" : `${x.score}, not counted`)),
       ...(rr ? [disc(rr, "Race day", col("Triathlon"), "race", `${rr.label} · ${rr.score}`)] : []),
     ].join("")}</div>
     <div class="small muted rk-foot">Graded against fixed world-class standards for a ${d.sex === "F" ? "woman" : "man"} of ${d.age}
-      (age factor ${d.age_factor}). &ldquo;Better than&rdquo; is read off typical race fields, not a live comparison.</div>${exclNote(d)}`
+      (age factor ${d.age_factor}). &ldquo;Better than&rdquo; is read off typical race fields, not a live comparison.</div>${exclNote(d)}${asideNote(d)}`
         : `<div class="empty" style="padding:20px">${I("medal")}<b>No ranks yet</b>Log a workout or a race result and your bests get graded.</div>
     <div class="row wrap" style="gap:10px;justify-content:center"><button class="btn sm" onclick="openEstimator()">${I("clock")}Estimate a time</button></div>`
     }
@@ -23530,7 +23544,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
     <button type="button" class="hw" onclick="rankLadder()"><span class="small">Overall rank</span><h2>${esc(o.tier)}${o.div ? `<em>${o.div}</em>` : ""}</h2>
       <p>${o.cls ? esc(o.cls) + " · " : ""}${o.score} / 100 · better than ${o.better}%</p></button>
     <div class="hl">${peakBox}</div>
-    <button type="button" class="hf small muted" onclick="rankLadder()">${I("medal")}See the whole ladder ${I("right")}</button></div>`
+    <button type="button" class="hf small muted" onclick="rankLadder()">${I("medal")}See the whole ladder ${I("right")}</button></div>${asideNote(d)}`
       : `<div class="mhero" style="--c:var(--muted)"><div class="top">${I("medal")}<span class="small muted">No ranks yet</span></div>
       <h2>Log a session to get graded</h2><p>Log a workout or a race result and your bests get a rank.</p>
       <div class="acts"><button class="btn primary" onclick="openWorkout()">${I("plus")}Log workout</button></div></div>`

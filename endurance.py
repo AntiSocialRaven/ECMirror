@@ -1224,7 +1224,7 @@ PROFILE_META = {
     "age": ("Age", "int", ""),
     "weight_kg": ("Weight", "weight", ""),
     "height_cm": ("Height", "height", ""),
-    "sports": ("Your disciplines", "sports", "Shapes the log, zones, tests and plan when you have no race"),
+    "sports": ("Your disciplines", "sports", "What counts in your overall rank. Also shapes the log, zones, tests and plan when you have no race"),
     "ftp": ("FTP", "float", "W · 95% of a 20-min all-out"),
     "lthr": ("Lactate threshold HR", "float", "bpm · unknown? ~89% of max HR"),
     "max_hr": ("Max HR", "float", "bpm"),
@@ -3855,6 +3855,8 @@ def records(rows, races, p):
         if r.get("have", True):  # threshold rows carry no `have`: they always count
             best[r["sport"]] = max(best.get(r["sport"], 0.0), r["score"])
     mine = [s for s in ("Swim", "Bike", "Run", "Row") if s in best]
+    # a discipline the athlete no longer lists keeps its own rank, but is not held against them in the overall one
+    counted = [s for s in mine if s in p.get("sports", [])] or mine
     done = [m for m in multi if m.get("have")]
     return dict(
         events=out,
@@ -3863,8 +3865,8 @@ def records(rows, races, p):
         power=power_ranks(rows, p),
         thresholds=thr,
         milestones=milestones(rows),
-        by_sport=[dict(sport=s, **tier_of(best[s])) for s in mine],
-        overall=tier_of(sum(best[s] for s in mine) / len(mine)) if mine else None,
+        by_sport=[dict(sport=s, counts=s in counted, **tier_of(best[s])) for s in mine],
+        overall=tier_of(sum(best[s] for s in counted) / len(counted)) if mine else None,
         # a multisport result measures all three at once, so it is its own headline rather than a
         # fourth discipline averaged into the overall rank
         race_rank=(
@@ -3899,8 +3901,10 @@ def rank_reach(r, p, ctl, n=3):
     """The few results worth going after. `close`: a real result a small step from its next division, nearest first and a
     new tier before a new division. `untested`: a distance only ever covered inside something longer, where the athlete's
     other results say a real go would rank higher than what stands there."""
-    close, untested = [], []
+    close, untested, aside = [], [], {s["sport"] for s in r["by_sport"] if not s["counts"]}
     for e in r["events"] + r["power"]:
+        if e["sport"] in aside:
+            continue
         base = dict(sport=e["sport"], key=e["key"], label=e["label"], km=e.get("km"))
         if e.get("have") and not e["floor"]:
             st = e["step"]
