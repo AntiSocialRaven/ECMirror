@@ -2058,6 +2058,49 @@
         background: var(--well);
         border: 1px solid var(--border);
       }
+      .route-box {
+        position: relative;
+      }
+      .route-map {
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        display: grid;
+        place-items: center;
+        width: 36px;
+        height: 36px;
+        border-radius: var(--r-pill);
+        border: 1px solid var(--border);
+        background: var(--float);
+        color: var(--muted);
+        cursor: pointer;
+      }
+      .route-map.on {
+        color: var(--brand);
+        border-color: var(--brand);
+      }
+      .snd-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 9px 0;
+      }
+      .snd-row + .snd-row {
+        border-top: 1px solid var(--border);
+      }
+      .snd-row .switch {
+        flex: 1;
+        min-width: 0;
+        align-items: flex-start;
+      }
+      .snd-row small {
+        display: block;
+        margin-top: 2px;
+        font-size: var(--fs-sm);
+        font-weight: 400;
+        color: var(--muted);
+        line-height: 1.45;
+      }
       .calheat {
         display: grid;
         grid-template-columns: repeat(7, 1fr);
@@ -10876,6 +10919,8 @@
         trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>',
         check: '<path d="M20 6 9 17l-5-5"/>',
         left: '<path d="m15 18-6-6 6-6"/>',
+        map: '<path d="M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3V7M9 4v13M15 7v13"/>',
+        sound: '<path d="M15 8a5 5 0 0 1 0 8M17.7 5a9 9 0 0 1 0 14M6 15H4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h2l3.5-4.5A.8.8 0 0 1 11 5v14a.8.8 0 0 1-1.5.5L6 15"/>',
         right: '<path d="m9 18 6-6-6-6"/>',
         moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
         sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
@@ -11608,6 +11653,189 @@
         if (window.ecHaptic) return void window.ecHaptic(kind);
         if (navigator.userActivation?.hasBeenActive && navigator.vibrate) navigator.vibrate({ light: 12, medium: 25, heavy: [25, 40, 70] }[kind]);
       }
+      // ---- sounds. Made here from a few notes, not loaded from files: nothing to license or to download, and the phone's
+      // recorder gets the very same ones for when the screen is locked (WorkoutCues.swift). A sound is a list of parts, each
+      // [voice, note or notes, when, how long, how loud]; a note is a MIDI number, 60 is the middle C.
+      const SR = 32000,
+        hz = (n) => 440 * 2 ** ((n - 69) / 12);
+      // struck and left to ring: overtones as [times the pitch, how loud, how long it rings]
+      const RINGS = {
+        chime: [[1, 1, 0.42], [2, 0.34, 0.26], [3, 0.12, 0.16], [4.2, 0.07, 0.08]],
+        wood: [[1, 1, 0.09], [3.93, 0.3, 0.035], [9.2, 0.12, 0.015]],
+        glass: [[1, 1, 0.6], [2.76, 0.2, 0.3], [5.4, 0.1, 0.12]],
+        steel: [[1, 1, 1.1], [1.004, 0.6, 1.0], [2.76, 0.5, 0.55], [5.4, 0.26, 0.24], [8.93, 0.12, 0.1]],
+      };
+      const VOICE = {
+        ring(out, kind, note, at, len, g) {
+          const from = Math.round(at * SR), n = Math.min(out.length - from, Math.round(len * SR)), rise = SR * 0.002;
+          for (const [times, loud, lasts] of RINGS[kind]) {
+            const w = (2 * Math.PI * hz(note) * times) / SR;
+            if (w > 2.6) continue; // higher than this rate can hold
+            const k = 2 * Math.cos(w), fade = Math.exp(-1 / (lasts * SR));
+            let a = 0, b = Math.sin(w), env = g * loud;
+            for (let i = 0; i < n; i++) {
+              out[from + i] += a * env * (i < rise ? i / rise : 1) * (n - i < 400 ? (n - i) / 400 : 1);
+              [a, b] = [b, k * b - a];
+              env *= fade;
+            }
+          }
+        },
+        // a held chord, soft at both ends
+        pad(out, notes, at, len, g) {
+          const from = Math.round(at * SR), n = Math.min(out.length - from, Math.round(len * SR));
+          for (const note of [notes].flat())
+            for (const [off, h] of [[-0.05, 1], [0.05, 1], [0, 2], [0.03, 3], [0, 4]]) {
+              const w = (2 * Math.PI * hz(note + off) * h) / SR, k = 2 * Math.cos(w), loud = (g * 0.3) / h ** 1.5;
+              let a = 0, b = Math.sin(w);
+              for (let i = 0; i < n; i++) {
+                const p = i / n;
+                out[from + i] += a * loud * Math.min(1, p / 0.16) * (1 - p) ** 1.4;
+                [a, b] = [b, k * b - a];
+              }
+            }
+        },
+        // wind: noise through a filter that wanders from one pitch to another, growing or dying away
+        air(out, [f0, f1], at, len, g, grows) {
+          const from = Math.round(at * SR), n = Math.min(out.length - from, Math.round(len * SR));
+          let seed = 7, low = 0, band = 0;
+          for (let i = 0; i < n; i++) {
+            const p = i / n, f = 2 * Math.sin((Math.PI * f0 * (f1 / f0) ** p) / SR);
+            seed = (seed * 16807) % 2147483647;
+            low += f * band;
+            band += f * (seed / 1073741823.5 - 1 - low - 0.55 * band);
+            out[from + i] += band * g * (grows ? p ** 2.2 : Math.min(1, p / 0.01) * (1 - p) ** 2.6) * (n - i < 300 ? (n - i) / 300 : 1);
+          }
+        },
+        // a blow you feel more than hear
+        boom(out, note, at, len, g) {
+          const from = Math.round(at * SR), n = Math.min(out.length - from, Math.round(len * SR)), f = hz(note);
+          let turn = 0;
+          for (let i = 0; i < n; i++) {
+            turn += (2 * Math.PI * f * (1 + 1.9 * Math.exp(-i / (0.035 * SR)))) / SR;
+            out[from + i] += Math.sin(turn) * g * Math.min(1, i / 60) * (1 - i / n) ** 2.2;
+          }
+        },
+      };
+      // the hall it stands in: four echoes that feed themselves, smeared by two more
+      function inRoom(wave, wet) {
+        const sum = new Float32Array(wave.length);
+        for (const d of [1031, 1129, 1187, 1277]) {
+          const line = new Float32Array(d);
+          let at = 0, soft = 0;
+          for (let i = 0; i < wave.length; i++) {
+            const y = line[at];
+            soft = y * 0.72 + soft * 0.28;
+            line[at] = wave[i] + soft * 0.79;
+            sum[i] += y * 0.25;
+            at = (at + 1) % d;
+          }
+        }
+        for (const d of [163, 403]) {
+          const line = new Float32Array(d);
+          for (let i = 0, at = 0; i < sum.length; i++, at = (at + 1) % d) {
+            const y = line[at];
+            line[at] = sum[i] + y * 0.5;
+            sum[i] = y - sum[i] * 0.5;
+          }
+        }
+        for (let i = 0; i < wave.length; i++) wave[i] += sum[i] * wet;
+      }
+      function soundOf({ parts, room = 0, peak = 0.8 }) {
+        const ends = Math.max(...parts.map((p) => p[2] + p[3])) + (room ? 0.9 : 0.02),
+          wave = new Float32Array(Math.ceil(ends * SR));
+        for (const [voice, ...p] of parts) RINGS[voice] ? VOICE.ring(wave, voice, ...p) : VOICE[voice](wave, ...p);
+        if (room) inRoom(wave, room);
+        let top = 1e-6;
+        for (const v of wave) top = Math.max(top, Math.abs(v));
+        const out = 0.012 * SR;
+        for (let i = 0; i < wave.length; i++) wave[i] *= (peak / top) * Math.min(1, (wave.length - i) / out);
+        return wave;
+      }
+      // what a workout sounds like. Up means go and down means ease, so that they are told apart without being learned
+      const CUES = {
+        go: { peak: 0.9, parts: [["chime", 72, 0, 0.6, 0.8], ["chime", 79, 0.13, 1, 1], ["chime", 84, 0.13, 0.8, 0.3]] },
+        rest: { peak: 0.75, parts: [["chime", 79, 0, 0.5, 0.8], ["chime", 72, 0.16, 1, 1], ["chime", 60, 0.16, 0.8, 0.4]] },
+        ready: { peak: 0.7, parts: [["chime", 76, 0, 0.9, 1], ["chime", 64, 0, 0.7, 0.4]] },
+        tick: { peak: 0.6, parts: [["wood", 84, 0, 0.14, 1]] },
+        done: { peak: 0.85, room: 0.35, parts: [...[72, 76, 79, 84].map((n, i) => ["chime", n, i * 0.11, 1.1, 0.7 + i * 0.1]), ["pad", [60, 67, 72, 76], 0.33, 1.5, 0.5]] },
+        split: { peak: 0.55, parts: [["glass", 84, 0, 0.8, 1], ["glass", 91, 0.09, 0.9, 0.7]] },
+        faster: { peak: 0.75, parts: [76, 81, 86].map((n, i) => ["wood", n, i * 0.1, 0.2, 1]) },
+        slower: { peak: 0.75, parts: [86, 81, 76].map((n, i) => ["wood", n, i * 0.1, 0.2, 1]) },
+        pause: { peak: 0.5, parts: [["chime", 74, 0, 0.3, 1], ["chime", 67, 0.12, 0.5, 1]] },
+        resume: { peak: 0.5, parts: [["chime", 67, 0, 0.3, 1], ["chime", 74, 0.12, 0.5, 1]] },
+      };
+      // every rank has a note of its own, one step up the same scale as the ladder: Iron is low and dull, Elite high and long
+      const RANK_NOTE = [55, 57, 60, 62, 64, 67, 69, 72, 74, 79];
+      const FEATS = {
+        // the climb: wind that rises with you and a chord that waits to be resolved, `secs` long
+        climb: (i, secs) => ({ peak: 0.5, parts: [["air", [160, 1900], 0, secs, 1.1, true], ["pad", [RANK_NOTE[i] - 24, RANK_NOTE[i] - 17], 0, secs + 0.1, 0.5], ["boom", 31, secs * 0.42, 0.4, 0.22], ["boom", 31, secs * 0.62, 0.4, 0.3], ["boom", 31, secs * 0.8, 0.4, 0.42]] }),
+        // through the line: the blow, the fog blown open, and the rank's chord with more to it the higher it is
+        crest: (i, big) => {
+          const n = RANK_NOTE[i], up = [0, 7, 12, 16, 19, 24, 28, 31, 36].slice(0, big ? 5 + (i >> 1) : 3);
+          return { peak: big ? 0.9 : 0.7, room: big ? 0.5 : 0.35, parts: [...(big ? [["boom", 28, 0, 1.3, 1.5], ["air", [2600, 240], 0, 1.7, 0.9]] : [["boom", 36, 0, 0.5, 0.7]]), ...up.map((k, j) => ["steel", n + k, 0.05 + j * (big ? 0.085 : 0.075), 2.2, 0.34 - j * 0.02]), ["pad", [n - 12, n, n + 4, n + 7], 0.12, big ? 3 : 1.7, 0.8]] };
+        },
+        medal: (i) => ({ peak: 0.42, room: 0.25, parts: [["steel", RANK_NOTE[i] + 12, 0, 1.5, 1], ["wood", RANK_NOTE[i] + 24, 0, 0.05, 0.5]] }),
+      };
+      const WAVES = new Map(),
+        waveOf = (name, ...how) => {
+          const key = [name, ...how].join();
+          if (!WAVES.has(key)) WAVES.set(key, soundOf(CUES[name] || FEATS[name](...how)));
+          return WAVES.get(key);
+        };
+      // three switches, kept on this device: cues of a workout, a voice with them, and the app's own moments
+      const heard = (what) => store.get("snd." + what, what !== "voice");
+      const AUDIO = { ctx: null, live: 0, rest: 0 };
+      // returns a way to end it early
+      function play(name, ...how) {
+        try {
+          if (!AUDIO.ctx) {
+            // beside the music instead of in its place, and quiet when the phone is switched to silent
+            if (navigator.audioSession) navigator.audioSession.type = "ambient";
+            AUDIO.ctx = new (window.AudioContext || window.webkitAudioContext)();
+          }
+          const x = AUDIO.ctx,
+            wave = waveOf(name, ...how),
+            from = x.createBufferSource(),
+            level = x.createGain();
+          clearTimeout(AUDIO.rest);
+          x.resume();
+          from.buffer = x.createBuffer(1, wave.length, SR);
+          from.buffer.getChannelData(0).set(wave);
+          from.connect(level).connect(x.destination);
+          AUDIO.live++;
+          // an open line to the speaker costs battery even in silence
+          from.onended = () => --AUDIO.live || (AUDIO.rest = setTimeout(() => x.suspend(), 1500));
+          from.start();
+          return (secs = 0.18) => {
+            try {
+              level.gain.setTargetAtTime(0, x.currentTime, secs / 4);
+              from.stop(x.currentTime + secs);
+            } catch {}
+          };
+        } catch (e) {
+          console.warn("no sound", e);
+          return () => {};
+        }
+      }
+      const feat = (...a) => (heard("app") && !document.hidden ? play(...a) : () => {});
+      // as a file, for the phone's recorder
+      function wavOf(...how) {
+        const wave = waveOf(...how),
+          file = new DataView(new ArrayBuffer(44 + wave.length * 2));
+        [0x52494646, 36 + wave.length * 2, 0x57415645, 0x666d7420, 16, [1, 1], SR, SR * 2, [2, 16], 0x64617461, wave.length * 2].forEach((v, i) =>
+          Array.isArray(v) ? v.forEach((h, j) => file.setUint16(i * 4 + j * 2, h, true)) : file.setUint32(i * 4, v, ![0, 2, 3, 9].includes(i)),
+        );
+        wave.forEach((v, i) => file.setInt16(44 + i * 2, Math.round(clamp(v, -1, 1) * 32767), true));
+        const u = new Uint8Array(file.buffer);
+        let s = "";
+        for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000));
+        return btoa(s);
+      }
+      // hand them to the recorder before it starts; from then on it makes the noise, on screen and off
+      const recorderSounds = () =>
+        window.LiveWorkout?.sounds
+          ? LiveWorkout.sounds({ on: heard("cues"), voice: heard("voice"), sounds: heard("cues") ? Object.fromEntries(Object.keys(CUES).map((k) => [k, wavOf(k)])) : {} }).catch(() => {})
+          : null;
       const ease = { out: (k) => 1 - (1 - k) ** 3, inOut: (k) => (k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2) };
       // runs fn(0..1) over ms and always lands on 1; a hidden window gets the end state straight away
       function tween(ms, fn, alive = () => true) {
@@ -13288,6 +13516,7 @@
           act("Run setup again", "refresh", "onboarding", () => openSetup()),
           { label: "Your medals", icon: "medal", words: "trophies trophy mountain crest engraving 3d rank", run: () => medalRoom(), tag: "Ranks" },
           { label: "Appearance", icon: "sun", words: "skin terrain glass flat theme look", run: at("#skinCard"), tag: "Setting" },
+          { label: "Sounds", icon: "sound", words: "beep voice spoken cues silent mute audio volume", run: at("#soundCard"), tag: "Setting" },
           { label: "Backup, export and restore", icon: "down", words: "data leave json", run: at("#expAll"), tag: "Setting" },
           { label: "Sync through Google Drive", icon: "refresh", words: "cloud icloud backup away", run: at("#driveCard"), tag: "Setting" },
           { label: "Sync with another device", icon: "wifi", words: "pair phone pc computer", run: at("#syncCard"), tag: "Setting" },
@@ -14654,6 +14883,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
           words();
           name1();
           buzz("light");
+          feat("medal", tierNo(all[at]));
           S.touched = performance.now();
           if (calm()) frame(now);
         };
@@ -15153,7 +15383,8 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         };
         place();
         const path = scene && steps.map((s) => scene.trail(s));
-        let now = 0, idle = 0, at = a, live = true, hit = false, seen = 0;
+        let now = 0, idle = 0, at = a, live = true, hit = false, seen = 0, hush = () => {};
+        const struck = () => (hush(0.12), (hush = feat("crest", power, summit)));
         const frame = (m) => {
           now = m;
           const past = m >= T.hit,
@@ -15244,6 +15475,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         const finish = () => {
           if (el.classList.contains("done")) return;
           t0 = performance.now() - T.end;
+          if (!hit) struck(); // skipped: the end of it is still worth hearing
           hit = true;
           settle();
           frame(T.end);
@@ -15262,6 +15494,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
           seen = over;
           if (!hit && m >= T.hit) {
             hit = true;
+            struck();
             buzz(summit ? "heavy" : "medium");
           }
           if (m >= T.end) {
@@ -15277,6 +15510,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
           if (!live) return;
           document.removeEventListener("keydown", key, true);
           removeEventListener("resize", again);
+          hush(now_ ? 0.05 : 0.9);
           const end = () => {
             live = false;
             RANKUP = null;
@@ -15321,9 +15555,18 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         setTimeout(() => q("[data-ru=close]")?.focus({ preventScroll: true }), 50);
         // every part is drawn once out of sight, so nothing is compiled while it plays; the clock starts with the first frame shown
         frame(T.hit + 200);
+        if (heard("app")) waveOf("climb", power, T.hit / 1000), waveOf("crest", power, summit);
         frame(0);
         if (calm() || document.hidden) finish();
-        requestAnimationFrame(() => requestAnimationFrame((t) => (el.classList.contains("done") || (t0 = last = t), loop(t))));
+        requestAnimationFrame(() =>
+          requestAnimationFrame((t) => {
+            if (!el.classList.contains("done")) {
+              t0 = last = t;
+              if (!first) hush = feat("climb", power, T.hit / 1000);
+            }
+            loop(t);
+          }),
+        );
       }
       // a best inside the same division: the card, with how far it moved you toward the next one
       function prMoment(b, next, also = []) {
@@ -17659,6 +17902,9 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
       const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
       // the route drawn from GPS fixes, Web Mercator so it lines up with map tiles when those are switched on.
       // Returns a function that moves a dot to the i-th point (the charts call it as the cursor moves).
+      // Whose streets lie under it: Apple's on an iPhone. OpenStreetMap's servers are a gift to small projects and not for an
+      // app that is sold, so a version from the App Store never asks them.
+      const streets = () => (window.EcMap ? "apple" : window.EC_STORE ? "" : "osm");
       function routeTrace(el, route, color) {
         const W = el.clientWidth || 360,
           H = 220,
@@ -17675,8 +17921,9 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
           oy = (H - (y1 - y0) * k) / 2;
         const X = (x) => ox + (x - x0) * k,
           Y = (y) => oy + (y1 - y) * k;
+        const under = BOOT.map_tiles ? streets() : "";
         let tiles = "";
-        if (BOOT.map_tiles) {
+        if (under === "osm") {
           const z = Math.max(2, Math.min(17, Math.floor(Math.log2((4 * PI) / Math.max(x1 - x0, y1 - y0, 1e-4))))),
             n = 2 ** z,
             sz = (2 * PI) / n,
@@ -17687,14 +17934,31 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
               tiles += `<image href="https://tile.openstreetmap.org/${z}/${i}/${j}.png" x="${X(-PI + i * sz)}" y="${Y(PI - j * sz)}" width="${sz * k + 0.5}" height="${sz * k + 0.5}"/>`;
           tiles += `<text x="${W - 6}" y="${H - 6}" text-anchor="end" style="font-size:var(--fs-2xs);fill:var(--text)">© OpenStreetMap contributors</text>`;
         }
+        if (under === "apple") tiles = `<text x="${W - 8}" y="${H - 8}" text-anchor="end" style="font-size:var(--fs-2xs);fill:var(--text2)">Apple Maps</text>`;
         const pts = route.map((_, i) => `${X(xs[i]).toFixed(1)},${Y(ys[i]).toFixed(1)}`),
           last = pts.length - 1;
-        el.innerHTML = `<svg class="route" viewBox="0 0 ${W} ${H}" height="${H}" style="overflow:hidden">${tiles}<polyline points="${pts.join(" ")}" fill="none" style="stroke:${color};stroke-width:3.5;stroke-linejoin:round;stroke-linecap:round"/>
+        el.innerHTML = `<div class="route-box"><svg class="route" viewBox="0 0 ${W} ${H}" height="${H}" style="overflow:hidden">${tiles}${under ? `<polyline points="${pts.join(" ")}" fill="none" style="stroke:var(--panel);stroke-width:7;stroke-opacity:.85;stroke-linejoin:round;stroke-linecap:round"/>` : ""}<polyline points="${pts.join(" ")}" fill="none" style="stroke:${color};stroke-width:3.5;stroke-linejoin:round;stroke-linecap:round"/>
           <circle cx="${pts[0].split(",")[0]}" cy="${pts[0].split(",")[1]}" r="5" style="fill:var(--ok);stroke:var(--panel);stroke-width:2"/>
           <circle cx="${pts[last].split(",")[0]}" cy="${pts[last].split(",")[1]}" r="5" style="fill:var(--bad);stroke:var(--panel);stroke-width:2"/>
-          <circle id="rtDot" r="6" style="fill:var(--brand);stroke:var(--panel);stroke-width:2;visibility:hidden"/></svg>`;
+          <circle id="rtDot" r="6" style="fill:var(--brand);stroke:var(--panel);stroke-width:2;visibility:hidden"/></svg>${streets() ? `<button type="button" class="route-map ${under ? "on" : ""}" aria-pressed="${!!under}" aria-label="${under ? "Hide the street map" : "Show the street map"}">${I("map")}</button>` : ""}</div>`;
+        if (under === "apple") {
+          // the piece of the world this box shows, in shares of the whole Web Mercator square
+          const area = { x: (x0 - ox / k + PI) / (2 * PI), y: (PI - y1 - oy / k) / (2 * PI), w: W / k / (2 * PI), h: H / k / (2 * PI), width: W, height: H, dark: document.documentElement.dataset.theme === "dark" },
+            svg = $("svg", el);
+          EcMap.picture(area)
+            .then((src) => svg.isConnected && svg.insertAdjacentHTML("afterbegin", `<image href="${src}" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="none"/>`))
+            .catch(() => svg.isConnected && toast("The map didn't load", "The route is drawn without it.", "info"));
+        }
+        if ($(".route-map", el))
+          $(".route-map", el).onclick = () => {
+            BOOT.map_tiles = !BOOT.map_tiles;
+            call("save_profile", { map_tiles: BOOT.map_tiles });
+            again = routeTrace(el, route, color);
+          };
+        let again = null; // drawn anew by the button: the charts keep the function they were given
         const dot = $("#rtDot", el);
         return (i) => {
+          if (again) return again(i);
           if (i == null) return (dot.style.visibility = "hidden");
           const [cx, cy] = pts[Math.min(last, Math.round((i / Math.max(1, last)) * last))].split(",");
           dot.setAttribute("cx", cx);
@@ -17947,7 +18211,6 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         run: null,
         timer: null,
         wl: null,
-        ctx: null,
       };
       const parseSecs = (s) => {
         const t = String(s ?? "").trim();
@@ -17982,36 +18245,21 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         if (c.cool > 0) out.push({ k: "cool", name: "Cool-down", secs: c.cool * 60 });
         return out;
       }
-      function ivBeep(freq, len = 0.12) {
-        try {
-          const x = IV.ctx;
-          if (!x) return;
-          if (x.state === "suspended") x.resume();
-          const o = x.createOscillator(),
-            g = x.createGain();
-          o.frequency.value = freq;
-          g.gain.setValueAtTime(0.25, x.currentTime);
-          g.gain.exponentialRampToValueAtTime(0.001, x.currentTime + len);
-          o.connect(g).connect(x.destination);
-          o.start();
-          o.stop(x.currentTime + len);
-          if (navigator.vibrate) navigator.vibrate(len * 1000);
-        } catch {}
-      }
-      function ivSay(text) {
-        try {
-          if (IV.cfg.voice && window.speechSynthesis) speechSynthesis.speak(new SpeechSynthesisUtterance(text));
-        } catch {}
-      }
+      // the recorder makes the noise where there is one: it goes on when the phone is locked, and nothing is heard twice
+      const ivMute = () => IV.run?.native && window.LiveWorkout?.sounds;
+      const ivSay = (s) => (s.k === "work" ? `Rep ${s.rep} of ${s.of}, ${s.label.replace(/^(\d+):(\d\d)$/, (_, m, sec) => [+m && `${+m} minute${+m === 1 ? "" : "s"}`, +sec && `${+sec} seconds`].filter(Boolean).join(" "))}` : s.name),
+        ivSound = (s) => ({ work: "go", rest: "rest" })[s.k] || "ready";
       function ivCue(s) {
-        if (!s) {
-          ivBeep(660, 0.2);
-          setTimeout(() => ivBeep(880, 0.3), 260);
-          return ivSay("Workout complete");
-        }
-        ivBeep(s.k === "work" ? 880 : 520, 0.3);
-        if (s.k === "work") ivSay(`Rep ${s.rep} of ${s.of}, ${s.label}${s.dist_m ? "" : " hard"}`);
-        else ivSay(s.name);
+        const say = s ? ivSay(s) : "Workout complete";
+        if (ivMute()) return s ? undefined : LiveWorkout.cue("done", say).catch(() => {});
+        buzz(s ? "medium" : "heavy");
+        if (heard("cues")) play(s ? ivSound(s) : "done");
+        try {
+          if (heard("voice") && window.speechSynthesis) {
+            speechSynthesis.cancel(); // what is true now matters more than the end of what was
+            setTimeout(() => speechSynthesis.speak(new SpeechSynthesisUtterance(say)), heard("cues") ? 420 : 0);
+          }
+        } catch {}
       }
       function ivTick() {
         const r = IV.run;
@@ -18031,7 +18279,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
             tag = r.idx + ":" + whole;
           if (whole <= 3 && r.beeped !== tag) {
             r.beeped = tag;
-            ivBeep(660, 0.08);
+            if (heard("cues") && !ivMute()) play("tick");
           }
         }
         ivPaint();
@@ -18078,7 +18326,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
       function ivTell(done = 0) {
         const r = IV.run;
         if (r.native && LiveWorkout.steps)
-          LiveWorkout.steps(r.steps.slice(r.idx).map((s) => (s.secs ? { name: ivName(s), secs: s.secs } : { name: ivName(s) })), done).catch(() => {});
+          LiveWorkout.steps(r.steps.slice(r.idx).map((s, i) => ({ name: ivName(s), ...(s.secs && { secs: s.secs }), id: r.idx + i, sound: ivSound(s), say: ivSay(s) })), done).catch(() => {});
       }
       function ivSetPaused(on) {
         const r = IV.run;
@@ -18149,7 +18397,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         c.target = o.target ?? c.target;
         c.warm = +o.warm || 0;
         c.cool = +o.cool || 0;
-        c.voice = !!o.voice;
+        store.set("snd.voice", !!o.voice);
         c.gps = !!o.gps;
         return c;
       }
@@ -18295,7 +18543,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         <label class="field"><span>Rest between <span class="faint" style="font-weight:400">m:ss</span></span><input name="rest" value="${fmtClock(cfg.rest || 0)}"></label>
         <label class="field"><span>Warm-up <span class="faint" style="font-weight:400">min, 0 to skip</span></span><input name="warm" type="number" min="0" value="${cfg.warm}"></label>
         <label class="field"><span>Cool-down <span class="faint" style="font-weight:400">min, 0 to skip</span></span><input name="cool" type="number" min="0" value="${cfg.cool}"></label>
-        <label class="field"><span>Spoken cues</span><span class="row check-row"><input type="checkbox" name="voice" ${cfg.voice ? "checked" : ""}> Announce each rep</span></label>
+        <label class="field"><span>Spoken cues</span><span class="row check-row"><input type="checkbox" name="voice" ${heard("voice") ? "checked" : ""}> Announce each rep</span></label>
         ${window.LiveWorkout && GPS_SPORTS.includes(cfg.sport) ? `<label class="field"><span>GPS</span><span class="row check-row"><input type="checkbox" name="gps" ${cfg.gps ? "checked" : ""}> Also track distance</span></label>` : ""}
       </div>
       ${sensPill()}
@@ -18378,10 +18626,6 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
           if (bad) return toast("Check the setup", bad, "bad");
           IV.cfg = c2;
           store.set("ivCfg", c2);
-          try {
-            IV.ctx = IV.ctx || new (window.AudioContext || window.webkitAudioContext)();
-            IV.ctx.resume();
-          } catch {}
           const steps = ivSteps(c2);
           IV.run = {
             steps,
@@ -18403,6 +18647,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
             wireLiveOnce();
             LIVE.unit = BOOT.dist_unit;
             try {
+              await recorderSounds();
               // no auto-pause: standing still between reps is part of the session
               await LiveWorkout.start(c2.sport, LIVE.unit, null, false, { gps });
               IV.run.native = true;
@@ -21490,6 +21735,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         <div class="small muted desktop-only" style="margin-top:6px">${info.backups} automatic backup${info.backups === 1 ? "" : "s"} (one per launch, newest 20 kept)${info.last_backup ? ` · latest <code>${esc(info.last_backup)}</code>` : ""}</div>
         <div class="row wrap" style="margin-top:14px"><button type="button" class="btn" onclick="openSetup()">${I("refresh")}Run setup again</button><button type="button" class="btn" id="expAll">${I("down")}Export all data</button><button type="button" class="btn" id="impAll">${I("up")}Restore from export</button><button type="button" class="btn desktop-only" id="openDir">${I("folder")}Open data folder</button></div></div></div>
     <div class="card" id="skinCard"></div>
+    <div class="card mt" id="soundCard"></div>
     <div class="card desktop-only" id="updateCard"></div>
     <div class="card mobile-only" id="appSrcCard"></div>
     <div class="card mobile-only" id="healthCard"></div>
@@ -21507,6 +21753,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         });
         $("#openDir").onclick = () => call("open_data_folder");
         drawSkin();
+        drawSounds();
         drawGear();
         MOBILE
           ? (drawPhoneSync(), drawAppSource(), drawHealth(), drawErrorLog())
@@ -23025,6 +23272,21 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         ["glass", "Glass", "Tinted panels that pick up the colour wash behind them.", '<rect width="120" height="64" fill="#e7e0ff"/><rect x="60" width="60" height="64" fill="#ffe3ea"/><rect x="8" y="10" width="46" height="44" rx="8" fill="#ffffff" opacity=".75"/><rect x="62" y="10" width="50" height="20" rx="8" fill="#ffffff" opacity=".75"/><rect x="62" y="36" width="50" height="18" rx="8" fill="#0a6cff"/>'],
         ["flat", "Flat", "Solid panels, square corners, no blur.", '<rect width="120" height="64" fill="#f5f6f8"/><rect x="8" y="10" width="46" height="44" rx="2" fill="#ffffff" stroke="#d0d5dd"/><rect x="62" y="10" width="50" height="20" rx="2" fill="#ffffff" stroke="#d0d5dd"/><rect x="62" y="36" width="50" height="18" rx="2" fill="#0a6cff"/>'],
       ];
+      const SOUND_SWITCH = {
+        cues: ["Workout sounds", () => (window.LiveWorkout?.sounds ? "Reps, rests, splits and pace, over your music and with the phone locked. Heard even when it is on silent." : "When a rep or a rest begins, and the last three seconds."), () => play("go")],
+        voice: ["Voice", () => (window.LiveWorkout ? "Says the rep, each split and when you drift off pace." : "Says which rep it is."), null],
+        app: ["App sounds", () => `Ranking up and your medals.${MOBILE ? " Quiet when the phone is on silent." : ""}`, () => play("crest", 6, true)],
+      };
+      const soundSwitches = (which) =>
+        which.map((k) => `<div class="snd-row"><label class="switch tall"><input type="checkbox" data-snd="${k}" ${heard(k) ? "checked" : ""}><b></b><span>${SOUND_SWITCH[k][0]}<small>${SOUND_SWITCH[k][1]()}</small></span></label>${SOUND_SWITCH[k][2] ? `<button type="button" class="icon-btn" data-listen="${k}" aria-label="Listen to it">${I("play")}</button>` : ""}</div>`).join("");
+      function wireSounds() {
+        $$("[data-snd]").forEach((x) => (x.onchange = () => store.set("snd." + x.dataset.snd, x.checked)));
+        $$("[data-listen]").forEach((x) => (x.onclick = SOUND_SWITCH[x.dataset.listen][2]));
+      }
+      function drawSounds() {
+        $("#soundCard").innerHTML = `<div class="card-h"><div><h3>${I("sound")} Sounds</h3><div class="sub">For this device only.</div></div></div><div class="card-b">${soundSwitches(["cues", "voice", "app"])}</div>`;
+        wireSounds();
+      }
       function drawSkin() {
         const cur = skin(),
           seg = (id, opts, on) =>
@@ -23035,8 +23297,12 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
     <div class="card-b">${head("Theme", 0)}${seg("themeSeg", [["system", "System"], ["light", "Light"], ["dark", "Dark"]], BOOT.theme || "system")}
       ${head("Style")}<div class="skins" id="skinSeg">${SKINS.map(([v, n, , art]) => `<button type="button" data-v="${v}" class="${cur === v ? "on" : ""}" aria-pressed="${cur === v}"><svg viewBox="0 0 120 64" aria-hidden="true">${art}</svg>${n}</button>`).join("")}</div>
       <div class="small muted" style="margin-top:8px">${(SKINS.find((x) => x[0] === cur) || SKINS[0])[2]}</div>
-      ${head("Under routes")}${seg("tileSeg", [["0", "Route only"], ["1", "Street map"]], BOOT.map_tiles ? "1" : "0")}
-      <div class="small muted" style="margin-top:6px">A street map fetches OpenStreetMap tiles, which tells them roughly where you train.</div></div>`;
+      ${
+        streets()
+          ? `${head("Under routes")}${seg("tileSeg", [["0", "Route only"], ["1", "Street map"]], BOOT.map_tiles ? "1" : "0")}
+      <div class="small muted" style="margin-top:6px">The street map comes from ${streets() === "apple" ? "Apple" : "OpenStreetMap"}, which then knows roughly where you train.</div>`
+          : ""
+      }</div>`;
         const pick = (id, fn) =>
           $$(`#${id} [data-v]`).forEach(
             (b) =>
@@ -23070,7 +23336,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         ["What is stored, and where", "Everything you log or import (workouts, routes, heart rate, sleep, weight, check-ins, injuries, races, settings) is stored in one file on this device. If you back up your phone or computer, that backup contains it like the data of any other app."],
         ["Apple Health", "If you allow it, Massif reads workouts, heart rate, resting heart rate, heart rate variability, sleep, weight, VO2 max, breathing rate, blood oxygen, wrist temperature, routes and power, and saves workouts you record with it. This is used only to show and plan your training. It is never used for advertising, never sold and never sent to us. It leaves this device only if you turn on one of the two ways to sync, and then only for your own devices."],
         ["Location, Bluetooth and local network", "Location is used while you record a workout, also with the phone locked, to measure distance and draw the route. Bluetooth is for heart rate straps and power meters. The local network is for syncing with Massif on your own computer. All three are only used if you allow them."],
-        ["What leaves the device", "The weather: the position of the town you picked goes to Apple on an iPhone, or to Open-Meteo on a computer, to get a forecast. The street map, if you turn it on: OpenStreetMap receives the area shown. On a computer, and in test versions of the iPhone app, new versions are fetched from GitHub. None of them get your name or your training."],
+        ["What leaves the device", "The weather: the position of the town you picked goes to Apple on an iPhone, or to Open-Meteo on a computer, to get a forecast. The street map, if you turn it on: Apple on an iPhone, or OpenStreetMap on a computer, receives the area shown. On a computer, and in test versions of the iPhone app, new versions are fetched from GitHub. None of them get your name or your training."],
         ["Google Drive sync, only if you turn it on", "Your devices exchange changes through a hidden folder in your own Google Drive. You log in on Google's own page: Massif never sees your password, and gets access to its own folder only, not to your other files. The files are encrypted before they are uploaded, with a code only your devices have. The login and the code are kept on your devices, and a device you paired gets both over your own Wi-Fi. What Massif gets from Google is used for this sync and nothing else, in line with the Google API Services User Data Policy, including its Limited Use requirements. You can delete the files and end the access from the app at any time."],
         ["Keeping and deleting", "Your data stays until you delete it. You can export all of it from Profile & settings. Deleting the app deletes what is on that device. Since nothing is sent to us, there is nothing for us to delete."],
         ["Children", "Massif is not aimed at children under 13."],
@@ -23085,7 +23351,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         ["Tabler Icons", "MIT License, © Paweł Kuna", "https://tabler.io/icons"],
         ["Age factors: WMA and USATF 2020 road tables by Alan Jones, copy by Runalyze", "CC BY 4.0", "https://github.com/Runalyze/age-grade"],
         ["Forecasts on a computer: Open-Meteo", "CC BY 4.0", "https://open-meteo.com/"],
-        ["Street maps: © OpenStreetMap contributors", "Open Database License", "https://www.openstreetmap.org/copyright"],
+        ["Street maps on a computer: © OpenStreetMap contributors", "Open Database License", "https://www.openstreetmap.org/copyright"],
       ];
       const MIT = "Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the “Software”), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.";
       function drawAbout() {
@@ -24371,6 +24637,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         <input id="liveTargetPace" inputmode="numeric" placeholder="${fmtPace(defPace)}" value="${fmtPace(defPace)}"></label>
       <div class="small muted" style="margin-top:8px">Leave it blank to track without alerts. You get a buzz if you drift off pace.</div></div></div>
     <div class="mcard" id="liveAutoWrap" style="margin-top:12px"><div class="p"><label class="switch tall"><input type="checkbox" id="liveAutoPause" ${store.get("autoPause", true) ? "checked" : ""}><b></b><span>Auto-pause<small>Stops the clock when you stop moving</small></span></label></div></div>
+    ${LiveWorkout.sounds ? `<div class="mcard" style="margin-top:12px"><div class="p">${soundSwitches(["cues", "voice"])}</div></div>` : ""}
     <div class="small muted" id="liveLoc" style="margin:12px 2px 0">${I("info")} Needs location access the first time.</div>
     <button class="mlv-start" id="liveStartBtn">${I("play")}Start</button>
   </div>`;
@@ -24380,6 +24647,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
           $("#liveAutoWrap").style.display = $("#liveLoc").style.display = out ? "" : "none";
         };
         if (!LiveWorkout.steps) LIVE.indoor = false;
+        wireSounds();
         if ($("#liveIndoor"))
           $("#liveIndoor").onchange = (e) => {
             LIVE.indoor = e.target.checked;
@@ -24410,7 +24678,8 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
           LIVE.splits = [];
           LIVE.flag = null;
           store.set("autoPause", LIVE.autoPause);
-          await LiveWorkout.start(chosen, LIVE.unit, target, LIVE.autoPause && !LIVE.indoor, { gps: !LIVE.indoor });
+          await recorderSounds();
+          await LiveWorkout.start(chosen, LIVE.unit, target, LIVE.autoPause && !LIVE.indoor, { gps: !LIVE.indoor, go: true });
           LIVE.state = "active";
           render();
         };
@@ -24455,7 +24724,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
       function startSession(timer, sport) {
         if (GPS_SPORTS.includes(sport)) LIVE.sport = sport;
         if (timer) {
-          IV.cfg = { ...IV_DEFAULT, ...timer, voice: IV.cfg.voice, gps: IV.cfg.gps };
+          IV.cfg = { ...IV_DEFAULT, ...timer, gps: IV.cfg.gps };
           IV.state = "setup";
           store.set("liveMode", "intervals");
         } else if (window.LiveWorkout) store.set("liveMode", "free");
@@ -24505,7 +24774,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
       <div class="body"><div class="form-grid mpgrid">${s.fields.map((f) => fieldRow(f, d.all_sports)).join("")}</div></div></details>`,
       )
       .join("")}</div>
-    <div class="msec"><div class="card" id="skinCard"></div></div>
+    <div class="msec"><div class="card" id="skinCard"></div><div class="card" id="soundCard" style="margin-top:10px"></div></div>
     <div class="msec"><h3>Data &amp; sync</h3>
       <div class="mcard"><div class="p"><div class="data-grid"><div><b>${info.counts.workouts}</b><span>workouts</span></div><div><b>${info.counts.races}</b><span>races</span></div><div><b>${info.counts.wellness}</b><span>check-ins</span></div></div>
         <div class="small muted" style="margin-top:8px">${I("shield")} Stored on this phone, saved automatically as you go.</div>
@@ -24531,6 +24800,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
           return refreshAll();
         });
         drawSkin();
+        drawSounds();
         drawPhoneSync();
         drawDrive();
         drawAbout();
