@@ -12178,7 +12178,7 @@
           cur.style.visibility = "visible";
           const ids = new Set(by[at].map((p) => String(p.w.id)));
           $$(".pk", el).forEach((x) => x.classList.toggle("on", ids.has(x.dataset.id)));
-          read.innerHTML = `<span><b>${esc(new Date(iso(at) + "T00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }))}</b> ${by[at].length ? by[at].map((p) => `${esc(p.w.sport)} ${esc(p.w.dur)}${p.w.dist ? `, ${esc(p.w.dist)}` : ""}, ${p.tss} TSS`).join(" · ") : "Nothing logged"}</span><span>${by[at].length && !MOBILE ? "Click to open" : ""}</span>`;
+          read.innerHTML = `<span><b>${esc(new Date(iso(at) + "T00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }))}</b> ${by[at].length ? by[at].map((p) => `${esc(p.w.sport)} ${esc(p.w.dur)}${p.w.dist ? `, ${esc(p.w.dist)}` : ""}, load ${p.tss}`).join(" · ") : "Nothing logged"}</span><span>${by[at].length && !MOBILE ? "Click to open" : ""}</span>`;
         };
         const day = (e) => Math.floor(((e.clientX - svg.getBoundingClientRect().left) / W) * days);
         const open = () => (by[at].length === 1 ? workoutDetail(by[at][0].w) : by[at].length && ((LOG.range = { from: iso(at), to: iso(at), label: shortDate(iso(at)) }), drawLog()));
@@ -13151,9 +13151,10 @@
       // Short names people meet everywhere. The first of each on a page is marked, and a tap explains it with the
       // athlete's own value. The words live in the engine (TERMS) so the box can answer the same questions.
       const TERM_KEYS = {
-        TSS: "tss", CTL: "ctl", ATL: "atl", TSB: "tsb", FTP: "ftp", CSS: "css", LTHR: "lthr", RPE: "rpe", HRV: "hrv", VDOT: "vdot", VO2max: "vo2max", "Load ratio": "acwr", Monotony: "monotony", Strain: "strain", "Resting HR": "rhr", "Aerobic decoupling": "decoupling", Decoupling: "decoupling", Normalised: "np", "Sweet spot": "sweetspot", Taper: "taper", Fitness: "ctl", Fatigue: "atl", Form: "tsb", Recovery: "recovery", Readiness: "readiness", "Training load": "tss", "Threshold pace": "thr", "Age-graded": "rank",
+        CTL: "ctl", ATL: "atl", TSB: "tsb", FTP: "ftp", CSS: "css", LTHR: "lthr", RPE: "rpe", HRV: "hrv", VDOT: "vdot", VO2max: "vo2max", "Load ratio": "acwr", Monotony: "monotony", Strain: "strain", "Resting HR": "rhr", "Aerobic decoupling": "decoupling", Decoupling: "decoupling", "Weighted power": "np", "Sweet spot": "sweetspot", Taper: "taper", Fitness: "ctl", Fatigue: "atl", Form: "tsb", Recovery: "recovery", Readiness: "readiness", "Training load": "tss", "Threshold pace": "thr", "Age-graded": "rank",
+        Load: "tss", load: "tss", // last: "Load ratio" is something else, and "load" alone counts only before a number
       };
-      const TERM_RX = new RegExp(`(^|[^\\w-])(${Object.keys(TERM_KEYS).filter((k) => !/^(Fitness|Fatigue|Form|Recovery|Readiness|Taper|Strain)$/.test(k)).join("|")})(?![\\w-])`);
+      const TERM_RX = new RegExp(`(^|[^\\w-])(${Object.keys(TERM_KEYS).filter((k) => !/^(Fitness|Fatigue|Form|Recovery|Readiness|Taper|Strain|load)$/.test(k)).join("|")}|load(?= \\d))(?![\\w-])`);
       const TERM_LABEL = new Set(["Fitness", "Fatigue", "Form", "Recovery", "Readiness", "Taper", "Strain"]); // everyday words: only when they are the whole label
       function termify(root) {
         if (!root) return;
@@ -13699,7 +13700,7 @@
       // the session's lesser actions sit behind one button, so Start and Done always fit
       const SESS_MORE = {};
       function sessMore(s) {
-        actSheet(sTitle(s), `${esc(s.dur)} · ${esc(String(s.tss))} TSS`, [
+        actSheet(sTitle(s), `${esc(s.dur)} · load ${esc(String(s.tss))}`, [
           s.ref ? [I("right") + "Move to tomorrow", () => moveTomorrow(s.ref)] : null,
           s.ref ? [I("folder") + "Set aside", () => planDo("skip_session", [s.ref], "Set aside")] : null,
           [I("sun") + "Briefing", () => openBrief(s.sched || null, BOOT.today, s.k)],
@@ -15361,9 +15362,9 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         );
         barChart($("#loadBars"), {
           labels: L.days.map((x) => shortDate(x.date)),
-          series: [{ name: "TSS", color: "var(--brand)", data: L.days.map((x) => x.tss) }],
+          series: [{ name: "Load", color: "var(--brand)", data: L.days.map((x) => x.tss) }],
           height: 220,
-          tipfmt: (v) => `${Math.round(v)} TSS`,
+          tipfmt: (v) => `load ${Math.round(v)}`,
         });
       }
       PAGES.coach = async (c) => {
@@ -15412,7 +15413,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
           .map(
             (
               x,
-            ) => `<div data-wid="${x.id}" style="cursor:pointer">${badge(x.sport)}<span class="grow small muted">${esc(shortDate(x.date))} · ${esc(x.dur)} · ${x.tss} TSS</span>
+            ) => `<div data-wid="${x.id}" style="cursor:pointer">${badge(x.sport)}<span class="grow small muted">${esc(shortDate(x.date))} · ${esc(x.dur)} · load ${x.tss}</span>
           <b>${x.left} h</b></div>`,
           )
           .join("")}</div>`
@@ -15433,9 +15434,9 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
       ? `<div class="card mt"><div class="card-h"><div><h3>Today, rewritten</h3>
     <div class="sub">What the plan said, and what it should be given where you are</div></div></div>
     <div class="card-b"><div class="rewrite">
-      <div class="was"><div class="small muted">Plan said</div>${d.planned.map((s) => `<div class="row" style="gap:8px;margin-top:6px">${badge(s.sport)}<span class="small">${esc(s.dur)} · ${s.tss} TSS</span></div>`).join("") || '<div class="small faint">nothing</div>'}</div>
+      <div class="was"><div class="small muted">Plan said</div>${d.planned.map((s) => `<div class="row" style="gap:8px;margin-top:6px">${badge(s.sport)}<span class="small">${esc(s.dur)} · load ${s.tss}</span></div>`).join("") || '<div class="small faint">nothing</div>'}</div>
       <div class="arrow">${I("right")}</div>
-      <div class="now"><div class="small muted">Do this instead</div>${d.coached.map((s) => `<div class="row" style="gap:8px;margin-top:6px">${badge(s.sport)}<span class="small">${esc(s.dur)} · ${s.tss} TSS</span></div>`).join("")}</div>
+      <div class="now"><div class="small muted">Do this instead</div>${d.coached.map((s) => `<div class="row" style="gap:8px;margin-top:6px">${badge(s.sport)}<span class="small">${esc(s.dur)} · load ${s.tss}</span></div>`).join("")}</div>
     </div>
     ${d.coached.map((s) => `<p class="small" style="color:var(--text2);line-height:1.55;margin:12px 0 0">${esc(s.desc)}</p>`).join("")}
     <div class="small muted" style="margin-top:10px">${I("info")} Nothing is deleted &mdash; the plan rebuilds
@@ -15445,15 +15446,15 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
 
   <div class="card mt"><div class="card-h"><div><h3>Load</h3><div class="sub">The numbers behind the verdict</div></div></div>
     <div class="card-b"><div class="milegrid">
-      ${tile("Last 48 h", L.last48 + " TSS", "what you just did")}
-      ${tile("This week", L.week_tss + " TSS", "rolling 7 days")}
+      ${tile("Last 48 h", L.last48, "what you just did")}
+      ${tile("This week", L.week_tss, "rolling 7 days")}
       ${tile("Load ratio", !L.acwr ? "—" : L.acwr + "×", !L.acwr && L.acwr != null ? "nothing logged this week" : "this week vs normal", L.acwr >= 1.35)}
       ${tile("Monotony", L.monotony || "—", "same-ness of the week", L.monotony >= 2.2)}
       ${tile("Hard days in a row", L.hard_streak, L.hard_streak >= 2 ? "stack up fast" : "nothing stacked", L.hard_streak >= 2)}
       ${tile("Days since a day off", L.since_rest, L.since_rest >= 8 ? "take one soon" : "healthy", L.since_rest >= 8)}
     </div>
     <div class="small muted" style="margin-top:12px">${I("info")} Load ratio is this week against your 4-week
-      normal. Over about 1.5 is the spike most injuries come out of; monotony is how alike every day looked, and
+      normal. Over about 1.5 is a sudden jump; monotony is how alike every day looked, and
       hard days need easy days around them to count for anything.</div></div></div>
 
   ${
@@ -16457,7 +16458,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
   ${
     lead
       ? `<div class="mhero" style="--c:${col(lead.sport)}">
-    <div class="top">${badge(lead.sport)}<span class="small muted">${esc(lead.dur)} · ${esc(lead.tss)} TSS</span></div>
+    <div class="top">${badge(lead.sport)}<span class="small muted">${esc(lead.dur)} · load ${esc(lead.tss)}</span></div>
     <h2>${esc(sTitle(lead))}</h2>
     ${shapeSteps(lead).length > 1 ? shape(lead) : ""}
     <p>${esc(lead.desc)}</p>
@@ -16486,7 +16487,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
     .slice(1)
     .map(
       (s) => `<button class="mnext" onclick='openWorkout(${JSON.stringify(prefill(BOOT.today, s.sport, s.dur))})'>
-    ${badge(s.sport)}<span class="g"><b>${esc(sTitle(s))}</b><span>${esc(s.dur)} · ${esc(s.tss)} TSS</span></span>
+    ${badge(s.sport)}<span class="g"><b>${esc(sTitle(s))}</b><span>${esc(s.dur)} · load ${esc(s.tss)}</span></span>
     ${I("right")}</button>`,
     )
     .join("")}
@@ -16663,7 +16664,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         <div class="small muted" style="margin-top:4px">${esc(w.focus)}</div></div>
       <button class="icon-btn" id="nextW" ${WEEK < d.weeks.length - 1 ? "" : "disabled"} aria-label="Next week">${I("right")}</button></div>
     <div class="bar" style="height:8px;margin:12px 0 7px"><i style="width:${pct}%;background:${pct >= 90 ? "var(--ok)" : "var(--brand)"}"></i></div>
-    <div class="row small muted" style="justify-content:space-between"><span>${w.done} of ${w.hours} h · ${doneN}/${allS.length} sessions</span><span>${w.mode !== "Normal" ? `<b>${esc(w.mode)}</b> · ` : ""}${w.budget_h ? `${w.budget_h} h budget · ` : ""}${w.tss} TSS</span></div>
+    <div class="row small muted" style="justify-content:space-between"><span>${w.done} of ${w.hours} h · ${doneN}/${allS.length} sessions</span><span>${w.mode !== "Normal" ? `<b>${esc(w.mode)}</b> · ` : ""}${w.budget_h ? `${w.budget_h} h budget · ` : ""}load ${w.tss}</span></div>
     <div class="row wrap" style="gap:8px;margin-top:10px"><div class="seg" id="pview" style="width:100%"><button type="button" data-v="week" class="${view === "week" ? "on" : ""}">Week</button><button type="button" data-v="month" class="${view === "month" ? "on" : ""}">Month</button></div>
       <button class="btn sm grow ${PD.selMode ? "primary" : ""}" id="selB" style="justify-content:center">${I("check")}${PD.selMode ? "Done selecting" : "Select"}</button><button class="btn sm grow" id="weekB" style="justify-content:center">${I("cal")}Set week</button><button class="btn sm grow" id="copyW" style="justify-content:center">${I("list")}Copy week</button>
       ${!w.current && cur ? `<button class="btn sm grow" id="toNow" style="justify-content:center">This week</button>` : ""}</div>
@@ -16688,7 +16689,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
                 s,
                 k,
               ) => `<button class="msess ${s.done ? "done" : ""}" style="--c:${col(s.sport)}" data-d="${day.date}" data-k="${k}" ${dragAttr(s, day)}>
-      <div class="row" style="gap:7px">${badge(s.sport)}${s.dur_s ? `<span class="small muted">${esc(s.dur)} · ${s.tss} TSS</span>` : ""}
+      <div class="row" style="gap:7px">${badge(s.sport)}${s.dur_s ? `<span class="small muted">${esc(s.dur)} · load ${s.tss}</span>` : ""}
         <span class="grow"></span>${s.done ? `<span class="check">${I("check")}</span>` : I("right")}</div>
       ${s.dur_s ? shape(s, wkLong) : ""}<p>${esc(s.desc)}</p></button>`,
             )
@@ -16928,7 +16929,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
             ? d.today
                 .map(
                   (s) => `<div class="today-item" style="--c:${col(s.sport)}">
-          <div class="row">${badge(s.sport)}${s.sport !== "Rest" ? `<span class="small muted">${s.dur} · ${s.tss} TSS</span>` : ""}</div>
+          <div class="row">${badge(s.sport)}${s.sport !== "Rest" ? `<span class="small muted">${s.dur} · load ${s.tss}</span>` : ""}</div>
           <h4 class="today-title">${esc(sTitle(s))}</h4>
           ${s.wx ? `<div class="small muted wxline">${I("sun")}${esc(s.wx)}${wxBy()}</div>` : ""}<p>${esc(s.desc)}</p>${fuelList(s.fuel)}
           <div class="row wrap today-acts">${sessActs(s, true)}</div></div>`,
@@ -17213,7 +17214,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         modal(
           `<div class="modal-h"><div><div class="row">${badge(b.sport)}<h3>${esc(b.title)}</h3></div><div class="sub">${esc(b.when)}${b.dist ? " · " + esc(b.dist) : ""}</div></div><button class="icon-btn" data-close aria-label="Close">${I("x")}</button></div>
     <div class="modal-b">
-      <div class="grid g4">${tile(b.pace ? "Target pace" : "Heart rate", b.pace || b.hr, b.pace ? b.hr : b.kind)}${tile("Time", b.dur, b.dist)}${tile("Back around", b.back, "if you start on time")}${tile("Load", b.tss + " TSS", b.kcal ? b.kcal + " kcal" : "")}</div>
+      <div class="grid g4">${tile(b.pace ? "Target pace" : "Heart rate", b.pace || b.hr, b.pace ? b.hr : b.kind)}${tile("Time", b.dur, b.dist)}${tile("Back around", b.back, "if you start on time")}${tile("Load", b.tss, b.kcal ? b.kcal + " kcal" : "")}</div>
       <div class="small muted" style="margin-top:10px">${b.plan ? "" : esc(b.detail.charAt(0).toUpperCase() + b.detail.slice(1)) + "."}${b.heat ? ` Paces include +${b.heat}% for heat and humidity.` : ""} Coming in: ${esc(b.ready)}.</div>
       ${b.advice.map((a) => `<div class="banner" style="border-left-color:var(--warn);margin-top:10px">${I("info")}<div class="grow">${esc(a)}</div></div>`).join("")}
       <div class="brief-wx">${
@@ -17247,7 +17248,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
                 w,
               ) => `<div class="witem" data-id="${w.id}" style="--c:${col(w.sport)}"><div class="wmain"><b>${esc(w.sport)}</b> <span class="muted small">${esc(w.nice)}</span>
     <div class="small muted">${[w.dur, w.dist, w.pace].filter(Boolean).map(esc).join(" · ")}</div>${w.cond ? `<div class="small muted wxline">${I("sun")}${esc(w.cond)}${w.adj ? ` · ≈${esc(w.adj)} in cool weather` : ""}</div>` : ""}${w.notes ? `<div class="wnote">${esc(w.notes)}</div>` : ""}</div>
-    <div class="wtss"><b>${w.tss || "—"}</b><span>TSS</span></div></div>`,
+    <div class="wtss"><b>${w.tss || "—"}</b><span>load</span></div></div>`,
             )
             .join("")}</div>`;
         const th = (k, l, cls = "") =>
@@ -17259,7 +17260,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
           rpe = rows.some((w) => w.rpe),
           notes = rows.some((w) => w.notes); // a column nobody has filled is just width
         return `<div class="tbl-wrap"><table class="tbl"><thead><tr>${selectable ? `<th style="width:36px"><input type="checkbox" id="selAll"></th>` : ""}
-    ${th("date", "Date")}${th("sport", "Sport")}${th("dur", "Duration")}${th("dist", "Distance")}<th>Pace / speed</th>${wx ? "<th>Temp</th>" : ""}${th("hr", "Avg HR", "num")}${pw ? th("w", "Power", "num") : ""}${rpe ? th("rpe", "RPE", "num") : ""}${th("tss", "TSS", "num")}${th("kcal", "kcal", "num")}${notes ? "<th>Notes</th>" : ""}</tr></thead>
+    ${th("date", "Date")}${th("sport", "Sport")}${th("dur", "Duration")}${th("dist", "Distance")}<th>Pace / speed</th>${wx ? "<th>Temp</th>" : ""}${th("hr", "Avg HR", "num")}${pw ? th("w", "Power", "num") : ""}${rpe ? th("rpe", "RPE", "num") : ""}${th("tss", "Load", "num")}${th("kcal", "kcal", "num")}${notes ? "<th>Notes</th>" : ""}</tr></thead>
     <tbody>${rows
       .map(
         (
@@ -17293,7 +17294,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         };
       };
       const logHead = (st) => `<h2>${st.total_h} <small>hours, ${st.total} sessions</small></h2>
-    <p>This week <b>${st.week_h} h</b>. Lately <b>${(st.d28_h / 4).toFixed(1)} h</b> and <b>${st.d28_tss} TSS</b> a week</p>`;
+    <p>This week <b>${st.week_h} h</b>. Lately <b>${(st.d28_h / 4).toFixed(1)} h</b> and a load of <b>${st.d28_tss}</b> a week</p>`;
       PAGES.log = async (c) => {
         const d = await call("workouts");
         LOG.pick = new Set();
@@ -17380,7 +17381,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
           : emptyLog();
         const tot = rows.reduce((a, w) => a + sortVal(w, "dur"), 0);
         $("#logFoot").textContent =
-          `Showing ${rows.length} of ${LOG.all.length} workouts · ${(tot / 3600).toFixed(1)} h · ${rows.reduce((a, w) => a + (+w.tss || 0), 0)} TSS`;
+          `Showing ${rows.length} of ${LOG.all.length} workouts · ${(tot / 3600).toFixed(1)} h · load ${rows.reduce((a, w) => a + (+w.tss || 0), 0)}`;
         const upd = () => {
           const n = LOG.pick.size;
           $("#bulkDel").style.display = n ? "" : "none";
@@ -17522,7 +17523,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
             ? store.get("lastSport")
             : opts[0];
         const m =
-          modal(`<div class="modal-h"><div><h3>${id ? "Edit workout" : "Log workout"}</h3><div class="small muted">${id ? esc(w.nice) : "Training stress and calories are estimated as you type"}</div></div><button class="icon-btn" data-close aria-label="Close">${I("x")}</button></div>
+          modal(`<div class="modal-h"><div><h3>${id ? "Edit workout" : "Log workout"}</h3><div class="small muted">${id ? esc(w.nice) : "Training load and calories are estimated as you type"}</div></div><button class="icon-btn" data-close aria-label="Close">${I("x")}</button></div>
   <form class="modal-b" id="wf" autocomplete="off">
     <div class="seg" style="margin-bottom:16px">${opts.map((s) => `<label><input type="radio" name="sport" value="${s}" ${s === sport ? "checked" : ""}><span><i class="dot" style="--c:${col(s)}"></i>${s}</span></label>`).join("")}</div>
     <div class="form-grid">
@@ -17573,9 +17574,9 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
             const p = await call("preview_workout", data());
             if (!$("#est")) return; // saved or closed while this was being worked out
             $("#est").innerHTML = p
-              ? `<div><span>Training stress</span><b>${p.tss}</b> <span style="display:inline" class="small">TSS</span></div><div><span>Energy</span><b>${p.kcal}</b> <span style="display:inline" class="small">kcal</span></div>
+              ? `<div><span>Training load</span><b>${p.tss}</b></div><div><span>Energy</span><b>${p.kcal}</b> <span style="display:inline" class="small">kcal</span></div>
         <div><span>Duration</span><b>${p.dur}</b></div><div><span>${p.pace ? "Pace / speed" : "Estimated from"}</span><b style="font-size:${p.pace ? 18 : 14}px">${esc(p.pace || p.src)}</b></div>`
-              : `<div style="grid-column:1/-1" class="small muted">${I("info")} Enter a duration to see training stress and calorie estimates.</div>`;
+              : `<div style="grid-column:1/-1" class="small muted">${I("info")} Enter a duration to see training load and calorie estimates.</div>`;
           }, 120);
         };
         $$("#rpeB button").forEach((b) => (b.onclick = () => {
@@ -17670,7 +17671,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
           gear = (LOG.gear || []).find((g) => g.id === w.edit.gear_id);
         modal(
           `<div class="modal-h"><div class="row">${badge(w.sport)}<div><h3>${esc(w.nice)}</h3><div class="small muted">${esc(w.cond || "")}</div></div></div><button class="icon-btn" data-close aria-label="Close">${I("x")}</button></div>
-    <div class="modal-b"><div class="milegrid">${stat("Duration", w.dur)}${stat("Distance", w.dist)}${stat("Pace / speed", w.pace)}${stat("Avg HR", w.hr && w.hr + " bpm")}${stat("Power", w.w && (w.est_w ? "~" + w.w + " W est." : w.w + " W"))}${stat("Normalised", w.np && w.np + " W")}${stat("Training load", w.tss && w.tss + " TSS")}${stat("Energy", w.kcal && w.kcal + " kcal")}${stat("Effort", w.rpe && w.rpe + " / 10")}${stat("Gear", gear && gear.name)}</div>
+    <div class="modal-b"><div class="milegrid">${stat("Duration", w.dur)}${stat("Distance", w.dist)}${stat("Pace / speed", w.pace)}${stat("Avg HR", w.hr && w.hr + " bpm")}${stat("Power", w.w && (w.est_w ? "~" + w.w + " W est." : w.w + " W"))}${stat("Weighted power", w.np && w.np + " W")}${stat("Training load", w.tss)}${stat("Energy", w.kcal && w.kcal + " kcal")}${stat("Effort", w.rpe && w.rpe + " / 10")}${stat("Gear", gear && gear.name)}</div>
       ${(LOG.gear || []).some((g) => g.sports.includes(w.sport)) ? `<label class="field" style="margin-top:12px;max-width:260px"><span>Gear</span><select id="wdGear"><option value="">None</option>${(LOG.gear || []).filter((g) => g.sports.includes(w.sport)).map((g) => `<option value="${g.id}" ${g.id === w.edit.gear_id ? "selected" : ""}>${esc(g.name)}</option>`).join("")}</select></label>` : ""}
       ${w.bands ? bandsBar(w.bands) : ""}
       ${w.est_note ? `<p class="small muted" style="margin:12px 0 0;line-height:1.55">${esc(w.est_note)}</p>` : ""}
@@ -17769,7 +17770,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         modal(
           `<div class="modal-h"><div><h3>Compare</h3><div class="small muted">${esc(a.nice)} against ${esc(b.nice)}</div></div><button class="icon-btn" data-close aria-label="Close">${I("x")}</button></div>
     <div class="modal-b"><table class="tbl"><thead><tr><th></th><th>${badge(a.sport)} ${esc(a.nice)}</th><th>${badge(b.sport)} ${esc(b.nice)}</th></tr></thead><tbody>
-      ${row("Duration", (w) => w.dur)}${row("Distance", (w) => w.dist)}${row("Pace / speed", (w) => w.pace)}${row("Avg HR", (w) => w.hr)}${row("Power", (w) => w.w && (w.est_w ? "~" : "") + w.w)}${row("TSS", (w) => w.tss)}${row("RPE", (w) => w.rpe)}</tbody></table>
+      ${row("Duration", (w) => w.dur)}${row("Distance", (w) => w.dist)}${row("Pace / speed", (w) => w.pace)}${row("Avg HR", (w) => w.hr)}${row("Power", (w) => w.w && (w.est_w ? "~" : "") + w.w)}${row("Load", (w) => w.tss)}${row("RPE", (w) => w.rpe)}</tbody></table>
       <div id="cmpChart" style="margin-top:14px"></div></div>
     <div class="modal-f"><span class="grow"></span><button class="btn primary" data-close>Close</button></div>`,
           { width: 720 },
@@ -19169,7 +19170,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
           ? tpls
               .map(
                 (t) =>
-                  `<div class="tpl" style="--c:${col(t.sport)}" data-tpl="${t.uid}" title="${esc(t.desc)}"><b>${esc(t.name)}</b><span>${esc(t.dur)} · ${t.tss} TSS</span></div>`,
+                  `<div class="tpl" style="--c:${col(t.sport)}" data-tpl="${t.uid}" title="${esc(t.desc)}"><b>${esc(t.name)}</b><span>${esc(t.dur)} · load ${t.tss}</span></div>`,
               )
               .join("")
           : "";
@@ -19180,13 +19181,13 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         SHELF.length
           ? `<div class="shelfrow"><span class="small muted">${I("folder")} Set aside</span>${SHELF.map(
               (x) =>
-                `<div class="shelf-chip" style="--c:${col(x.sport)}" data-ref="${x.ref}" data-flip="shelf:${x.uid}" data-shelf="${x.uid}" title="${esc(x.desc)}"><b>${esc(x.sport)}</b><span>${esc(x.dur)} · ${x.tss} TSS${x.was ? ` · from ${esc(shortDate(x.was))}` : ""}</span></div>`,
+                `<div class="shelf-chip" style="--c:${col(x.sport)}" data-ref="${x.ref}" data-flip="shelf:${x.uid}" data-shelf="${x.uid}" title="${esc(x.desc)}"><b>${esc(x.sport)}</b><span>${esc(x.dur)} · load ${x.tss}${x.was ? ` · from ${esc(shortDate(x.was))}` : ""}</span></div>`,
             ).join("")}</div>`
           : "";
       function shelfSheet(x) {
         modal(
           `<div class="modal-h"><div class="row">${badge(x.sport)}<b>On the shelf</b></div><button class="icon-btn" data-close aria-label="Close">${I("x")}</button></div>
-    <div class="modal-b"><div class="row" style="gap:10px;margin-bottom:12px"><span class="pill">${I("clock")}${x.dur}</span><span class="pill">${I("bolt")}${x.tss} TSS</span></div>
+    <div class="modal-b"><div class="row" style="gap:10px;margin-bottom:12px"><span class="pill">${I("clock")}${x.dur}</span><span class="pill">${I("bolt")}load ${x.tss}</span></div>
       <div>${esc(x.desc)}</div>
       <label class="row small muted" style="gap:6px;margin-top:16px">Put back on <input type="date" class="input" id="shDay" min="${PLANRANGE.min}" max="${PLANRANGE.max}" style="width:auto;height:32px"></label></div>
     <div class="modal-f">${x.was ? "" : `<button class="btn danger" id="shDel">${I("trash")}Throw away</button>`}<span class="grow"></span><button class="btn" data-close>Close</button></div>`,
@@ -19212,7 +19213,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
       function tplSheet(t) {
         modal(
           `<div class="modal-h"><div class="row">${badge(t.sport)}<b>${esc(t.name)}</b></div><button class="icon-btn" data-close aria-label="Close">${I("x")}</button></div>
-    <div class="modal-b"><div class="row" style="gap:10px;margin-bottom:12px"><span class="pill">${I("clock")}${t.dur}</span><span class="pill">${I("bolt")}${t.tss} TSS</span></div>
+    <div class="modal-b"><div class="row" style="gap:10px;margin-bottom:12px"><span class="pill">${I("clock")}${t.dur}</span><span class="pill">${I("bolt")}load ${t.tss}</span></div>
       <div>${esc(t.desc)}</div>
       <label class="row small muted" style="gap:6px;margin-top:16px">Add to <input type="date" class="input" id="tplDay" min="${PLANRANGE.min}" max="${PLANRANGE.max}" style="width:auto;height:32px"></label></div>
     <div class="modal-f"><button class="btn danger" id="tplDel">${I("trash")}Delete</button><span class="grow"></span><button class="btn" id="tplRun">Open in timer</button><button class="btn" data-close>Close</button></div>`,
@@ -19789,7 +19790,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
       <div><h3>${view === "week" ? `Week ${WEEK + 1} of ${d.weeks.length} · ${esc(w.range)}` : "Calendar"}</h3><div class="sub">${view === "week" ? esc(w.focus) : "Drag a session to another day. Click a day's number to block it."}</div></div></div>
     <div class="row wrap">${
       view === "week"
-        ? `<span class="badge" style="--c:${PHASE[w.phase]}"><i></i>${w.phase}</span><span class="pill">${w.hours} h planned</span><span class="pill ${w.done >= w.hours * 0.9 ? "ok" : ""}">${w.done} h done</span><span class="pill">${w.tss} TSS</span><span class="pill">${doneN}/${allS.length} sessions</span>${w.mode !== "Normal" ? `<span class="pill warn">${esc(w.mode)}</span>` : ""}${w.budget_h ? `<span class="pill">${w.budget_h} h budget</span>` : ""}`
+        ? `<span class="badge" style="--c:${PHASE[w.phase]}"><i></i>${w.phase}</span><span class="pill">${w.hours} h planned</span><span class="pill ${w.done >= w.hours * 0.9 ? "ok" : ""}">${w.done} h done</span><span class="pill">load ${w.tss}</span><span class="pill">${doneN}/${allS.length} sessions</span>${w.mode !== "Normal" ? `<span class="pill warn">${esc(w.mode)}</span>` : ""}${w.budget_h ? `<span class="pill">${w.budget_h} h budget</span>` : ""}`
         : ""
     }
       <div class="seg" id="pview"><button type="button" data-v="week" class="${view === "week" ? "on" : ""}">Week</button><button type="button" data-v="month" class="${view === "month" ? "on" : ""}">Month</button></div>
@@ -19811,7 +19812,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
                   k,
                 ) => `<div class="sess ${s.done ? "done" : ""} ${s.sport === "Rest" ? "rest" : ""}" style="--c:${col(s.sport)}" data-d="${day.date}" data-k="${k}" data-dur="${s.dur_s}" data-tss="${s.tss}" ${dragAttr(s, day)}>
         <div class="top"><span style="color:${col(s.sport)}">${esc(s.sport)}${s.pinned ? ` <span class="pinI" title="Pinned">${I("target")}</span>` : ""}</span>${s.done ? `<span class="check">${I("check")}</span>` : ""}</div>
-        ${s.dur_s ? `<div class="meta"><span>${s.dur}</span><span>·</span><span title="Training load">${s.tss} TSS</span></div>${shape(s, wkLong)}` : ""}<p>${esc(s.desc)}</p>${dragAttr(s, day) && s.dur_s && !s.sched ? `<div class="rz" title="Drag to change the length"></div>` : ""}</div>`,
+        ${s.dur_s ? `<div class="meta"><span>${s.dur}</span><span>·</span><span title="Training load">load ${s.tss}</span></div>${shape(s, wkLong)}` : ""}<p>${esc(s.desc)}</p>${dragAttr(s, day) && s.dur_s && !s.sched ? `<div class="rz" title="Drag to change the length"></div>` : ""}</div>`,
               )
               .join("")
           : `<div class="small faint" style="margin:auto;text-align:center">Rest</div>`
@@ -19918,7 +19919,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         if (s.sched) return openBrief(s.sched);
         const can = !!dragAttr(s, day);
         modal(`<div class="modal-h"><div class="row">${badge(s.sport)}<span class="muted small">${new Date(day.date + "T00:00").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</span></div><button class="icon-btn" data-close aria-label="Close">${I("x")}</button></div>
-    <div class="modal-b"><div class="row" style="gap:10px;margin-bottom:14px">${s.dur_s ? `<span class="pill">${I("clock")}${s.dur}</span><span class="pill">${I("bolt")}${s.tss} TSS</span>` : ""}<span class="badge" style="--c:${PHASE[w.phase]}"><i></i>${w.phase}</span>${s.pinned ? '<span class="pill">Pinned</span>' : s.edited ? '<span class="pill">Changed by you</span>' : ""}${s.done ? '<span class="pill ok">Completed</span>' : ""}</div>
+    <div class="modal-b"><div class="row" style="gap:10px;margin-bottom:14px">${s.dur_s ? `<span class="pill">${I("clock")}${s.dur}</span><span class="pill">${I("bolt")}load ${s.tss}</span>` : ""}<span class="badge" style="--c:${PHASE[w.phase]}"><i></i>${w.phase}</span>${s.pinned ? '<span class="pill">Pinned</span>' : s.edited ? '<span class="pill">Changed by you</span>' : ""}${s.done ? '<span class="pill ok">Completed</span>' : ""}</div>
       ${s.dur_s ? `<div style="--sh:56px;--sm:0;margin-bottom:14px">${shape(s)}<div class="shape-l"><span>Start</span><span>${s.dur}</span></div></div>` : ""}
       <div style="font-size:var(--fs-lg);line-height:1.6">${esc(s.desc)}</div>
       ${workLadder(s.work)}
@@ -19964,7 +19965,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
       r.variants.length
         ? r.variants
             .map(
-              (v) => `<button class="btn" data-var="${v.key}" style="display:block;width:100%;text-align:left;height:auto;padding:10px 12px;margin-bottom:8px"><b>${esc(v.label)}</b> · ${v.dur} · ${v.tss} TSS<div class="small muted" style="white-space:normal;font-weight:400">${esc(v.desc)}</div></button>`,
+              (v) => `<button class="btn" data-var="${v.key}" style="display:block;width:100%;text-align:left;height:auto;padding:10px 12px;margin-bottom:8px"><b>${esc(v.label)}</b> · ${v.dur} · load ${v.tss}<div class="small muted" style="white-space:normal;font-weight:400">${esc(v.desc)}</div></button>`,
             )
             .join("")
         : '<div class="muted">No alternative holds this session\'s load.</div>'
@@ -23306,7 +23307,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
           said = new Set(),
           left = [...d.planned];
         const line = (k, s, cls) =>
-          `<div class="rw-k ${cls}"><span>${k}</span><div class="${cls === "old" ? "was" : ""}">${shape(s, full)}</div><span>${esc(s.dur)}, ${s.tss} TSS</span></div>`;
+          `<div class="rw-k ${cls}"><span>${k}</span><div class="${cls === "old" ? "was" : ""}">${shape(s, full)}</div><span>${esc(s.dur)}, load ${s.tss}</span></div>`;
         const rows = d.coached.map((s) => {
           const i = left.findIndex((p) => p.sport === s.sport),
             was = i >= 0 ? left.splice(i, 1)[0] : null,
@@ -23319,6 +23320,22 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         left.forEach((s) => rows.push(`<div class="rw-s">${badge(s.sport)}${line("Dropped", s, "old")}</div>`));
         return `<div class="rw">${rows.join("")}</div>`;
       }
+      // Where the coach's numbers come from, in the words of what the engine does (estimate_tss, pmc, load_state,
+      // readiness_detail, recovery_hours). Apple asks for it (guideline 1.4.1), and whoever trains by a number may know.
+      const BASIS = [
+        ["Load", "How long and how hard, against your own threshold: from power, else pace, else heart rate, else how hard it felt. An hour at threshold is 100. Heart rate counts the way Banister's training impulse does.", [["Morton, Fitz-Clarke and Banister 1990", "10.1152/jappl.1990.69.3.1171"], ["Foster and others 2001", "10.1519/00124278-200102000-00019"]]],
+        ["Fitness, fatigue and form", "Fitness is your average daily load over about six weeks, fatigue over about one. Form is the first minus the second. It is a model of your training, not a measurement of your body.", [["Morton, Fitz-Clarke and Banister 1990", "10.1152/jappl.1990.69.3.1171"]]],
+        ["Load ratio", "This week against your normal week. Sudden jumps have been linked to injuries, but researchers dispute how well the ratio predicts one. Here it is one voice among several.", [["Gabbett 2016", "10.1136/bjsports-2015-095788"], ["the criticism: Impellizzeri and others 2020", "10.1123/ijspp.2019-0864"]]],
+        ["Monotony and strain", "How alike the days of a week are, and that times the week's load.", [["Foster 1998", "10.1097/00005768-199807000-00023"]]],
+        ["Readiness", "Sleep, heart rate variability, resting heart rate and how you feel, against your own normal of the last two months, and your recent load.", [["Plews and others 2013", "10.1007/s40279-013-0071-8"], ["Saw, Main and Gastin 2015", "10.1136/bjsports-2015-094758"]]],
+        ["Mostly easy", "The plan keeps about four fifths of your week easy.", [["Seiler 2010", "10.1123/ijspp.5.3.276"]]],
+        ["Recovery hours", "Our own estimate from length and effort, scaled to your fitness, after common coaching rules of thumb. There is no single study behind it.", []],
+      ];
+      const coachBasis = () => `<details class="mfold" data-fold="coach.basis"><summary><span class="grow">Where these numbers come from<small>Methods, studies and limits</small></span>${I("right", "i chev")}</summary>
+      <div class="body about" data-noterm>${BASIS.map(
+        ([h, t, src]) => `<h4>${h}</h4><p>${t}${src.length ? ` <span class="muted">Based on ${src.map(([n, doi]) => `<a href="https://doi.org/${doi}" target="_blank" rel="noopener">${esc(n)}</a>`).join(", ")}.</span>` : ""}</p>`,
+      ).join("")}</div></details>
+    <p class="small muted" style="margin:12px 2px 0">Training guidance, not medical advice. These are estimates and can be wrong. Ask a doctor before you act on anything that concerns your health, and stop if something hurts.</p>`;
       MPAGES.coach = async (c) => {
         const d = await call("coach");
         const a = d.advice,
@@ -23395,8 +23412,8 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
   ${
     L.days && L.days.length
       ? `<div class="msec"><h3>Last four weeks<span class="small muted" style="font-weight:500">load a day, this week solid</span></h3><div class="mcard"><div class="p">
-    <div class="days28" role="img" aria-label="Training load each day for ${L.days.length} days, highest ${Math.max(...L.days.map((x) => x.tss))} TSS">${L.days
-      .map((x) => `<i class="${x.tss ? "" : "off"}" style="height:${(x.tss / Math.max(1, ...L.days.map((y) => y.tss))) * 100}%" title="${esc(shortDate(x.date))}: ${x.tss ? x.tss + " TSS" : "day off"}"></i>`)
+    <div class="days28" role="img" aria-label="Training load each day for ${L.days.length} days, highest ${Math.max(...L.days.map((x) => x.tss))}">${L.days
+      .map((x) => `<i class="${x.tss ? "" : "off"}" style="height:${(x.tss / Math.max(1, ...L.days.map((y) => y.tss))) * 100}%" title="${esc(shortDate(x.date))}: ${x.tss ? "load " + x.tss : "day off"}"></i>`)
       .join("")}</div></div></div></div>`
       : ""
   }
@@ -23405,17 +23422,17 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
     <details class="mfold" data-fold="coach.rec" ${rec.hours ? "data-open" : ""}><summary><span class="grow">Recovery<small>${rec.hours ? `${rec.hours} h to go · clear ${esc(new Date(rec.until).toLocaleString("en-US", { weekday: "short", hour: "numeric" }))}` : "Nothing outstanding"}</small></span>${I("right", "i chev")}</summary>
       <div class="body">${
         rec.hours
-          ? `<div class="reclist">${rec.items.map((x) => `<div data-wid="${x.id}" style="cursor:pointer">${badge(x.sport)}<span class="grow small muted">${esc(shortDate(x.date))} · ${esc(x.dur)} · ${x.tss} TSS</span><b>${x.left} h</b></div>`).join("")}</div>`
+          ? `<div class="reclist">${rec.items.map((x) => `<div data-wid="${x.id}" style="cursor:pointer">${badge(x.sport)}<span class="grow small muted">${esc(shortDate(x.date))} · ${esc(x.dur)} · load ${x.tss}</span><b>${x.left} h</b></div>`).join("")}</div>`
           : '<p class="small muted">Your body is square with you.</p>'
       }</div></details>
     <details class="mfold" data-fold="coach.load"><summary><span class="grow">Load<small>The numbers behind the verdict</small></span>${I("right", "i chev")}</summary>
       <div class="body"><div class="milegrid" style="margin-top:12px">
-        ${tile("Last 48 h", L.last48 + " TSS", "what you just did")}
-        ${tile("This week", L.week_tss + " TSS", "rolling 7 days")}
+        ${tile("Last 48 h", L.last48, "what you just did")}
+        ${tile("This week", L.week_tss, "rolling 7 days")}
         ${tile("Monotony", L.monotony || "—", "same-ness of the week", L.monotony >= 2.2)}
         ${tile("Hard days in a row", L.hard_streak, L.hard_streak >= 2 ? "stack up fast" : "nothing stacked", L.hard_streak >= 2)}
         ${tile("Days since a day off", L.since_rest, L.since_rest >= 8 ? "take one soon" : "healthy", L.since_rest >= 8)}</div>
-        <p class="small muted" style="margin:12px 0 0">Over a load ratio of about 1.5 is the spike most injuries come out of; hard days need easy days around them to count for anything.</p></div></details>
+        <p class="small muted" style="margin:12px 0 0">A load ratio over about 1.5 is a sudden jump, and worth easing off from. Hard days need easy days around them to count for anything.</p></div></details>
     ${
       mix
         ? `<details class="mfold" data-fold="coach.mix"><summary><span class="grow">How hard, over four weeks<small>${mix.hours} h split by intensity</small></span>${I("right", "i chev")}</summary>
@@ -23429,6 +23446,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         <div class="small" style="font-weight:600">${esc(d.readiness_notes[0] || "")}</div></div>
         ${readyBars(d.ready)}
         <button class="btn mwide" onclick="checkIn()">${I("heart")}${d.readiness == null ? "Check in" : "Update check-in"}</button></div></details>
+    ${coachBasis()}
   </div></div>`;
         mcrWireFolds();
         coachWire(d);
