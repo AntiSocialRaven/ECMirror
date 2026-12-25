@@ -15822,15 +15822,16 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
 
       // ------------------------------------------------------------------ ranks
       // One 0-100 score per best effort (the engine's REF_TIMES / Coggan ladder, age-adjusted) rendered as a tier.
-      // Rank insignia. Ten tiers share nine silhouettes (Bronze and Silver a hex, told apart by their art and
-      // colour): the shape alone says which rank you are looking at, which matters because
-      // several of the colours are metallic neutrals that read the same to a colour-blind eye and the same again in
-      // a photo. Complexity climbs with the tier - a bare hex, then banded, then a crest, then a
+      // Rank insignia. Every tier has a silhouette of its own: the shape alone says which rank you are looking at, which
+      // matters because several of the colours are metallic neutrals that read the same to a colour-blind eye and the same
+      // again in a photo. Complexity climbs with the tier - a coin, a plate, a hex, then a crest, then a
       // cut stone, then one with wings, then with horns - so the progression is legible as a progression, while Iron still looks finished rather than
       // unfinished. All drawn on one 48x48 grid with one stroke weight so a row of them sits level.
       const HEX = "M24 4 41.3 14v20L24 44 6.7 34V14z";
       // a plain roundel: no corners at all, so Iron can't be mistaken for Silver's hex even with the inner art stripped
       const ROUND = "M24 5a19 19 0 1 0 0 38a19 19 0 1 0 0-38z";
+      // a plate with notched corners, the only square one: Bronze was Silver's hex once, and small only the colour told them apart
+      const PLAQUE = "M12.5 6.5h23a6 6 0 0 0 6 6v23a6 6 0 0 0-6 6h-23a6 6 0 0 0-6-6v-23a6 6 0 0 0 6-6z";
       const CREST = "M24 4 40 9v14.5C40 33.2 33.1 40 24 44 14.9 40 8 33.2 8 23.5V9z";
       // same crest body as Gold, but the shoulders flare into swept wingtips before rejoining it - a silhouette
       // that reads as a different rank at a glance, not just a different colour, even with the inner art stripped
@@ -15856,7 +15857,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         // it if not the default 4.3 - the gem's pavilion gives the numeral a much shorter clean channel (girdle
         // at y19 to the facets at y31) than the other tiers get, so it runs smaller and tighter there
         Iron: { d: ROUND, y: 29 },
-        Bronze: { d: HEX, y: 26.3, art: '<path d="M12.5 33h23M16 37.5h16" stroke-width="2"/>' },
+        Bronze: { d: PLAQUE, y: 28, art: '<path d="M15 11.4h18M15 36.6h18" stroke-width="1.8" opacity=".8"/>' },
         Silver: { d: HEX, y: 29, art: '<path d="M24 11.5 35 18v12l-11 6.5L13 30V18z" opacity=".55"/>' },
         Gold: {
           d: CREST,
