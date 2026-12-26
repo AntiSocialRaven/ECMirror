@@ -7963,7 +7963,7 @@ def parse_health_export(open_xml, read_route=None):
         wos.append(dict(date=start.date().isoformat(), start=_stamp(start), sport=sport, dur_s=dur or (e - s).total_seconds(),
                         elapsed_s=(e - s).total_seconds(), dist_km=dist / 1000, avg_hr=hr, avg_w=None,
                         notes=f"Apple Health · {a.get('sourceName') or 'Workout'}", t0=s.timestamp(), t1=e.timestamp(),
-                        route=route, stream=[]))
+                        route=route, stream=[], uid=health_uid(s.timestamp(), sport)))
     wins = sorted(wos, key=lambda w: w["t0"])
     starts = [w["t0"] for w in wins]
     if wins:
@@ -8070,6 +8070,11 @@ def noted_weather(w):
     return dict(wx_temp=round(x["temp"], 1), wx_dew=round(243.12 * a / (17.62 - a), 1))
 
 
+def health_uid(t0, sport):
+    """The same workout in Apple Health is the same one however it is read: by a phone, or from an export on a computer."""
+    return hashlib.md5(f"health|{int(t0)}|{sport}".encode()).hexdigest()
+
+
 def health_to_data(workouts, samples):
     """Apple Health workouts + samples -> (activities for _import_activities, {date: wellness fields}).
     Daily values land on the local date the sample ends (so last night's sleep counts for this morning).
@@ -8110,7 +8115,7 @@ def health_to_data(workouts, samples):
                 t0=t0,
                 notes=f"Apple Health · {w.get('sourceName') or 'Workout'}",
                 # two devices can read the same workout from Health: it has to be the same one on both when they sync
-                uid=hashlib.md5(f"health|{int(t0)}|{sport}".encode()).hexdigest(),
+                uid=health_uid(t0, sport),
             )
         )
     per, sleep = {}, {}
@@ -8169,6 +8174,9 @@ def same_session(a, b):
     ta, tb = a.get("dur_s") or 0, b.get("dur_s") or 0
     if a["date"] != b["date"] or a["sport"] != b["sport"] or not ta or not tb:
         return False
+    src = a.get("notes") or ""
+    if src == (b.get("notes") or "") and src.startswith("Apple Health") and "Watch" in src:
+        return False  # one Watch records one thing at a time: a warm-up and the race after it
     if len(a.get("start") or "") > 11 and len(b.get("start") or "") > 11:
         sa, sb = dt.datetime.fromisoformat(a["start"]), dt.datetime.fromisoformat(b["start"])
         la, lb = max(ta, a.get("elapsed_s") or 0), max(tb, b.get("elapsed_s") or 0)
@@ -8180,6 +8188,15 @@ def same_session(a, b):
 
 def _pair(a, b):
     return "|".join(sorted(str(w.get("uid") or w["id"]) for w in (a, b)))
+
+
+def _same_spot(a, b, metres=150):
+    """Do two tracks begin at the same place? Then the shorter one was cut off at its end, not at its beginning."""
+    p, q = (next((x for x in t or [] if x.get("lat") is not None), None) for t in (a, b))
+    if not p or not q:
+        return False
+    east = math.cos(math.radians(p["lat"]))
+    return math.hypot((p["lat"] - q["lat"]) * 111320, (p["lon"] - q["lon"]) * 111320 * east) < metres
 
 
 def whole(a, b, legs=()):
@@ -8729,6 +8746,7 @@ def _bests_after(fn):
         if isinstance(r, dict) and r.get("ok"):
             self._estimate_rides()
             r["new_bests"] = self._new_bests(before)
+            self._show_bests([b["key"] for b in r["new_bests"]])  # the screen that saved it celebrates it
         return r
 
     w.__name__ = fn.__name__
@@ -11693,6 +11711,9 @@ class Api:
             if whole(w, a, self._race_legs(w["date"], w["sport"])) is a:
                 now = dict(w, **{k: a[k] for k in ("dur_s", "dist_km", "start", "kcal", "avg_hr", "avg_w") if a.get(k)})
                 now.update(elapsed_s=a.get("elapsed_s"), est_w=None if a.get("avg_w") else w.get("est_w"))
+                if w["notes"].startswith("Apple Health") and not a["notes"].startswith("Apple Health") and w["start"]:
+                    if _same_spot(json.loads(w["track"] or "[]"), a.get("track")):
+                        now["start"] = w["start"]  # a file was put together later: the Watch knows when it began
                 now["track"] = json.dumps(a["track"]) if a.get("track") else w.get("track")
                 now["tss"], now["np_w"], now["bands"] = self._measure(
                     w["date"], w["sport"], now["dur_s"], now["dist_km"], None, now["avg_hr"], now["avg_w"],
@@ -15765,7 +15786,54 @@ class Api:
         tried = {k.split(":")[0] for k, e in was.items() if not e["floor"] and not k.endswith(":thr")}
         for b in out:
             b.update(lifts=lifts, debut=b["first"] and b["sport"] not in tried)
+        self._went_now = now
         return out
+
+    def _shown_bests(self, now):
+        """The bests this device has already shown: {key: [times]}. All of them and not just the best one: a wrong time
+        that was deleted again must not keep the next true one quiet. Where nobody kept count yet, everything but the last
+        days counts as shown: nobody wants their old results celebrated one by one."""
+        shown = kv_get(self._db, "bests_shown")
+        if shown:
+            return json.loads(shown)
+        old = (dt.date.today() - dt.timedelta(days=3)).isoformat()
+        return {k: [e["time"]] for k, e in now.items() if (e.get("date") or "") < old}
+
+    def _show_bests(self, keys, now=None):
+        now = now or getattr(self, "_went_now", None) or self._went()[0]
+        shown = self._shown_bests(now)
+        for k in keys:
+            if k in now:
+                shown[k] = [t for t in shown.get(k, []) if t != now[k]["time"]][-11:] + [now[k]["time"]]
+        self._db.execute("INSERT OR REPLACE INTO kv VALUES('bests_shown', ?)", (json.dumps(shown),))
+        self._db.commit()
+
+    @_locked
+    def fresh_bests(self):
+        """Read-only: new bests nobody has seen yet, because they came in by themselves: from the Watch, a file, another
+        device. Told like the ones a save brings. Two weeks old at most: a history that is moved in is no news."""
+        state = [tuple(self._db.execute(f"SELECT COUNT(*), MAX(updated) FROM {t}").fetchone()) for t in
+                 ("workouts", "races")]
+        if state == getattr(self, "_fresh_state", None):
+            return dict(ok=True, new_bests=[])
+        now = self._went()[0]
+        shown, since = self._shown_bests(now), (dt.date.today() - dt.timedelta(days=14)).isoformat()
+        new = {k: e for k, e in now.items()
+               if not k.endswith(":thr") and not e["floor"] and (e.get("date") or "") >= since
+               and e["time"] not in shown.get(k, [])}
+        found = []
+        if new:
+            first = dt.date.fromisoformat(min(e["date"] for e in new.values()))
+            found = [b for b in self._new_bests(self._went((first - ONE).isoformat())) if b["key"] in new]
+        if not found:
+            self._fresh_state = state  # asked after every change: look again only when the log has changed
+        return dict(ok=True, new_bests=found)
+
+    @_locked
+    def show_bests(self, keys):
+        """These are on the screen now, and won't come again on this device."""
+        self._show_bests(keys, self._went()[0])
+        return dict(ok=True)
 
     @_locked
     def trophies(self):

@@ -13318,6 +13318,7 @@
         BOOT = await call("boot");
         shell();
         await render(true);
+        cheerSoon();
       }
       let rt;
       window.addEventListener("resize", () => {
@@ -14219,6 +14220,22 @@
         if (rest.length) prMoment(rest[0], then, rest.slice(1).filter((b) => b.floor === rest[0].floor)); // one card at a time: they share the same corner of a phone
         else then && then();
       }
+      // A best that came in by itself, from the Watch, a file or another device, gets its moment too: once on each device, when
+      // somebody is looking and nothing else is going on. Until then it waits.
+      let CHEER = 0;
+      const cheerSoon = (ms = 900) => (clearTimeout(CHEER), (CHEER = setTimeout(cheer, ms)));
+      async function cheer() {
+        const busy = () => $("#modalRoot").innerHTML || document.querySelector(".rankup, .prm, .ripple") || LIVE.state === "active" || IV.state === "run";
+        if (window.EC_QUIET || document.hidden || !BOOT || !BOOT.setup_done) return;
+        if (busy()) return cheerSoon(2500);
+        const r = await call("fresh_bests").catch(() => null),
+          list = (r && r.new_bests) || [];
+        if (!list.length) return;
+        if (busy() || document.hidden) return cheerSoon(2500);
+        await call("show_bests", list.map((b) => b.key));
+        promoteBests(list);
+      }
+      document.addEventListener("visibilitychange", () => document.hidden || cheerSoon());
       // ------------------------------------------------------------------ the rank-up
       // The whole ladder as one mountain, 0 to 100 from the plain to the summit, coloured by tier as far as you have
       // climbed, and your crest as a real object above it. Drawn with WebGL2; `summitScene` returns null where there is
@@ -25112,6 +25129,7 @@ void main(){ float life = .9 + s * 1.1; vL = uE / life; vS = s; vec2 v = e.zw * 
         await go(NAV.flatMap((x) => x[1]).some((x) => x[0] === last) ? last : "dashboard");
         if (!BOOT.setup_done) openSetup();
         setTimeout(heroWarm, 900);
+        cheerSoon(2500);
         const wxTick = async () => {
           if ((await syncWeather().catch(() => false)) && !$("#modalRoot").innerHTML) render(true);
         };
