@@ -419,6 +419,7 @@ DEFAULTS = dict(
     plan_goal="",
     thr_log={},  # threshold: [[value, day it was set or ""], ...], newest last (note_thresholds)
     pr_skip=[],  # "Sport:key@ident" results the athlete keeps out of a PR (pr_ident)
+    twice_ok=[],  # "uid|uid" workouts that look like one recorded twice and are not (keep_apart)
     goal="maintain",
     activity="light",
     protein_gkg=0.0,
@@ -8161,6 +8162,44 @@ def is_duplicate(a, b):
     return max(ta, tb) > 0 and abs(ta - tb) / max(ta, tb) <= 0.10
 
 
+def same_session(a, b):
+    """Two recordings of one session, however different they came out: Apple Health holds the Watch's copy and
+    Strava's, and one of them may have been cut short. Nobody runs twice at the same time, so two of one sport that share half of the
+    shorter one are one. Without both times of day only the same length to the second tells: a round one is typed by hand."""
+    ta, tb = a.get("dur_s") or 0, b.get("dur_s") or 0
+    if a["date"] != b["date"] or a["sport"] != b["sport"] or not ta or not tb:
+        return False
+    if len(a.get("start") or "") > 11 and len(b.get("start") or "") > 11:
+        sa, sb = dt.datetime.fromisoformat(a["start"]), dt.datetime.fromisoformat(b["start"])
+        la, lb = max(ta, a.get("elapsed_s") or 0), max(tb, b.get("elapsed_s") or 0)
+        shared = min(sa + dt.timedelta(seconds=la), sb + dt.timedelta(seconds=lb)) - max(sa, sb)
+        shared = shared.total_seconds() - 60  # a start is kept to the minute: two short reps back to back don't overlap
+        return shared > 120 and shared >= 0.5 * min(la, lb)
+    return ta >= 600 and ta % 60 != 0 and abs(ta - tb) <= 2
+
+
+def _pair(a, b):
+    return "|".join(sorted(str(w.get("uid") or w["id"]) for w in (a, b)))
+
+
+def whole(a, b, legs=()):
+    """Which of two recordings of one session to believe. In a race the one that fits the course (`legs`, km). Else the longer
+    one, if what it has more of was covered at about the same speed: a watch nobody stopped, or a drive home, is not."""
+    km = lambda w: w.get("dist_km") or 0
+    for leg in legs:
+        da, db = abs(km(a) / leg - 1), abs(km(b) / leg - 1)
+        if abs(da - db) > 0.03:
+            return a if da < db else b
+    long, short = (a, b) if a["dur_s"] >= b["dur_s"] else (b, a)
+    more = long["dur_s"] - short["dur_s"]
+    if more > 0.02 * long["dur_s"]:
+        if km(long) and km(short) and not 0.4 <= (km(long) - km(short)) / more / (km(short) / short["dur_s"]) <= 2.2:
+            return short
+        return long
+    known = lambda w: (bool(w.get("start")), bool(w.get("avg_hr")), bool(w.get("track")), km(w))
+    return a if known(a) >= known(b) else b
+
+
 # ---------------------------------------------------------------- storage
 
 
@@ -10980,6 +11019,7 @@ class Api:
                 kcal=round(nut["kcal"]), carbs=round(nut["carbs"]), protein=round(nut["protein"]), fat=round(nut["fat"])
             ),
             recent=[self._wrow(w) for w in rows[:6]],
+            doubles=sum(len(g["rows"]) - 1 for g in self._doubles(rows)),
             suggestions=self._suggestions(),
             habits=[
                 dict(uid=h["uid"], name=h["name"], done=today.isoformat() in self._done_dates(h["uid"]))
@@ -11119,6 +11159,7 @@ class Api:
         d28 = [w for w in rows if (today - dt.date.fromisoformat(w["date"])).days < 28]
         return dict(
             rows=[self._wrow(w) for w in rows],
+            doubles=self._doubles(rows),
             sports=[s for s in ALL_SPORTS if s in P["sports"] or any(w["sport"] == s for w in rows)],
             gear=[dict(id=g["id"], name=g["name"], sports=g["sports"]) for g in self._gear() if g["active"]],
             stats=dict(
@@ -11589,6 +11630,10 @@ class Api:
             twin = next((b for b in same_day if is_duplicate(a, b) or a.get("uid") and a["uid"] == b["uid"]), None)
             if twin:
                 filled += self._fill_missing(twin, a)
+            else:
+                twin = max((b for b in same_day if same_session(a, b)), key=lambda b: b["dur_s"], default=None)
+                filled += self._other_copy(twin, a) if twin else 0
+            if twin:
                 dups.append(
                     f"{a['date']} {a['sport']} {leg_label(a['sport'], a['dist_km']) if a['dist_km'] else hms(a['dur_s'])}"
                 )
@@ -11628,6 +11673,109 @@ class Api:
             added += 1
         self._db.commit()
         return added, dups, filled
+
+    def _race_legs(self, date, sport):
+        return [leg["km"] for r in self._races(False) if r["date"] == date for leg in r["legs"]
+                if leg["sport"] == sport and leg.get("km")]
+
+    def _other_copy(self, w, a, decided=False):
+        """`a` is another recording of workout `w`, longer or shorter. It is never counted a second time. Where `w` is an
+        untouched import and `a` has the whole session, `w` becomes that; otherwise, or when the athlete has `decided`
+        which one stays, it only fills gaps."""
+        if a.get("t0") and a.get("start") and w.get("start"):  # the readings of `a`, on the clock of `w`
+            late = dt.datetime.fromisoformat(a["start"]) - dt.datetime.fromisoformat(w["start"])
+            if abs(late) >= dt.timedelta(minutes=2):
+                a = dict(a, t0=a["t0"] - late.total_seconds())
+        auto = (w.get("notes") or "").startswith(("Apple Health", "Imported"))
+        longer = a["dur_s"] > w["dur_s"] * 1.02
+        same = a.get("notes") == w["notes"] and a.get("start") == w["start"]  # the very same one, and `w` was corrected
+        if longer and auto and not (decided or same or w.get("rpe")):
+            if whole(w, a, self._race_legs(w["date"], w["sport"])) is a:
+                now = dict(w, **{k: a[k] for k in ("dur_s", "dist_km", "start", "kcal", "avg_hr", "avg_w") if a.get(k)})
+                now.update(elapsed_s=a.get("elapsed_s"), est_w=None if a.get("avg_w") else w.get("est_w"))
+                now["track"] = json.dumps(a["track"]) if a.get("track") else w.get("track")
+                now["tss"], now["np_w"], now["bands"] = self._measure(
+                    w["date"], w["sport"], now["dur_s"], now["dist_km"], None, now["avg_hr"], now["avg_w"],
+                    json.loads(now["track"]) if now["track"] else None, np_w=a.get("np_w"))
+                keys = [k for k in now if now[k] != w[k]]
+                self._db.execute(f"UPDATE workouts SET {', '.join(k + '=?' for k in keys)} WHERE id=?",
+                                 (*(now[k] for k in keys), w["id"]))
+                return 1
+        # a piece of the route is better than none, but never instead of the whole one
+        if a.get("track") and (w.get("track") or a["dur_s"] < 0.6 * w["dur_s"]):
+            a = dict(a, track=None)
+        return self._fill_missing(w, a)
+
+    def _doubles(self, rows):
+        """Sessions that are in the log more than once: they came in before the app could tell. Read-only; the athlete
+        decides (join_doubles, keep_apart). Each group: its recordings, and which one looks like the whole session."""
+        days, apart, out = {}, set(P.get("twice_ok") or []), []
+        for w in rows:
+            days.setdefault((w["date"], w["sport"]), []).append(w)
+        for (date, sport), found in days.items():
+            if len(found) < 2:
+                continue
+            left = sorted((dict(w) for w in found), key=lambda w: -(w["dur_s"] or 0))
+            while left:
+                group, n = [left.pop(0)], 0
+                while n != len(group):
+                    n = len(group)
+                    for w in left[:]:
+                        if any(same_session(w, x) and _pair(w, x) not in apart for x in group):
+                            group.append(w)
+                            left.remove(w)
+                if n < 2:
+                    continue
+                legs, keep = self._race_legs(date, sport), group[0]
+                for w in group[1:]:
+                    keep = whole(keep, w, legs)
+                timed = all(w["start"] for w in group)
+                out.append(dict(
+                    date=date, nice=_nice_date(dt.date.fromisoformat(date)), sport=sport, keep=keep["id"],
+                    why="Recorded at the same time" if timed else f"Both took exactly {hms(keep['dur_s'])}",
+                    rows=[dict(id=w["id"], at=fmt12(dt.datetime.fromisoformat(w["start"])) if w["start"] else "",
+                               dur=hms(w["dur_s"]), dist=leg_label(sport, w["dist_km"]) if w["dist_km"] else "",
+                               tss=round(w["tss"] or 0),
+                               src=re.sub(r"^Apple Health · ", "", w["notes"] or "") or "No name") for w in group],
+                ))
+        return sorted(out, key=lambda g: g["date"], reverse=True)
+
+    @_locked
+    def join_doubles(self, picks):
+        """picks: [[the id that stays, [the ids that go]]]. What stays first takes over what only the others have: heart rate,
+        a route, how it felt, a name. One undo brings all of it back."""
+        before, gone = [], []
+        for keep, drop in picks:
+            rows = {r["id"]: dict(r) for i in (keep, *drop)
+                    for r in self._db.execute("SELECT * FROM workouts WHERE id=?", (int(i),))}
+            if len(rows) != 1 + len(drop) or int(keep) in map(int, drop) or len(
+                    {(r["date"], r["sport"]) for r in rows.values()}) != 1:
+                return dict(ok=False, error="These workouts have changed. Open the list again.")
+            before += rows.values()
+            gone += [int(i) for i in drop]
+        for keep, drop in picks:
+            for i in drop:
+                a = next(r for r in before if r["id"] == int(i))
+                w = dict(self._db.execute("SELECT * FROM workouts WHERE id=?", (int(keep),)).fetchone())
+                track = json.loads(a["track"]) if a["track"] else None
+                metered = a["est_w"] is None and any(q.get("w") is not None for q in track or [])
+                self._other_copy(w, dict(a, track=track, avg_w=a["avg_w"] if metered or not track else None), True)
+                mine = {k: a[k] for k in ("rpe", "gear_id") if w[k] is None and a[k] is not None}
+                for k, v in mine.items():
+                    self._db.execute(f"UPDATE workouts SET {k}=? WHERE id=?", (v, int(keep)))
+        self._db.executemany("DELETE FROM workouts WHERE id=?", [(i,) for i in gone])
+        n = len(gone)
+        token = self._stash("workouts", before, None, [], f"Took out {n} double workout{'s' * (n != 1)}")
+        return dict(ok=True, undo=token, n=n)
+
+    @_locked
+    def keep_apart(self, ids):
+        """The athlete says these really are different sessions: they are not asked about again."""
+        rows = [dict(r) for i in ids for r in self._db.execute("SELECT id, uid FROM workouts WHERE id=?", (int(i),))]
+        was = list(P.get("twice_ok") or [])
+        P["twice_ok"] = sorted({*was, *(_pair(a, b) for a in rows for b in rows if a["id"] < b["id"])})
+        self._save()
+        return dict(ok=True, undo=self._stash("workouts", [], dict(twice_ok=was), [], "Kept workouts apart"))
 
     def _fill_missing(self, w, a):
         """Copy onto workout row `w` what incoming activity `a` has and it lacks. Returns 1 if anything changed."""
